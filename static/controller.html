@@ -188,7 +188,7 @@
       background: #1c1c30; border-radius: 14px;
     }
     .team-score { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-    .team-score .ts-label { font-size: .75rem; color: #70709a; }
+    .team-score .ts-label { font-size: .75rem; }
     .team-score .ts-num   { font-size: 2rem; font-weight: 900; }
 
     .bottom { width: 100%; text-align: center; font-size: .78rem; color: #30304a; padding-bottom: 4px; }
@@ -271,14 +271,14 @@
 
   <div id="panel-dpad">
     <div class="pong-score-bar" id="pong-score-bar">
-      <div class="team-score">
-        <span class="ts-label" style="color:#3c6edc">YOUR TEAM</span>
-        <span class="ts-num" id="pong-my-score" style="color:#3c6edc">0</span>
+      <div class="team-score" id="pong-my-team">
+        <span class="ts-label">YOUR TEAM</span>
+        <span class="ts-num" id="pong-my-score">0</span>
       </div>
       <div style="color:#404060;font-size:1.5rem;align-self:center">VS</div>
-      <div class="team-score">
-        <span class="ts-label" style="color:#dc3c3c">OPPONENT</span>
-        <span class="ts-num" id="pong-op-score" style="color:#dc3c3c">0</span>
+      <div class="team-score" id="pong-op-team">
+        <span class="ts-label">OPPONENT</span>
+        <span class="ts-num" id="pong-op-score">0</span>
       </div>
     </div>
     <div class="pong-hint">Move your paddle up or down</div>
@@ -303,14 +303,20 @@
 
 <script>
 
-let ws = null, wsOk = false;
-let myId = -1, myName = '', myTeam = -1;
+let ws = null;
+let myId = -1, myName = '';
 let myVote = null, myRoomPin = '';
+let joinPending = false, joinRetry, resumeUntil = 0;
 let intervals = {};
 const REPEAT = 80;
 
 const COLOR_CSS = {red:'#dc3c3c',blue:'#3c6edc',green:'#3cc850',yellow:'#f0c828'};
 const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5};
+const MODE = {PONG:1,BOMB:2};
+const PONG_TEAMS = [
+  {name:'Blue', color:'#3773dc'},
+  {name:'Red', color:'#dc3c3c'},
+];
 const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong'];
 const BN_TXT = ['⏳ Lobby…','🗳 Voting!','🪙 Coins','🏓 PONG!','🏆 Game Over!','💣 Hot Potato!'];
 
@@ -318,11 +324,34 @@ const BN_TXT = ['⏳ Lobby…','🗳 Voting!','🪙 Coins','🏓 PONG!','🏆 Ga
 function connectWS() {
   const host = window.location.hostname;
   const port = window.location.port || '8080';
-  ws = new WebSocket(`ws://${host}:${port}/ws`);
-  ws.onopen    = () => { wsOk = true;  setStatus('Connected ✓','ok'); };
-  ws.onclose   = () => { wsOk = false; setStatus('Disconnected…','err'); setTimeout(connectWS,2000); };
-  ws.onerror   = ()  => setStatus('WebSocket error','err');
-  ws.onmessage = ev  => handleMsg(ev.data.trim());
+  const socket = new WebSocket(`ws://${host}:${port}/ws`);
+  ws = socket;
+  socket.onopen = () => {
+    if (ws !== socket) return;
+    if (myId < 0) {
+      setStatus('Connected ✓', 'ok');
+    } else {
+      resumeUntil = Date.now() + 12000;
+      requestJoin();
+    }
+  };
+  socket.onclose = () => disconnect(socket);
+  socket.onerror = () => { if (ws === socket) setStatus('WebSocket error', 'err'); };
+  socket.onmessage = ev => { if (ws === socket) handleMsg(ev.data.trim()); };
+}
+
+function disconnect(socket) {
+  if (!socket || ws !== socket) return;
+  ws = null;
+  clearInterval(pingTimer);
+  clearTimeout(joinRetry);
+  Object.keys(intervals).forEach(dir => release(dir));
+  setJoinPending(myId >= 0);
+  document.getElementById('screen-game').classList.remove('active');
+  document.getElementById('screen-join').classList.add('active');
+  setStatus('Disconnected. Reconnecting…', 'err');
+  socket.close();
+  setTimeout(connectWS, 2000);
 }
 
 function handleMsg(msg) {
@@ -332,33 +361,53 @@ function handleMsg(msg) {
   } else if (msg.startsWith('WELCOME:') || msg.startsWith('RECONNECT:')) {
     const isReconnect = msg.startsWith('RECONNECT:');
     myId = parseInt(msg.slice(isReconnect ? 10 : 8));
+    setJoinPending(false);
     showGame();
-    if (isReconnect) setStatus('Reconnected ✓', 'ok');
   } else if (msg.startsWith('STATE:')) {
-    try { updateUI(JSON.parse(msg.slice(6))); } catch(_){}
+    if (myId >= 0 && !joinPending) {
+      try { updateUI(JSON.parse(msg.slice(6))); } catch(_){}
+    }
   } else if (msg.startsWith('ERROR:')) {
     const errTxt = msg.slice(6);
+    if (joinPending && myId >= 0 && errTxt === 'Name already in use' && Date.now() < resumeUntil) {
+      joinRetry = setTimeout(requestJoin, 1500);
+      return;
+    }
+    if (joinPending) {
+      myId = -1;
+      setJoinPending(false);
+    }
     setStatus('⚠️ ' + errTxt, 'err');
   } else if (msg === 'PONG') {
-    /* heartbeat reply */
+    lastPong = Date.now();
   }
 }
 
 // ── Navigation ────────────────────────────────────────────────────────────────
 
 function joinGame() {
+  if (joinPending || myId >= 0) return;
   const n   = document.getElementById('player-name').value.trim();
   const pin = document.getElementById('room-pin-input').value.trim();
   if (!n)                       { setStatus('Please enter your name!', 'err'); return; }
-  if (pin.length !== 4 || isNaN(Number(pin))) { setStatus('Enter the 4-digit PIN shown on screen', 'err'); return; }
-  if (!wsOk)                    { setStatus('Not connected – please wait…', 'err'); return; }
+  if (!/^\d{4}$/.test(pin))     { setStatus('Enter the 4-digit PIN shown on screen', 'err'); return; }
+  if (ws?.readyState !== WebSocket.OPEN) { setStatus('Not connected – please wait…', 'err'); return; }
   myName    = n;
   myRoomPin = pin;
-  setStatus('Joining…', 'dim');
-  send(`JOIN:${pin}:${n}`);
+  requestJoin();
 }
 
+function setJoinPending(pending) {
+  joinPending = pending;
+  if (!pending) clearTimeout(joinRetry);
+  document.getElementById('btn-join').disabled = pending;
+}
 
+function requestJoin() {
+  setJoinPending(true);
+  setStatus(myId >= 0 ? 'Rejoining the game…' : 'Joining…', 'dim');
+  send(`JOIN:${myRoomPin}:${myName}`);
+}
 
 function showGame() {
   document.getElementById('screen-join').classList.remove('active');
@@ -390,7 +439,9 @@ function release(dir, ev) {
   clearInterval(intervals[dir]); delete intervals[dir];
   document.getElementById('btn-'+dir)?.classList.remove('pressed');
 }
-function sendAction(dir) { send(`ACTION:${dir}`); }
+function sendAction(dir) {
+  if (myId >= 0 && !joinPending) send(`ACTION:${dir}`);
+}
 
 
 (function setupJoystick() {
@@ -460,7 +511,7 @@ function sendAction(dir) { send(`ACTION:${dir}`); }
     joyTimer = setInterval(() => {
       if (!active) return;
       if (Math.hypot(curX, curY) > 0.05)
-        send(`ACTION:x=${curX.toFixed(3)},y=${curY.toFixed(3)}`);
+        sendAction(`x=${curX.toFixed(3)},y=${curY.toFixed(3)}`);
     }, 50);
   }
 
@@ -488,6 +539,7 @@ function sendAction(dir) { send(`ACTION:${dir}`); }
 
 // ── Vibration / haptic feedback ──────────────────────────────────────────────
 let _prevBombHolder = -1;
+let _prevBombExploded = false;
 let _prevMyScore    = 0;
 
 function vibrate(pattern) {
@@ -507,7 +559,6 @@ function updateUI(state) {
   if (me) {
     document.getElementById('disp-score').textContent = me.score;
     document.getElementById('color-dot').style.background = COLOR_CSS[me.color] ?? '#888';
-    myTeam = me.team ?? -1;
   }
 
   showPanel(phase);
@@ -518,11 +569,6 @@ function updateUI(state) {
       cnt >= 2 ? `${cnt}/4 players ready – you can start!`
                : `${cnt}/4 players – need at least 2…`;
     document.getElementById('btn-start').disabled = cnt < 2;
-    // show PIN
-    if (state.pin) {
-      myRoomPin = state.pin;
-      document.getElementById('lobby-pin-code').textContent = state.pin;
-    }
     myVote = null;
     document.getElementById('voted-label').style.display = 'none';
     document.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected'));
@@ -540,34 +586,44 @@ function updateUI(state) {
   }
 
   if (phase === PHASE.PONG) {
-    const myScore = myTeam === 0 ? pg.s0 : pg.s1;
-    const opScore = myTeam === 0 ? pg.s1 : pg.s0;
-    document.getElementById('pong-my-score').textContent = myScore ?? 0;
-    document.getElementById('pong-op-score').textContent = opScore ?? 0;
+    const scores = [pg.s0 ?? 0, pg.s1 ?? 0];
+    const myTeam = me?.team;
+    const opponent = 1 - myTeam;
+    document.getElementById('pong-my-team').style.color = PONG_TEAMS[myTeam]?.color ?? '';
+    document.getElementById('pong-op-team').style.color = PONG_TEAMS[opponent]?.color ?? '';
+    document.getElementById('pong-my-score').textContent = scores[myTeam] ?? '–';
+    document.getElementById('pong-op-score').textContent = scores[opponent] ?? '–';
   }
 
   const bot = document.getElementById('game-bottom');
   if      (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
   else if (phase === PHASE.PONG)  bot.textContent = `Team 0: ${pg.s0??0}  –  Team 1: ${pg.s1??0}  (first to 3)`;
   else if (phase === PHASE.ENDED) {
-    const sorted = [...players].sort((a,b) => b.score - a.score);
-    const w = sorted[0];
-    bot.textContent = w ? `🏆 ${w.name} wins!` : '';
+    if (state.last_game === MODE.PONG) {
+      const winner = PONG_TEAMS[pg.win];
+      bot.textContent = winner ? `🏆 ${winner.name} team wins!` : '';
+    } else {
+      const sorted = [...players].sort((a,b) => b.score - a.score);
+      const w = sorted[0];
+      bot.textContent = w ? `🏆 ${w.name} wins!` : '';
+    }
   } else bot.textContent = '';
 
   // ── haptic vibration ────────────────────────────────────────────────────
   const bomb = state.bomb ?? {};
-  const curHolder = bomb.holder ?? -1;
+  const bombResult = phase === PHASE.ENDED && state.last_game === MODE.BOMB;
+  const curHolder = phase === PHASE.BOMB || bombResult ? bomb.holder ?? -1 : -1;
+  const exploded = bombResult && Boolean(bomb.exploded);
 
-  // bomb just passed TO me
-  if (curHolder === myId && _prevBombHolder !== myId && _prevBombHolder >= 0) {
+  if (phase === PHASE.BOMB && curHolder >= 0 && curHolder === myId &&
+      _prevBombHolder !== myId && _prevBombHolder >= 0) {
     vibrate([100, 50, 100, 50, 200]);   // urgent triple pulse
   }
-  // bomb exploded while I held it
-  if (bomb.exploded && curHolder === myId && !(_prevBombHolder < 0)) {
+  if (exploded && !_prevBombExploded && curHolder >= 0 && curHolder === myId) {
     vibrate([500]);                      // long single buzz
   }
   _prevBombHolder = curHolder;
+  _prevBombExploded = exploded;
 
   // coin collected by me (score went up)
   if (me && phase === PHASE.COINS) {
@@ -594,10 +650,14 @@ function showPanel(phase) {
 }
 
 
-let pingTimer;
+let pingTimer, lastPong;
 function startPing() {
   clearInterval(pingTimer);
-  pingTimer = setInterval(() => send('PING'), 3000);
+  lastPong = Date.now();
+  pingTimer = setInterval(() => {
+    if (Date.now() - lastPong >= 9000) disconnect(ws);
+    else send('PING');
+  }, 3000);
 }
 
 function send(msg) {

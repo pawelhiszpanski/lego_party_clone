@@ -8,7 +8,7 @@ Architecture:
 
 The C server generates a random 4-digit PIN on startup and includes it in
 every STATE broadcast.  bridge.py reads it from stderr so it can inject
-ROOM:<pin> into the WebSocket stream before the first WELCOME.
+ROOM:<pin> into the WebSocket stream before a successful join or reconnect.
 """
 import atexit
 import json
@@ -18,10 +18,12 @@ import socket
 import subprocess
 import threading
 import time
+from contextlib import suppress
 from ipaddress import IPv4Address
 
 from flask import Flask, send_from_directory
 from flask_sock import Sock
+from simple_websocket import ConnectionClosed
 
 BRIDGE_PORT  = 8080       # WebSocket / HTTP port (phones connect here)
 DISPLAY_PORT = 6000       # TCP port for game_display.py
@@ -138,21 +140,18 @@ def _recv_lines(s: socket.socket):
 def _tcp_to_ws(tcp: socket.socket, ws, pin: str | None = None) -> None:
     """
     Relay TCP lines -> WebSocket.
-    Injects ROOM:<pin> immediately before the first WELCOME: line so the
-    phone always receives the room PIN before showing the game screen.
+    Send the room PIN before acknowledging the phone's join or reconnect.
     """
-    injected = (pin is None)   # skip injection if no pin available
-    for line in _recv_lines(tcp):
-        if not injected and line.startswith('WELCOME:'):
-            injected = True
-            try:
+    try:
+        for line in _recv_lines(tcp):
+            if pin is not None and line.startswith(('WELCOME:', 'RECONNECT:')):
                 ws.send(f'ROOM:{pin}')
-            except Exception:
-                return
-        try:
             ws.send(line)
-        except Exception:
-            return
+    except (ConnectionClosed, OSError):
+        pass
+    finally:
+        with suppress(ConnectionClosed, OSError):
+            ws.close()
 
 
 def _pipe(src: socket.socket, dst: socket.socket) -> None:
@@ -204,11 +203,10 @@ def ws_handler(ws):
     except Exception as e:
         print(f'[WS] error: {e}')
     finally:
-        if tcp:
-            try:
-                tcp.close()
-            except OSError:
-                pass
+        if tcp is not None:
+            with suppress(OSError):
+                tcp.shutdown(socket.SHUT_RDWR)
+            tcp.close()
 
 
 # ── TCP relay for game_display.py ─────────────────────────────────────────────

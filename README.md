@@ -89,7 +89,7 @@ Gra zorganizowana jest wokół centralnej maszyny stanów realizowanej przez wą
 Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8 zakończone znakiem nowej linii (`\n`).
 
 ### Klient → Serwer
-* `JOIN:<name>` – Żądanie rejestracji gracza o podanym imieniu.
+* `JOIN:<pin>:<name>` – Dołączenie do lobby lub powrót rozłączonego gracza na dotychczasowe miejsce. Kontroler ponawia to żądanie po odzyskaniu połączenia. W pokoju jednocześnie może grać tylko jedna osoba o danym nicku. Starsi klienci mogą nadal wysłać `JOIN:<name>`.
 * `ACTION:<kierunki>` – Przesłanie intencji ruchu (np. `ACTION:U`, `ACTION:RD`). Obsługuje składowe: **L**eft, **R**ight, **U**p, **D**own.
 * `START` – Sygnał wymuszenia startu głosowania z poziomu poczekalni.
 * `VOTE:<A/B/C>` – Oddanie głosu w fazie wyboru minigry.
@@ -98,6 +98,7 @@ Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8
 
 ### Serwer → Klient
 * `WELCOME:<id>` – Potwierdzenie rejestracji w strukturach serwera, zwraca przydzielony ID (0-3).
+* `RECONNECT:<id>` – Potwierdzenie odzyskania miejsca, wyniku i drużyny w trwającej grze.
 * `DISPLAY_OK` – Potwierdzenie autoryzacji ekranu głównego.
 * `PONG` – Odpowiedź na ramkę żywotności.
 * `ERROR:<msg>` – Komunikat błędu (np. pełny serwer, gra w toku).
