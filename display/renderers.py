@@ -518,15 +518,20 @@ class PanelRenderer:
         sc_l = self.fonts.sm.render('SCORES', True, C['dim'])
         self.screen.blit(sc_l, (px + PANEL_W//2 - sc_l.get_width()//2, cy)); cy += 22
 
-        rnk = ['1.','2.','3.','4.']
+        show_result = phase == 4 and state.get('last_game') != 1
+        winners = set(state.get('result', {}).get('winners', []))
+        rank = 0
         for i, p in enumerate(players):
             col = PLAYER_RGB.get(p.get('color','red'), C['white'])
-            bg  = C['row_hi'] if i == 0 else C['row_lo']
+            highlighted = p.get('name') in winners if show_result else i == 0
+            bg = C['row_hi'] if highlighted else C['row_lo']
             pygame.draw.rect(self.screen, bg,
                              (px+8, cy, PANEL_W-16, 38), border_radius=6)
             pygame.draw.rect(self.screen, col,
                              (px+8, cy, 5, 38), border_radius=3)
-            rk = self.fonts.sm.render(rnk[i] if i < 4 else f'{i+1}.', True, C['dim'])
+            if not show_result or i == 0 or p.get('score', 0) != players[i-1].get('score', 0):
+                rank = i + 1
+            rk = self.fonts.sm.render(f'{rank}.', True, C['dim'])
             self.screen.blit(rk, (px+16, cy+10))
             nm = self.fonts.sm.render(p.get('name','?')[:12], True, C['white'])
             self.screen.blit(nm, (px+36, cy+10))

@@ -6,6 +6,7 @@ from typing import Any
 
 
 class NetworkClient:
+    STATE_TIMEOUT = 3.0
     DEFAULT_STATE: dict[str, Any] = {
         'phase': 0, 'time_left': 30, 'vote_left': 10,
         'va': 0, 'vb': 0, 'vc': 0, 'vd': 0,
@@ -14,6 +15,7 @@ class NetworkClient:
         'pong': {'bx': 400, 'by': 300, 'py0': 300, 'py1': 300,
                  's0': 0, 's1': 0, 'win': -1, 'spd': 6.5},
         'bomb': {'holder': -1, 'time_left': 20, 'exploded': 0},
+        'result': {'winners': [], 'eliminated': None},
         'pin': '',
     }
 
@@ -34,29 +36,37 @@ class NetworkClient:
     def _run(self) -> None:
         while True:
             try:
-                s = socket.socket()
-                s.connect((self.host, self.port))
-                # Identify as display client
-                s.send(b'DISPLAY\n')
-                self.connected = True
-                buf = b''
-                while True:
-                    data = s.recv(8192)
-                    if not data:
-                        break
-                    buf += data
-                    while b'\n' in buf:
-                        line, buf = buf.split(b'\n', 1)
-                        msg = line.decode('utf-8', errors='replace')
-                        if msg.startswith('STATE:'):
+                with socket.create_connection((self.host, self.port), timeout=self.STATE_TIMEOUT) as s:
+                    s.sendall(b'DISPLAY\n')
+                    deadline = time.monotonic() + self.STATE_TIMEOUT
+                    buf = b''
+                    while True:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise TimeoutError('No valid game state received')
+                        s.settimeout(remaining)
+                        data = s.recv(8192)
+                        if not data:
+                            break
+                        buf += data
+                        while b'\n' in buf:
+                            line, buf = buf.split(b'\n', 1)
+                            if not line.startswith(b'STATE:'):
+                                continue
                             try:
-                                with self.lock:
-                                    self.state = json.loads(msg[6:])
-                            except Exception:
-                                pass
-                s.close()
-            except Exception as e:
+                                state = json.loads(line[6:].decode('utf-8'))
+                            except (json.JSONDecodeError, UnicodeDecodeError):
+                                continue
+                            if not isinstance(state, dict) or not isinstance(state.get('phase'), int):
+                                continue
+                            deadline = time.monotonic() + self.STATE_TIMEOUT
+                            with self.lock:
+                                self.state = state
+                                self.connected = True
+            except OSError as e:
                 print(f'[DISPLAY] {e}, reconnecting in 2s')
             finally:
-                self.connected = False
+                with self.lock:
+                    self.state = dict(self.DEFAULT_STATE)
+                    self.connected = False
                 time.sleep(2)

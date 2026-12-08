@@ -50,7 +50,7 @@ typedef enum {
 } GamePhase;
 
 typedef struct {
-    int  sock, active, is_display, player_id;
+    int  sock, active, is_display, player_id, closing;
 } Client;
 
 typedef struct {
@@ -79,11 +79,16 @@ typedef struct {
     int exploded;     /* 1 when bomb went off */
 } BombState;
 
+typedef struct {
+    int winners[MAX_PLAYERS], count, eliminated;
+} RoundResult;
+
 static Client    clients[MAX_CLIENTS];
 static Player    players[MAX_PLAYERS];
 static Coin      coins[MAX_COINS];
 static PongState pong;
 static BombState bomb       = { .holder = -1 };
+static RoundResult result   = { .eliminated = -1 };
 static GamePhase phase      = PHASE_LOBBY;
 static int       time_left  = GAME_DURATION;
 static int       vote_left  = VOTE_DURATION;
@@ -193,11 +198,22 @@ static void build_json(char *buf, int sz) {
         "\"py0\":%.1f,\"py1\":%.1f,"
         "\"s0\":%d,\"s1\":%d,\"win\":%d,\"spd\":%.1f},"
         "\"bomb\":{\"holder\":%d,\"time_left\":%d,\"exploded\":%d},"
-        "\"pin\":\"%s\"}",
+        "\"pin\":\"%s\",\"result\":{\"winners\":[",
         pong.bx, pong.by, pong.py0, pong.py1,
         pong.score0, pong.score1, pong.winner, pong.speed,
         bomb.holder, bomb.time_left, bomb.exploded,
         g_pin);
+    char name[sizeof players[0].name * 6];
+    for (int i = 0; i < result.count; i++) {
+        escape_json_name(players[result.winners[i]].name, name);
+        p += snprintf(buf+p, sz-p, "%s\"%s\"", i == 0 ? "" : ",", name);
+    }
+    if (result.eliminated >= 0) {
+        escape_json_name(players[result.eliminated].name, name);
+        snprintf(buf+p, sz-p, "],\"eliminated\":\"%s\"}}", name);
+    } else {
+        snprintf(buf+p, sz-p, "],\"eliminated\":null}}");
+    }
 }
 
 static void pong_reset_ball(int dir) {
@@ -270,15 +286,18 @@ static void pong_tick(void) {
     }
 }
 
+static int random_active_player(void) {
+    int cnt = 0, ids[MAX_PLAYERS];
+    for (int i = 0; i < MAX_PLAYERS; i++)
+        if (players[i].active) ids[cnt++] = i;
+    return cnt > 0 ? ids[rand() % cnt] : -1;
+}
+
 static void bomb_init(void) {
     bomb.exploded  = 0;
     bomb.time_left = 15 + rand() % 16;
     bomb.hold_ticks = 0;
-    /* pick random starting holder */
-    int cnt = 0, ids[MAX_PLAYERS];
-    for (int i = 0; i < MAX_PLAYERS; i++)
-        if (players[i].active) ids[cnt++] = i;
-    bomb.holder = cnt > 0 ? ids[rand() % cnt] : 0;
+    bomb.holder = random_active_player();
     for (int i = 0; i < MAX_PLAYERS; i++)
         if (players[i].active) {
             players[i].x = START_X[i];
@@ -290,10 +309,15 @@ static void bomb_init(void) {
 
 static void bomb_tick(void) {
     if (bomb.exploded) return;
+    if (bomb.holder < 0 || !players[bomb.holder].active) {
+        bomb.holder = random_active_player();
+        bomb.hold_ticks = 0;
+        return;
+    }
     bomb.hold_ticks++;
 
     /* try to pass: check proximity to other players */
-    if (bomb.holder >= 0 && bomb.hold_ticks >= BOMB_MIN_HOLD) {
+    if (bomb.hold_ticks >= BOMB_MIN_HOLD) {
         float hx = players[bomb.holder].x;
         float hy = players[bomb.holder].y;
         float best_dist = 1e9f;
@@ -367,6 +391,7 @@ static void reset_to_lobby(void) {
     time_left = GAME_DURATION;
     vote_left = VOTE_DURATION;
     bomb = (BombState){ .holder = -1 };
+    result = (RoundResult){ .eliminated = -1 };
     for (int i = 0; i < MAX_PLAYERS; i++) {
         players[i].score = 0;
         players[i].vote  = -1;
@@ -380,14 +405,43 @@ static void reset_to_lobby(void) {
     fprintf(stderr, "[SERVER] Lobby\n");
 }
 
-static void detach_player(int ci) {
+static int player_for_client(int ci) {
     int pid = clients[ci].player_id;
-    if (pid < 0) return;
+    if (pid < 0 || pid >= MAX_PLAYERS || !players[pid].active || players[pid].client_idx != ci)
+        return -1;
+    return pid;
+}
+
+static void detach_player(int ci) {
+    int pid = player_for_client(ci);
     clients[ci].player_id = -1;
+    if (pid < 0) return;
     players[pid].active = 0;
     players[pid].disconnected = 1;
     players[pid].client_idx = -1;
     fprintf(stderr, "[DISC] Player %d – may reconnect\n", pid);
+}
+
+static void finish_coins(void) {
+    int best_score = -1;
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (!players[i].active || players[i].score < best_score) continue;
+        if (players[i].score > best_score) {
+            best_score = players[i].score;
+            result.count = 0;
+        }
+        result.winners[result.count++] = i;
+    }
+}
+
+static void finish_bomb(void) {
+    bomb.exploded = 1;
+    result.eliminated = bomb.holder;
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (!players[i].active || i == bomb.holder) continue;
+        players[i].score = 1;
+        result.winners[result.count++] = i;
+    }
 }
 
 static void *game_loop(void *arg) {
@@ -405,6 +459,7 @@ static void *game_loop(void *arg) {
             if (players[i].active && now - players[i].last_ping > HEARTBEAT_TIMEOUT) {
                 int ci = players[i].client_idx;
                 detach_player(ci);
+                clients[ci].closing = 1;
                 shutdown(clients[ci].sock, SHUT_RDWR);
             }
         }
@@ -420,6 +475,7 @@ static void *game_loop(void *arg) {
             g_last_second = now;
             if (time_left <= 0) {
                 time_left = 0; phase = PHASE_ENDED; end_ticks = 0;
+                finish_coins();
                 fprintf(stderr, "[COINS] Koniec!\n");
             }
         }
@@ -439,11 +495,7 @@ static void *game_loop(void *arg) {
                 g_last_second = now;
                 if (bomb.time_left <= 0) {
                     bomb.time_left = 0;
-                    bomb.exploded  = 1;
-                    /* loser is the holder */
-                    for (int i = 0; i < MAX_PLAYERS; i++)
-                        if (players[i].active && i != bomb.holder)
-                            players[i].score = 1;
+                    finish_bomb();
                     fprintf(stderr, "[BOMB] Exploded on %d!\n", bomb.holder);
                     phase = PHASE_ENDED; end_ticks = 0;
                 }
@@ -533,8 +585,9 @@ static void handle_join(int ci, const char *name) {
         return;
     }
 
-    if (clients[ci].player_id >= 0) {
-        reply_join(sock, clients[ci].player_id, 0);
+    int current = player_for_client(ci);
+    if (current >= 0) {
+        reply_join(sock, current, 0);
         return;
     }
 
@@ -583,26 +636,32 @@ static void *connection_handler(void *arg) {
     int ci   = *(int *)arg; free(arg);
     int sock = clients[ci].sock;
     char buf[2048], line[1024];
-    int  buf_len = 0;
+    size_t buf_len = 0;
 
     while (1) {
-        int n = recv(sock, buf + buf_len, sizeof(buf) - buf_len - 1, 0);
+        ssize_t n = recv(sock, buf + buf_len, sizeof buf - buf_len, 0);
+        if (n < 0 && errno == EINTR) continue;
         if (n <= 0) break;
-        buf_len += n;
-        buf[buf_len] = '\0';
+        buf_len += (size_t)n;
 
+        char *end = buf + buf_len;
         char *start = buf, *nl;
-        while ((nl = strchr(start, '\n')) != NULL) {
+        while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
             size_t ll = (size_t)(nl - start);
-            if (ll >= sizeof line) goto disconnected;
+            if (ll >= sizeof line || memchr(start, '\0', ll) != NULL) goto disconnected;
             memcpy(line, start, ll);
             line[ll] = '\0';
             pthread_mutex_lock(&mutex);
+            if (clients[ci].closing) {
+                pthread_mutex_unlock(&mutex);
+                goto disconnected;
+            }
+            int pid = player_for_client(ci);
 
             if (strncmp(line, "JOIN:", 5) == 0) {
                 handle_join(ci, line + 5);
             } else if (strcmp(line, "START") == 0) {
-                if (phase == PHASE_LOBBY) {
+                if (pid >= 0 && phase == PHASE_LOBBY) {
                     int cnt = 0;
                     for (int i = 0; i < MAX_PLAYERS; i++)
                         if (players[i].active) cnt++;
@@ -622,16 +681,14 @@ static void *connection_handler(void *arg) {
                 }
 
             } else if (strncmp(line, "VOTE:", 5) == 0) {
-                int pid = clients[ci].player_id;
-                if (pid >= 0 && players[pid].active && phase == PHASE_VOTING) {
+                if (pid >= 0 && phase == PHASE_VOTING) {
                     char v = line[5];
                     players[pid].vote = (v=='A') ? 0 : (v=='B') ? 1 : (v=='C') ? 2 : 3;
                     fprintf(stderr, "[VOTE] Player %d: %c\n", pid, v);
                 }
 
             } else if (strncmp(line, "ACTION:", 7) == 0) {
-                int pid = clients[ci].player_id;
-                if (pid < 0 || !players[pid].active) goto done;
+                if (pid < 0) goto done;
                 players[pid].last_ping = time(NULL);
 
                 const char *payload = line + 7;
@@ -655,9 +712,7 @@ static void *connection_handler(void *arg) {
                 }
 
             } else if (strcmp(line, "PING") == 0) {
-                int pid = clients[ci].player_id;
-                if (pid >= 0 && players[pid].active)
-                    players[pid].last_ping = time(NULL);
+                if (pid >= 0) players[pid].last_ping = time(NULL);
                 send_text(sock, "PONG\n");
 
             } else if (strcmp(line, "DISPLAY") == 0) {
@@ -670,7 +725,8 @@ static void *connection_handler(void *arg) {
             pthread_mutex_unlock(&mutex);
             start = nl + 1;
         }
-        buf_len = (int)((buf + buf_len) - start);
+        buf_len = (size_t)(end - start);
+        if (buf_len >= sizeof line) break;
         memmove(buf, start, buf_len);
     }
 
@@ -724,6 +780,7 @@ int main(int argc, char *argv[]) {
             clients[slot].active    = 1;
             clients[slot].is_display = 0;
             clients[slot].player_id = -1;
+            clients[slot].closing   = 0;
             pthread_mutex_unlock(&mutex);
             int *a = malloc(sizeof(int)); *a = slot;
             pthread_create(&tid, NULL, connection_handler, a);

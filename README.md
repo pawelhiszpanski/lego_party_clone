@@ -104,6 +104,8 @@ Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8
 * `ERROR:<msg>` – Komunikat błędu (np. pełny serwer, gra w toku).
 * `STATE:<json_string>` – Pełny zrzut stanu gry wysyłany w pętli co ~16.6 ms (~60 TPS).
 
+Po zakończeniu zbierania monet albo Hot Potato pole `result.winners` zawiera nicki wszystkich zwycięzców. `result.eliminated` zawiera nick gracza, na którym wybuchła bomba, albo `null`. Wynik Ponga znajduje się w `pong.win`.
+
 ### Format ramki stanowej JSON (Przykład)
 ```json
 {
@@ -111,6 +113,7 @@ Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8
   "time_left": 30,
   "vote_left": 10,
   "last_game": 0,
+  "result": {"winners": [], "eliminated": null},
   "va": 1, "vb": 0, "vc": 1,
   "votes": [0, -1, 2, -1],
   "players": [

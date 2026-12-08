@@ -1,7 +1,7 @@
 import sys
 import pygame
 
-from display.constants import WIN_W, WIN_H, FPS, ARENA_W, ARENA_H, C, PLAYER_RGB
+from display.constants import WIN_W, WIN_H, FPS, ARENA_W, ARENA_H, C
 from display.fonts import Fonts
 from display.network import NetworkClient
 from display.renderers import (
@@ -105,31 +105,36 @@ class GameDisplay:
 
     def _draw_end_overlay(self, state: dict, last_game: int) -> None:
         f = self._fonts
-        ov = pygame.Surface((ARENA_W, 160), pygame.SRCALPHA)
-        ov.fill((0, 0, 0, 140))
-        self.screen.blit(ov, (0, ARENA_H//2 - 80))
-
-        go = f.xl.render('GAME OVER!', True, C['gold'])
-        self.screen.blit(go, (ARENA_W//2 - go.get_width()//2, ARENA_H//2 - 60))
+        rows = [f.xl.render('GAME OVER!', True, C['gold'])]
 
         if last_game == 1:
             win = state.get('pong', {}).get('win', -1)
             if win >= 0:
                 col = C['pad0'] if win == 0 else C['pad1']
-                wn  = f.lg.render(f'Team {win} wins!', True, col)
-                self.screen.blit(wn, (ARENA_W//2 - wn.get_width()//2, ARENA_H//2))
-        elif last_game == 2:
-            holder  = state.get('bomb', {}).get('holder', -1)
-            for p in state.get('players', []):
-                if p.get('id', -1) == holder:
-                    col = PLAYER_RGB.get(p.get('color', 'red'), C['white'])
-                    wn  = f.lg.render(f'{p["name"]} exploded!', True, col)
-                    self.screen.blit(wn, (ARENA_W//2 - wn.get_width()//2, ARENA_H//2))
-                    break
+                rows.append(f.lg.render(f'Team {win} wins!', True, col))
         else:
-            players = sorted(state.get('players', []), key=lambda x: -x.get('score', 0))
-            if players:
-                winner = players[0]
-                wc = PLAYER_RGB.get(winner.get('color', 'red'), C['white'])
-                wn = f.lg.render(f'{winner["name"]} wins!', True, wc)
-                self.screen.blit(wn, (ARENA_W//2 - wn.get_width()//2, ARENA_H//2))
+            result = state.get('result', {})
+            winners = result.get('winners', [])
+            if last_game == 2:
+                eliminated = result.get('eliminated')
+                if eliminated is not None:
+                    rows.append(f.md.render(f'{eliminated} exploded!', True, C['red']))
+                heading = 'Survivors' if winners else 'No survivors'
+            elif len(winners) == 1:
+                heading = f'{winners[0]} wins!'
+                winners = []
+            else:
+                heading = 'Tie' if winners else 'No winners'
+            rows.append(f.lg.render(heading, True, C['white']))
+            rows.extend(f.md.render(name, True, C['white']) for name in winners)
+
+        padding, spacing = 16, 5
+        height = 2 * padding + sum(row.get_height() for row in rows) + spacing * (len(rows) - 1)
+        overlay = pygame.Surface((ARENA_W, height), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 140))
+        top = (ARENA_H - height) // 2
+        self.screen.blit(overlay, (0, top))
+        y = top + padding
+        for row in rows:
+            self.screen.blit(row, ((ARENA_W - row.get_width()) // 2, y))
+            y += row.get_height() + spacing

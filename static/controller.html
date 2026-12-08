@@ -178,6 +178,7 @@
       border: 3px solid #2c2c48; border-radius: 20px;
       display: flex; align-items: center; justify-content: center;
       font-size: 2.4rem; cursor: pointer; padding: 28px 0;
+      touch-action: none;
       box-shadow: 0 4px 14px rgba(0,0,0,.4);
       transition: background .07s, transform .05s, border-color .07s;
     }
@@ -192,6 +193,7 @@
     .team-score .ts-num   { font-size: 2rem; font-weight: 900; }
 
     .bottom { width: 100%; text-align: center; font-size: .78rem; color: #30304a; padding-bottom: 4px; }
+    .bottom.is-result { font-size: 1rem; color: #e6e6f4; }
   </style>
 </head>
 <body>
@@ -285,15 +287,13 @@
     <div class="dpad-pong">
       <div class="dpad-row">
         <div class="db" id="btn-U"
-             ontouchstart="press('U',event)" ontouchend="release('U',event)"
-             onmousedown="press('U',event)"  onmouseup="release('U',event)"
-             onmouseleave="release('U',event)">▲</div>
+             onpointerdown="holdPad('U',event)" onpointerup="release('U')"
+             onpointercancel="release('U')" onlostpointercapture="release('U')">▲</div>
       </div>
       <div class="dpad-row">
         <div class="db" id="btn-D"
-             ontouchstart="press('D',event)" ontouchend="release('D',event)"
-             onmousedown="press('D',event)"  onmouseup="release('D',event)"
-             onmouseleave="release('D',event)">▼</div>
+             onpointerdown="holdPad('D',event)" onpointerup="release('D')"
+             onpointercancel="release('D')" onlostpointercapture="release('D')">▼</div>
       </div>
     </div>
   </div>
@@ -307,6 +307,7 @@ let ws = null;
 let myId = -1, myName = '';
 let myVote = null, myRoomPin = '';
 let joinPending = false, joinRetry, resumeUntil = 0;
+let currentPhase = null;
 let intervals = {};
 const REPEAT = 80;
 
@@ -345,7 +346,8 @@ function disconnect(socket) {
   ws = null;
   clearInterval(pingTimer);
   clearTimeout(joinRetry);
-  Object.keys(intervals).forEach(dir => release(dir));
+  releasePad();
+  currentPhase = null;
   setJoinPending(myId >= 0);
   document.getElementById('screen-game').classList.remove('active');
   document.getElementById('screen-join').classList.add('active');
@@ -414,11 +416,14 @@ function showGame() {
   document.getElementById('screen-game').classList.add('active');
   document.getElementById('disp-name').textContent = myName;
   document.getElementById('lobby-pin-code').textContent = myRoomPin || '----';
+  showPanel(currentPhase);
   startPing();
 }
 
 
-function sendStart() { send('START'); }
+function sendStart() {
+  if (currentPhase === PHASE.LOBBY && !document.getElementById('btn-start').disabled) send('START');
+}
 function vote(opt) {
   myVote = opt; send(`VOTE:${opt}`);
   document.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected'));
@@ -428,16 +433,24 @@ function vote(opt) {
 }
 
 function press(dir, ev) {
+  if (myId < 0 || joinPending || ![PHASE.PONG, PHASE.COINS, PHASE.BOMB].includes(currentPhase)) return;
   if (ev) ev.preventDefault();
   if (intervals[dir]) return;
   sendAction(dir);
   document.getElementById('btn-'+dir)?.classList.add('pressed');
   intervals[dir] = setInterval(() => sendAction(dir), REPEAT);
 }
-function release(dir, ev) {
-  if (ev) ev.preventDefault();
+function holdPad(dir, ev) {
+  if (currentPhase !== PHASE.PONG || ev.button !== 0) return;
+  ev.currentTarget.setPointerCapture(ev.pointerId);
+  press(dir, ev);
+}
+function release(dir) {
   clearInterval(intervals[dir]); delete intervals[dir];
   document.getElementById('btn-'+dir)?.classList.remove('pressed');
+}
+function releasePad() {
+  Object.keys(intervals).forEach(dir => release(dir));
 }
 function sendAction(dir) {
   if (myId >= 0 && !joinPending) send(`ACTION:${dir}`);
@@ -561,14 +574,18 @@ function updateUI(state) {
     document.getElementById('color-dot').style.background = COLOR_CSS[me.color] ?? '#888';
   }
 
-  showPanel(phase);
+  if (phase !== currentPhase) {
+    releasePad();
+    currentPhase = phase;
+    showPanel(phase);
+  }
+  document.getElementById('btn-start').disabled = phase !== PHASE.LOBBY || players.length < 2;
 
   if (phase === PHASE.LOBBY) {
     const cnt = players.length;
     document.getElementById('lobby-info').textContent =
       cnt >= 2 ? `${cnt}/4 players ready – you can start!`
                : `${cnt}/4 players – need at least 2…`;
-    document.getElementById('btn-start').disabled = cnt < 2;
     myVote = null;
     document.getElementById('voted-label').style.display = 'none';
     document.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected'));
@@ -596,6 +613,7 @@ function updateUI(state) {
   }
 
   const bot = document.getElementById('game-bottom');
+  bot.classList.toggle('is-result', phase === PHASE.ENDED);
   if      (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
   else if (phase === PHASE.PONG)  bot.textContent = `Team 0: ${pg.s0??0}  –  Team 1: ${pg.s1??0}  (first to 3)`;
   else if (phase === PHASE.ENDED) {
@@ -603,9 +621,15 @@ function updateUI(state) {
       const winner = PONG_TEAMS[pg.win];
       bot.textContent = winner ? `🏆 ${winner.name} team wins!` : '';
     } else {
-      const sorted = [...players].sort((a,b) => b.score - a.score);
-      const w = sorted[0];
-      bot.textContent = w ? `🏆 ${w.name} wins!` : '';
+      const { winners = [], eliminated } = state.result ?? {};
+      if (state.last_game === MODE.BOMB) {
+        const survivors = winners.length ? `Survivors: ${winners.join(', ')}` : 'No survivors';
+        bot.textContent = eliminated == null ? survivors : `${eliminated} exploded! ${survivors}`;
+      } else if (winners.length > 1) {
+        bot.textContent = `Tie: ${winners.join(', ')}`;
+      } else {
+        bot.textContent = winners.length ? `🏆 ${winners[0]} wins!` : 'No winners';
+      }
     }
   } else bot.textContent = '';
 
@@ -646,7 +670,6 @@ function showPanel(phase) {
   else if (phase === PHASE.COINS)  pJoy.style.display   = 'flex';
   else if (phase === PHASE.PONG)   pDpad.style.display  = 'flex';
   else if (phase === PHASE.BOMB)   pJoy.style.display   = 'flex';
-  else if (phase === PHASE.ENDED)  pLobby.style.display = 'flex';
 }
 
 
@@ -675,9 +698,11 @@ function setRoomStatus(txt, type) {
 const KMAP = { ArrowUp:'U', ArrowDown:'D', ArrowLeft:'L', ArrowRight:'R' };
 document.addEventListener('keydown', e => {
   const d = KMAP[e.key];
-  if (d) { e.preventDefault(); press(d); }
+  if (d) press(d, e);
 });
 document.addEventListener('keyup', e => { const d = KMAP[e.key]; if (d) release(d); });
+window.addEventListener('blur', releasePad);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad(); });
 document.getElementById('player-name').addEventListener('keydown', e => {
   if (e.key === 'Enter') joinGame();
 });
