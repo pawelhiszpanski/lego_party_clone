@@ -132,6 +132,9 @@
     .vb { background: linear-gradient(135deg,#345e91,#25466e); }
     .vc { background: linear-gradient(135deg,#a14b39,#853a31); }
     .vd { background: linear-gradient(135deg,#404060,#252540); }
+    .ve { background: #663578; }
+    .vote-grid .vd { grid-column: 1 / -1; min-height: 60px; flex-direction: row; gap: 12px; }
+    .round-gain { color: #ffd06a; margin-right: .55em; display: inline-block; }
     .voted-lbl { color: #4cde70; font-size: 1rem; font-weight: 700; }
 
     #panel-joystick {
@@ -346,8 +349,13 @@
       </button>
       <button class="vote-btn vc" id="vbtn-C" onclick="vote('C')">
         <span class="vletter">C</span>
-        <span class="vname">Bomb 💣</span>
+        <span class="vname">Hot Potato 💣</span>
         <span class="vcnt" id="vcnt-c">0</span>
+      </button>
+      <button class="vote-btn ve" id="vbtn-E" onclick="vote('E')">
+        <span class="vletter">E</span>
+        <span class="vname">Falling Floor</span>
+        <span class="vcnt" id="vcnt-e">0</span>
       </button>
       <button class="vote-btn vd" id="vbtn-D" onclick="vote('D')">
         <span class="vletter">D</span>
@@ -430,6 +438,7 @@ let myId = -1, myName = '';
 let myRoomPin = '';
 let joinPending = false, joinRetry, resumeUntil = 0, resumeToken = '';
 let currentPhase = null;
+let floorAlive = false;
 let isHost = false, standingsKey = '';
 let intervals = {};
 const REPEAT = 80;
@@ -445,14 +454,17 @@ for (const color of Object.keys(COLOR_CSS)) {
   const label = color[0].toUpperCase() + color.slice(1);
   avatarColor.add(new Option(label, color));
 }
-const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7};
-const MODE = {PONG:1,BOMB:2};
+const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8};
+const MODE = {PONG:1,BOMB:2,FLOOR:4};
+const ROUND_TABLE_TICK = 100;
+const ROUND_GAIN_TICK = 128;
+const ROUND_REORDER_TICK = 166;
 const PONG_TEAMS = [
   {name:'Blue', color:'#3773dc'},
   {name:'Red', color:'#ff8074'},
 ];
-const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby'];
-const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players'];
+const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong'];
+const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor'];
 
 const SEAT_STORAGE_KEY = 'party-game-seat';
 
@@ -483,6 +495,7 @@ function disconnect(socket) {
   clearInterval(pingTimer);
   clearTimeout(joinRetry);
   releasePad();
+  stopJoystick();
   currentPhase = null;
   avatarKey = '';
   setJoinPending(Boolean(resumeToken));
@@ -627,8 +640,12 @@ function vote(opt) {
   if (currentPhase === PHASE.VOTING) send(`VOTE:${opt}`);
 }
 
+function canMove() {
+  return myId >= 0 && !joinPending && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB].includes(currentPhase)
+    || (currentPhase === PHASE.FLOOR && floorAlive));
+}
 function press(dir, ev) {
-  if (myId < 0 || joinPending || ![PHASE.PONG, PHASE.COINS, PHASE.BOMB].includes(currentPhase)) return;
+  if (!canMove()) return;
   if (ev) ev.preventDefault();
   if (intervals[dir]) return;
   sendAction(dir);
@@ -648,11 +665,11 @@ function releasePad() {
   Object.keys(intervals).forEach(dir => release(dir));
 }
 function sendAction(dir) {
-  if (myId >= 0 && !joinPending) send(`ACTION:${dir}`);
+  if (canMove()) send(`ACTION:${dir}`);
 }
 
 
-(function setupJoystick() {
+const stopJoystick = (function setupJoystick() {
   const outer = document.getElementById('joy-outer');
   const knob  = document.getElementById('joy-knob');
   const dirEl = document.getElementById('joy-dir');
@@ -712,6 +729,7 @@ function sendAction(dir) {
   }
 
   function startJoy(ev) {
+    if (!canMove()) return;
     ev.preventDefault(); active = true;
     const { dx, dy, rad } = getPos(ev);
     applyPos(dx, dy, rad);
@@ -742,6 +760,7 @@ function sendAction(dir) {
   outer.addEventListener('mousedown',   startJoy);
   document.addEventListener('mousemove', ev => { if (active) moveJoy(ev); });
   document.addEventListener('mouseup',   ev => { if (active) endJoy(ev); });
+  return () => { if (active) endJoy(); };
 })();
 
 
@@ -754,14 +773,32 @@ function vibrate(pattern) {
   if (navigator.vibrate) navigator.vibrate(pattern);
 }
 
-function showStandings(standings) {
-  const key = JSON.stringify(standings);
+function showStandings(standings, ticks) {
+  const reveal = ticks !== undefined && ticks >= ROUND_GAIN_TICK;
+  const reorder = ticks === undefined || ticks >= ROUND_REORDER_TICK;
+  const previous = player => player.points - (player.gained ?? 0);
+  const ordered = reorder ? standings : [...standings].sort((a, b) => previous(b) - previous(a) || a.id - b.id);
+  let priorPoints, priorRank;
+  const rows = ordered.map((player, index) => {
+    const oldPoints = previous(player);
+    if (oldPoints !== priorPoints) priorRank = index + 1;
+    priorPoints = oldPoints;
+    return {...player, rank: reorder ? player.rank : priorRank,
+      points: reveal || ticks === undefined ? player.points : oldPoints,
+      gained: reveal ? player.gained ?? 0 : 0};
+  });
+  const key = JSON.stringify(rows);
   if (key === standingsKey) return;
   standingsKey = key;
   const list = document.getElementById('match-standings');
+  const motion = ticks !== undefined && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const oldRows = new Map(Array.from(list.children, row => [row.dataset.player, {
+    y: row.getBoundingClientRect().top, gained: Boolean(row.querySelector('.round-gain')),
+  }]));
   list.replaceChildren();
-  for (const player of standings) {
+  for (const player of rows) {
     const row = document.createElement('li');
+    row.dataset.player = player.id;
     const name = document.createElement('span');
     name.textContent = `${player.rank}. ${player.name}`;
     name.style.color = COLOR_CSS[player.color] ?? '';
@@ -769,6 +806,21 @@ function showStandings(standings) {
     points.textContent = `${player.points} pt`;
     row.append(name, points);
     list.append(row);
+    const old = oldRows.get(row.dataset.player);
+    if (player.gained) {
+      const gain = document.createElement('span');
+      gain.className = 'round-gain';
+      gain.textContent = `+${player.gained}`;
+      points.prepend(gain);
+      if (motion && !old?.gained) gain.animate([{opacity: 0, transform: 'translateY(7px)'}, {opacity: 1}], 340);
+    }
+  }
+  for (const row of list.children) {
+    const old = oldRows.get(row.dataset.player);
+    if (!motion || !old) continue;
+    const shift = old.y - row.getBoundingClientRect().top;
+    if (shift) row.animate([{transform: `translateY(${shift}px)`}, {transform: 'translateY(0)'}],
+                           {duration: 580, easing: 'ease-in-out'});
   }
 }
 
@@ -784,6 +836,8 @@ function updateUI(state) {
   banner.textContent = BN_TXT[phase];
 
   const me = players.find(p => p.id === myId);
+  const wasAlive = floorAlive;
+  floorAlive = Boolean((state.floor?.alive ?? 0) & (1 << myId));
   if (me) {
     document.getElementById('disp-score').textContent = me.score;
     updateAvatar(me, state.reserved_colors ?? 0);
@@ -791,13 +845,24 @@ function updateUI(state) {
 
   if (phase !== currentPhase) {
     releasePad();
+    stopJoystick();
     currentPhase = phase;
     showPanel(phase);
+  }
+  if (phase === PHASE.FLOOR) {
+    if (wasAlive && !floorAlive) {
+      releasePad();
+      stopJoystick();
+    }
+    document.getElementById('panel-joystick').style.display = floorAlive ? 'flex' : 'none';
   }
   const round = document.getElementById('match-round');
   round.hidden = phase === PHASE.LOBBY;
   const standings = match.standings ?? [];
-  const points = standings.find(player => player.id === myId)?.points ?? 0;
+  const myStanding = standings.find(player => player.id === myId);
+  const ticks = state.result_ticks ?? 0;
+  let points = myStanding?.points ?? 0;
+  if (phase === PHASE.ENDED && ticks < ROUND_GAIN_TICK) points -= myStanding?.gained ?? 0;
   round.textContent = phase === PHASE.PODIUM ? `${match.completed} of ${match.total} rounds played`
     : `Round ${match.round}/${match.total} · ${points} pt`;
   document.getElementById('btn-start').disabled = phase !== PHASE.LOBBY || !isHost || players.length < 2;
@@ -809,7 +874,9 @@ function updateUI(state) {
   rematch.disabled = !match.lobby_ready || players.length < 2;
   if (phase === PHASE.PODIUM) rememberSession(match);
   document.getElementById('player-card').hidden = !sessionCard || ![PHASE.PODIUM, PHASE.LOBBY].includes(phase);
-  if ([PHASE.ENDED, PHASE.PAUSED, PHASE.PODIUM].includes(phase)) {
+  if (phase === PHASE.ENDED) {
+    showStandings(ticks >= ROUND_TABLE_TICK ? standings : [], ticks);
+  } else if ([PHASE.PAUSED, PHASE.PODIUM].includes(phase)) {
     showStandings(phase === PHASE.PODIUM && !match.completed ? [] : standings);
   }
   const countdown = document.getElementById('result-countdown');
@@ -840,8 +907,9 @@ function updateUI(state) {
     document.getElementById('vcnt-b').textContent = state.vb ?? 0;
     document.getElementById('vcnt-c').textContent = state.vc ?? 0;
     document.getElementById('vcnt-d').textContent = state.vd ?? 0;
+    document.getElementById('vcnt-e').textContent = state.ve ?? 0;
     const selected = state.votes?.[myId] ?? -1;
-    for (const [index, option] of ['A', 'B', 'C', 'D'].entries()) {
+    for (const [index, option] of ['A', 'B', 'C', 'D', 'E'].entries()) {
       document.getElementById(`vbtn-${option}`).classList.toggle('selected', selected === index);
     }
     document.getElementById('voted-label').style.display = selected >= 0 ? 'block' : 'none';
@@ -861,7 +929,9 @@ function updateUI(state) {
   bot.classList.toggle('is-result', phase === PHASE.ENDED || phase === PHASE.PODIUM);
   if      (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
   else if (phase === PHASE.PONG)  bot.textContent = `Team 0: ${pg.s0??0}  –  Team 1: ${pg.s1??0}  (first to 3)`;
-  else if (phase === PHASE.ENDED) {
+  else if (phase === PHASE.FLOOR) {
+    bot.textContent = floorAlive ? 'Move off tiles that turn orange and crack.' : 'You fell! Watch the remaining players.';
+  } else if (phase === PHASE.ENDED) {
     if (state.last_game === MODE.PONG) {
       const winner = PONG_TEAMS[pg.win];
       bot.textContent = winner ? `🏆 ${winner.name} team wins!` : '';
@@ -921,9 +991,8 @@ function showPanel(phase) {
 
   if      (phase === PHASE.LOBBY)  pLobby.style.display = 'flex';
   else if (phase === PHASE.VOTING) pVote.style.display  = 'flex';
-  else if (phase === PHASE.COINS)  pJoy.style.display   = 'flex';
+  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR].includes(phase)) pJoy.style.display = 'flex';
   else if (phase === PHASE.PONG)   pDpad.style.display  = 'flex';
-  else if (phase === PHASE.BOMB)   pJoy.style.display   = 'flex';
   else if ([PHASE.ENDED, PHASE.PODIUM, PHASE.PAUSED].includes(phase)) pResults.style.display = 'flex';
 }
 

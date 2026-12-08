@@ -341,6 +341,8 @@ def spectate():
         'phase', 'players', 'match', 'time_left', 'vote_left', 'coins', 'pong', 'result_seconds',
     )}
     view['bomb'] = {'holder': state['bomb']['holder']}
+    if 'floor' in state:
+        view['floor'] = state['floor']
     return view, 200, {'Cache-Control': 'no-store'}
 
 

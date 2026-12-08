@@ -116,7 +116,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = BN_TXT[state.phase];
       summary.textContent = spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -145,7 +145,7 @@ async function startWatching() {
   await poll();
 }
 
-function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, result_seconds}) {
+function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, result_seconds}) {
   if (phase === PHASE.LOBBY) return `${players.length}/4 players`;
   if (phase === PHASE.PODIUM) return `${match.completed} of ${match.total} rounds played`;
   const round = `Round ${match.round}/${match.total}`;
@@ -158,6 +158,10 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
   }
   if (phase === PHASE.VOTING) return `${round} · ${vote_left}s left to vote`;
   if (phase === PHASE.PONG) return `${round} · Blue ${pong.s0} – ${pong.s1} Red`;
+  if (phase === PHASE.FLOOR) {
+    const remaining = players.filter(p => floor.alive & (1 << p.id)).length;
+    return `${round} · ${remaining} still on the floor`;
+  }
   if (phase === PHASE.PAUSED) return `${round} · ${match.wait_left}s to reconnect`;
   if (phase === PHASE.BOMB) {
     const holder = players.find(p => p.id === bomb.holder);
@@ -168,6 +172,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
 
 function drawSpectatorArena(canvas, state) {
   const ctx = arenaBackground(canvas, '#19353b');
+  const floor = state.floor;
   if (state.phase === PHASE.PONG) {
     const {bx, by, py0, py1} = state.pong;
     ctx.fillStyle = COLOR_CSS.blue;
@@ -178,9 +183,29 @@ function drawSpectatorArena(canvas, state) {
     return;
   }
   if (state.phase === PHASE.COINS) drawCoins(ctx, state.coins);
+  if (state.phase === PHASE.FLOOR && floor) {
+    const width = canvas.width / floor.cols, height = canvas.height / floor.rows;
+    for (const [i, tile] of Array.from(floor.tiles).entries()) {
+      if (tile === 'x') continue;
+      const x = i % floor.cols * width, y = Math.floor(i / floor.cols) * height;
+      ctx.fillStyle = tile === 'w' ? '#ad5e31' : '#35696b';
+      ctx.fillRect(x + 2, y + 2, width - 4, height - 4);
+      if (tile === 'w') {
+        ctx.strokeStyle = '#0d252b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x + 12, y + 12);
+        ctx.lineTo(x + width * .4, y + height * .53);
+        ctx.lineTo(x + width * .6, y + height * .4);
+        ctx.lineTo(x + width - 12, y + height - 12);
+        ctx.stroke();
+      }
+    }
+  }
   ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'center';
   for (const player of state.players) {
+    if (state.phase === PHASE.FLOOR && !(floor?.alive & (1 << player.id))) continue;
     if (state.phase === PHASE.BOMB && player.id === state.bomb.holder) {
       arenaDot(ctx, player.x, player.y, 31, '#fff6df');
     }

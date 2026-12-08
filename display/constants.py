@@ -34,6 +34,7 @@ C: dict[str, tuple[int, int, int]] = {
     'vote_a':   (34, 116, 109),
     'vote_b':   (52, 94, 145),
     'vote_c':   (161, 75, 57),
+    'vote_e':   (122, 67, 144),
     'pong_bg':  (23, 53, 59),
     'pad0':     (121, 175, 255),
     'pad1':     (255, 128, 116),
@@ -53,5 +54,5 @@ PLAYER_RGB: dict[str, tuple[int, int, int]] = {
 
 PLAYER_R = 22
 
-PHASE_LBL = ['LOBBY', 'VOTING', 'COINS', 'PONG', 'ROUND RESULTS', 'HOT POTATO', 'PODIUM', 'PAUSED']
-PHASE_COL = [C['gold'], C['vote_c'], C['green'], C['vote_b'], C['red'], (220, 100, 20), C['gold'], C['dim']]
+PHASE_LBL = ['LOBBY', 'VOTING', 'COINS', 'PONG', 'ROUND RESULTS', 'HOT POTATO', 'PODIUM', 'PAUSED', 'FALLING FLOOR']
+PHASE_COL = [C['gold'], C['vote_c'], C['green'], C['vote_b'], C['red'], (220, 100, 20), C['gold'], C['dim'], C['white']]

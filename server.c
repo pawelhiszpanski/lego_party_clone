@@ -26,6 +26,11 @@
 #define VOTE_DURATION      10
 #define END_TICKS          336
 #define BLAST_TICKS        54
+#define FLOOR_COLS         8
+#define FLOOR_ROWS         6
+#define FLOOR_TILES        (FLOOR_COLS * FLOOR_ROWS)
+#define FLOOR_WARNING      90
+#define FLOOR_INTERVAL     145
 #define PONG_WIN_SCORE     3
 #define DEFAULT_ROUNDS     5
 #define REJOIN_SECONDS     30
@@ -55,8 +60,11 @@ typedef enum {
     PHASE_ENDED  = 4,
     PHASE_BOMB   = 5,
     PHASE_PODIUM = 6,
-    PHASE_PAUSED = 7
+    PHASE_PAUSED = 7,
+    PHASE_FLOOR  = 8
 } GamePhase;
+
+typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, VOTE_COUNT } GameMode;
 
 typedef struct {
     int  sock, active, is_display, player_id, closing;
@@ -96,6 +104,13 @@ typedef struct {
 } RoundResult;
 
 typedef struct {
+    char tiles[FLOOR_TILES + 1];  /* solid, warning, gone */
+    int order[FLOOR_TILES], remaining, ticks, drop_at, warned;
+    int fell_at[MAX_PLAYERS];
+    unsigned alive, falling;
+} FallingFloor;
+
+typedef struct {
     int host, total, round, completed, pongs, podium_ticks;
     GamePhase resume_phase;
     time_t resume_until;
@@ -107,6 +122,7 @@ static Coin      coins[MAX_COINS];
 static PongState pong;
 static BombState bomb       = { .holder = -1 };
 static RoundResult result   = { .eliminated = -1 };
+static FallingFloor floor_game;
 static Match     match      = { .host = -1, .total = DEFAULT_ROUNDS };
 static GamePhase phase      = PHASE_LOBBY;
 static int       time_left  = GAME_DURATION;
@@ -200,38 +216,43 @@ static void build_match_json(char *buf, int sz) {
     int rank = 0;
     for (int i = 0; i < count; i++) {
         Player *player = &players[ids[i]];
+        int gained = 0;
+        if (phase == PHASE_ENDED)
+            for (int j = 0; j < result.count; j++)
+                if (result.winners[j] == ids[i]) gained = 1;
         if (i == 0 || player->match_points != players[ids[i-1]].match_points) rank = i + 1;
         char name[sizeof player->name * 6];
         escape_json_name(player->name, name);
         p += snprintf(buf+p, sz-p,
-            "%s{\"id\":%d,\"name\":\"%s\",\"color\":\"%s\",\"face\":\"%s\",\"points\":%d,\"rank\":%d,\"active\":%s}",
+            "%s{\"id\":%d,\"name\":\"%s\",\"color\":\"%s\",\"face\":\"%s\",\"points\":%d,\"gained\":%d,\"rank\":%d,\"active\":%s}",
             i == 0 ? "" : ",", ids[i], name, COLOR_NAMES[player->color],
-            FACE_NAMES[player->face], player->match_points, rank, player->active ? "true" : "false");
+            FACE_NAMES[player->face], player->match_points, gained, rank, player->active ? "true" : "false");
     }
     snprintf(buf+p, sz-p, "]}");
 }
 
+static void count_votes(int counts[VOTE_COUNT]) {
+    for (int i = 0; i < MAX_PLAYERS; i++)
+        if (players[i].active && players[i].vote >= 0)
+            counts[players[i].vote]++;
+}
+
 static void build_json(char *buf, int sz) {
-    int p = 0, va = 0, vb = 0, vc = 0, vd = 0;
+    int counts[VOTE_COUNT] = {0};
+    count_votes(counts);
     int votes_arr[MAX_PLAYERS];
-    for (int i = 0; i < MAX_PLAYERS; i++) {
+    for (int i = 0; i < MAX_PLAYERS; i++)
         votes_arr[i] = players[i].active ? players[i].vote : -1;
-        if (players[i].active) {
-            if      (players[i].vote == 0) va++;
-            else if (players[i].vote == 1) vb++;
-            else if (players[i].vote == 2) vc++;
-            else if (players[i].vote == 3) vd++;
-        }
-    }
-    p += snprintf(buf+p, sz-p,
+    int p = snprintf(buf, sz,
         "{\"phase\":%d,\"time_left\":%d,\"vote_left\":%d,"
-        "\"result_seconds\":%d,\"reserved_colors\":%u,"
-        "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,"
+        "\"result_seconds\":%d,\"result_ticks\":%d,\"reserved_colors\":%u,"
+        "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,\"ve\":%d,"
         "\"votes\":[%d,%d,%d,%d],\"players\":[",
         phase, time_left, vote_left,
         phase == PHASE_ENDED ? (END_TICKS - end_ticks + 59) / 60 : 0,
+        phase == PHASE_ENDED ? end_ticks : 0,
         phase == PHASE_LOBBY ? reserved_colors(-1) : 0, last_game,
-        va, vb, vc, vd,
+        counts[0], counts[1], counts[2], counts[3], counts[4],
         votes_arr[0], votes_arr[1], votes_arr[2], votes_arr[3]);
 
     int first = 1;
@@ -279,6 +300,13 @@ static void build_json(char *buf, int sz) {
         p += snprintf(buf+p, sz-p, "],\"eliminated\":\"%s\"}", name);
     } else {
         p += snprintf(buf+p, sz-p, "],\"eliminated\":null}");
+    }
+    if (phase == PHASE_FLOOR || (phase == PHASE_ENDED && last_game == GAME_FLOOR)) {
+        p += snprintf(buf+p, sz-p,
+            ",\"floor\":{\"cols\":%d,\"rows\":%d,\"tiles\":\"%s\",\"alive\":%u,"
+            "\"ticks\":%d,\"fell_at\":[%d,%d,%d,%d]}",
+            FLOOR_COLS, FLOOR_ROWS, floor_game.tiles, floor_game.alive, floor_game.ticks,
+            floor_game.fell_at[0], floor_game.fell_at[1], floor_game.fell_at[2], floor_game.fell_at[3]);
     }
     char match_json[2560];
     build_match_json(match_json, sizeof match_json);
@@ -431,50 +459,72 @@ static void assign_pong_teams(void) {
     match.pongs++;
 }
 
-static void resolve_vote(void) {
-    int va = 0, vb = 0, vc = 0, vd = 0;
+static void floor_init(void) {
+    floor_game = (FallingFloor){.remaining = FLOOR_TILES, .drop_at = 180};
     for (int i = 0; i < MAX_PLAYERS; i++) {
+        floor_game.fell_at[i] = -1;
         if (!players[i].active) continue;
-        if      (players[i].vote == 0) va++;
-        else if (players[i].vote == 1) vb++;
-        else if (players[i].vote == 2) vc++;
-        else if (players[i].vote == 3) vd++;
+        floor_game.alive |= 1u << i;
+        players[i].x = i % 2 ? ARENA_W - 50 : 50;
+        players[i].y = i < 2 ? 50 : ARENA_H - 50;
+    }
+    /* Grow a connected set and remove it in reverse order so routes stay open. */
+    int added[FLOOR_TILES] = {0};
+    floor_game.order[0] = rand() % FLOOR_TILES;
+    added[floor_game.order[0]] = 1;
+    for (int count = 1; count < FLOOR_TILES; count++) {
+        int frontier[FLOOR_TILES], size = 0;
+        for (int i = 0; i < FLOOR_TILES; i++) {
+            if (added[i]) continue;
+            if ((i % FLOOR_COLS > 0 && added[i - 1]) ||
+                (i % FLOOR_COLS < FLOOR_COLS - 1 && added[i + 1]) ||
+                (i >= FLOOR_COLS && added[i - FLOOR_COLS]) ||
+                (i < FLOOR_TILES - FLOOR_COLS && added[i + FLOOR_COLS]))
+                frontier[size++] = i;
+        }
+        int tile = frontier[rand() % size];
+        floor_game.order[count] = tile;
+        added[tile] = 1;
+    }
+    memset(floor_game.tiles, 's', FLOOR_TILES);
+}
+
+static void resolve_vote(void) {
+    int counts[VOTE_COUNT] = {0}, max_votes = 0;
+    count_votes(counts);
+    for (int i = 0; i < VOTE_COUNT; i++)
+        if (counts[i] > max_votes) max_votes = counts[i];
+    int winners[VOTE_COUNT], nw = 0;
+    for (int i = 0; i < VOTE_COUNT; i++)
+        if (counts[i] == max_votes) winners[nw++] = i;
+    int chosen_mode = winners[rand() % nw];
+    if (chosen_mode == GAME_RANDOM) {
+        const GameMode modes[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR};
+        chosen_mode = modes[rand() % (sizeof modes / sizeof modes[0])];
     }
 
-    /* pick highest; ties broken randomly */
-    int max_v = va;
-    if (vb > max_v) max_v = vb;
-    if (vc > max_v) max_v = vc;
-    if (vd > max_v) max_v = vd;
-
-    int winners[4], nw = 0;
-    if (va == max_v) winners[nw++] = 0;
-    if (vb == max_v) winners[nw++] = 1;
-    if (vc == max_v) winners[nw++] = 2;
-    if (vd == max_v) winners[nw++] = 3;
-
-    int chosen_mode = winners[rand() % nw];
-    if (chosen_mode == 3) chosen_mode = rand() % 3; /* D = random game */
-
     last_game = chosen_mode;
-    fprintf(stderr, "[VOTE] A=%d B=%d C=%d D=%d -> game %d\n",
-            va, vb, vc, vd, chosen_mode);
+    fprintf(stderr, "[VOTE] A=%d B=%d C=%d D=%d E=%d -> game %d\n",
+            counts[0], counts[1], counts[2], counts[3], counts[4], chosen_mode);
 
     g_last_second = time(NULL);
 
-    if (chosen_mode == 0) {
+    if (chosen_mode == GAME_COINS) {
         phase     = PHASE_COINS;
         time_left = GAME_DURATION;
         for (int i = 0; i < MAX_PLAYERS; i++) players[i].score = 0;
         for (int i = 0; i < MAX_COINS;   i++) spawn_coin(i);
-    } else if (chosen_mode == 1) {
+    } else if (chosen_mode == GAME_PONG) {
         phase = PHASE_PONG;
         for (int i = 0; i < MAX_PLAYERS; i++) players[i].score = 0;
         assign_pong_teams();
         pong_init();
-    } else {
+    } else if (chosen_mode == GAME_BOMB) {
         phase = PHASE_BOMB;
         bomb_init();
+    } else {
+        phase = PHASE_FLOOR;
+        floor_init();
     }
 }
 
@@ -526,6 +576,46 @@ static void finish_round(void) {
     match.completed++;
     phase = PHASE_ENDED;
     end_ticks = 0;
+}
+
+static int over_missing_tile(int pid) {
+    int col = (int)players[pid].x / (ARENA_W / FLOOR_COLS);
+    int row = (int)players[pid].y / (ARENA_H / FLOOR_ROWS);
+    return floor_game.tiles[row * FLOOR_COLS + col] == 'x';
+}
+
+static void floor_tick(void) {
+    int ticks = ++floor_game.ticks;
+    if (ticks == floor_game.drop_at - FLOOR_WARNING) {
+        int warned = floor_game.remaining / 3 + 1;
+        floor_game.warned = warned;
+        for (int i = 1; i <= warned; i++)
+            floor_game.tiles[floor_game.order[floor_game.remaining - i]] = 'w';
+    } else if (ticks == floor_game.drop_at) {
+        for (int i = 0; i < floor_game.warned; i++)
+            floor_game.tiles[floor_game.order[--floor_game.remaining]] = 'x';
+        floor_game.drop_at += FLOOR_INTERVAL;
+    }
+
+    int survivors[MAX_PLAYERS], fallen[MAX_PLAYERS], n_survivors = 0, n_fallen = 0;
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        unsigned bit = 1u << i;
+        if (!(floor_game.alive & bit)) continue;
+        if (!players[i].active) {
+            floor_game.alive &= ~bit;
+        } else if ((floor_game.falling & bit) || over_missing_tile(i)) {
+            floor_game.alive &= ~bit;
+            floor_game.fell_at[i] = ticks;
+            fallen[n_fallen++] = i;
+        } else {
+            survivors[n_survivors++] = i;
+        }
+    }
+    floor_game.falling = 0;
+    if (n_survivors > 1) return;
+    result.count = n_survivors ? n_survivors : n_fallen;
+    memcpy(result.winners, n_survivors ? survivors : fallen, result.count * sizeof(int));
+    finish_round();
 }
 
 static void finish_match(void) {
@@ -624,7 +714,8 @@ static void *game_loop(void *arg) {
                 finish_match();
             }
         }
-        if ((phase == PHASE_VOTING || phase == PHASE_COINS || phase == PHASE_PONG || phase == PHASE_BOMB)
+        if ((phase == PHASE_VOTING || phase == PHASE_COINS || phase == PHASE_PONG ||
+             phase == PHASE_BOMB || phase == PHASE_FLOOR)
             && !enough_players_for(phase)) pause_match(now);
 
         if (phase == PHASE_VOTING && now > g_last_second) {
@@ -669,6 +760,8 @@ static void *game_loop(void *arg) {
             }
         }
 
+        if (phase == PHASE_FLOOR) floor_tick();
+
         if (phase == PHASE_ENDED) {
             if (++end_ticks >= END_TICKS) {
                 if (match.completed >= match.total) finish_match();
@@ -678,7 +771,7 @@ static void *game_loop(void *arg) {
         }
         if (phase == PHASE_PODIUM && ++match.podium_ticks >= PODIUM_TICKS) reset_to_lobby();
 
-        char json[6144], msg[6400];
+        char json[8192], msg[8224];
         build_json(json, sizeof(json));
         snprintf(msg, sizeof(msg), "STATE:%s\n", json);
         broadcast(msg);
@@ -707,7 +800,7 @@ static void check_coins(int pid) {
 }
 
 static void apply_action_analog(int pid, float ax, float ay) {
-    if (!players[pid].active) return;
+    if (!players[pid].active || !isfinite(ax) || !isfinite(ay)) return;
     if (ax >  1.0f) ax =  1.0f;
     if (ax < -1.0f) ax = -1.0f;
     if (ay >  1.0f) ay =  1.0f;
@@ -935,10 +1028,12 @@ static void *connection_handler(void *arg) {
                     start_match();
                 }
             } else if (strncmp(line, "VOTE:", 5) == 0) {
-                if (pid >= 0 && phase == PHASE_VOTING) {
+                if (pid >= 0 && phase == PHASE_VOTING && ll == 6) {
                     char v = line[5];
-                    players[pid].vote = (v=='A') ? 0 : (v=='B') ? 1 : (v=='C') ? 2 : 3;
-                    fprintf(stderr, "[VOTE] Player %d: %c\n", pid, v);
+                    if (v >= 'A' && v <= 'E') {
+                        players[pid].vote = v - 'A';
+                        fprintf(stderr, "[VOTE] Player %d: %c\n", pid, v);
+                    }
                 }
 
             } else if (strncmp(line, "ACTION:", 7) == 0) {
@@ -947,7 +1042,10 @@ static void *connection_handler(void *arg) {
 
                 const char *payload = line + 7;
 
-                if (phase == PHASE_COINS || phase == PHASE_BOMB) {
+                unsigned bit = 1u << pid;
+                int on_floor = phase == PHASE_FLOOR && (floor_game.alive & bit) &&
+                               !(floor_game.falling & bit);
+                if (phase == PHASE_COINS || phase == PHASE_BOMB || on_floor) {
                     if (strncmp(payload, "x=", 2) == 0) {
                         float ax = 0, ay = 0;
                         sscanf(payload, "x=%f,y=%f", &ax, &ay);
@@ -955,6 +1053,7 @@ static void *connection_handler(void *arg) {
                     } else {
                         apply_action(pid, payload);
                     }
+                    if (on_floor && over_missing_tile(pid)) floor_game.falling |= bit;
                 } else if (phase == PHASE_PONG && pong.winner < 0) {
                     int team  = players[pid].team;
                     float *py = (team == 0) ? &pong.py0 : &pong.py1;

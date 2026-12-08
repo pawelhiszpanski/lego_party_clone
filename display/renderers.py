@@ -82,12 +82,55 @@ class CoinRenderer:
         self.screen.blit(lbl, (ix - lbl.get_width()//2, iy - lbl.get_height()//2))
 
 
+class FloorRenderer:
+    def __init__(self, screen: pygame.Surface, player_renderer) -> None:
+        self.screen = screen
+        self.players = player_renderer
+
+    def draw(self, state: dict) -> None:
+        board = state.get('floor', {})
+        cols, rows = board.get('cols', 8), board.get('rows', 6)
+        w, h = ARENA_W // cols, ARENA_H // rows
+        ticks = board.get('ticks', 0) + state.get('result_ticks', 0)
+        pygame.draw.rect(self.screen, C['border'], (0, 0, ARENA_W, ARENA_H))
+        for i, tile in enumerate(board.get('tiles', '')):
+            if tile == 'x':
+                continue
+            x, y = i % cols * w, i // cols * h
+            rect = pygame.Rect(x + 2, y + 2, w - 4, h - 4)
+            warning = tile == 'w'
+            color = (173, 94, 49) if warning else ((53, 105, 107) if (i + i // cols) % 2 else (44, 90, 93))
+            pygame.draw.rect(self.screen, color, rect, border_radius=8)
+            pygame.draw.rect(self.screen, (255, 190, 108) if warning else C['grid'],
+                             rect, 2, border_radius=8)
+            if warning:
+                # The crack distinguishes warning tiles by shape as well as color.
+                pygame.draw.lines(self.screen, C['border'], False,
+                                  [(x + 12, y + 12), (x + 37, y + 44), (x + 54, y + 34),
+                                   (x + 65, y + 60), (x + w - 12, y + h - 12)], 4)
+            else:
+                pygame.draw.circle(self.screen, C['grid'], rect.center, 7, 2)
+
+        fall_times = board.get('fell_at', [-1] * 4)
+        for player in state.get('players', []):
+            pid = player['id']
+            if board.get('alive', 0) & (1 << pid):
+                self.players.draw_player(player, show_score=False)
+            elif fall_times[pid] >= 0:
+                progress = (ticks - fall_times[pid]) / 28
+                if 0 <= progress < 1:
+                    color = PLAYER_RGB.get(player.get('color'), C['white'])
+                    toy_head(self.screen, int(player['x']), int(player['y'] + 22 * progress),
+                             color, pid, max(4, round(PLAYER_R * (1 - progress))), player.get('face'))
+
+
 class PlayerRenderer:
     def __init__(self, screen: pygame.Surface, fonts: Fonts) -> None:
         self.screen = screen
         self.fonts  = fonts
 
-    def draw_player(self, p: dict, bomb_holder: bool = False, tick: int = 0) -> None:
+    def draw_player(self, p: dict, bomb_holder: bool = False, tick: int = 0,
+                    show_score: bool = True) -> None:
         x, y  = int(p['x']), int(p['y'])
         color = PLAYER_RGB.get(p.get('color', 'red'), C['white'])
         name  = p.get('name', '?')[:10]
@@ -114,8 +157,9 @@ class PlayerRenderer:
         self.screen.blit(sh2, (nx+1, ny+1))
         self.screen.blit(ns,  (nx,   ny))
 
-        sc = self.fonts.xs.render(str(p.get('score', 0)), True, C['gold'])
-        self.screen.blit(sc, (x - sc.get_width()//2, ny - 16))
+        if show_score:
+            sc = self.fonts.xs.render(str(p.get('score', 0)), True, C['gold'])
+            self.screen.blit(sc, (x - sc.get_width()//2, ny - 16))
 
 
 class PongRenderer:
@@ -257,12 +301,14 @@ class VotingRenderer:
 
         options = [
             ('A', 'Coins', 'va', C['vote_a']), ('B', 'Pong', 'vb', C['vote_b']),
-            ('C', 'Hot Potato', 'vc', C['vote_c']), ('D', 'Random', 'vd', (77, 85, 107)),
+            ('C', 'Hot Potato', 'vc', C['vote_c']), ('E', 'Falling Floor', 've', C['vote_e']),
+            ('D', 'Random', 'vd', (77, 85, 107)),
         ]
         for i, (letter, name, key, color) in enumerate(options):
-            x, y = 70 + (i % 2) * 339, 158 + (i // 2) * 128
-            pygame.draw.rect(self.screen, C['border'], (x, y + 6, 321, 110), border_radius=16)
-            pygame.draw.rect(self.screen, color, (x, y, 321, 110), border_radius=16)
+            x = 70 + i * 226 if i < 3 else 183 + (i - 3) * 226
+            y = 158 if i < 3 else 286
+            pygame.draw.rect(self.screen, C['border'], (x, y + 6, 208, 110), border_radius=16)
+            pygame.draw.rect(self.screen, color, (x, y, 208, 110), border_radius=16)
             pygame.draw.circle(self.screen, C['panel'], (x + 31, y + 28), 16)
             glyph = self.fonts.sm.render(letter, True, C['white'])
             self.screen.blit(glyph, glyph.get_rect(center=(x + 31, y + 28)))
@@ -270,12 +316,11 @@ class VotingRenderer:
             count = state.get(key, 0)
             for dot in range(4):
                 pygame.draw.circle(self.screen, C['white'] if dot < count else C['panel'],
-                                   (x + 241 + dot * 17, y + 29), 5)
+                                   (x + 133 + dot * 17, y + 29), 5)
 
         players = state.get('players', [])
         votes   = state.get('votes', [-1,-1,-1,-1])
-        VMAP = {-1:'?', 0:'A', 1:'B', 2:'C', 3:'D'}
-        VCOL = {-1:C['dim'], 0:C['vote_a'], 1:C['vote_b'], 2:C['vote_c'], 3:C['white']}
+        vote_letters = ('A', 'B', 'C', 'D', 'E')
         y0 = 440
 
         for p in players:
@@ -284,7 +329,8 @@ class VotingRenderer:
             pc  = PLAYER_RGB.get(p.get('color','red'), C['white'])
             nm  = self.fonts.md.render(p.get('name','?'), True, pc)
             ar  = self.fonts.md.render(' -> ',            True, C['dim'])
-            vs  = self.fonts.md.render(VMAP[v],           True, VCOL[v])
+            vs  = self.fonts.md.render(vote_letters[v] if 0 <= v < len(vote_letters) else '?',
+                                       True, C['white'] if v >= 0 else C['dim'])
             rw  = nm.get_width() + ar.get_width() + vs.get_width()
             rx  = ARENA_W//2 - rw//2
             self.screen.blit(nm, (rx, y0))
@@ -519,13 +565,21 @@ class PanelRenderer:
             next_screen = 'Podium' if match.get('completed') == match.get('total') else 'Next round'
             timer = self.fonts.sm.render(f"{next_screen} in {state['result_seconds']}s", True, C['gold'])
             self.screen.blit(timer, timer.get_rect(center=(px + PANEL_W // 2, cy + 20)))
+        elif phase == 8:
+            for i, line in enumerate(('Move off cracked tiles', 'Last player standing wins')):
+                hint = self.fonts.sm.render(line, True, C['dim'])
+                self.screen.blit(hint, hint.get_rect(center=(px + PANEL_W // 2, cy + 13 + 22 * i)))
         cy += 60
 
         pygame.draw.line(self.screen, C['border'],
                          (px+10, cy), (px+PANEL_W-10, cy)); cy += 10
 
-        sc_l = self.fonts.sm.render('MATCH POINTS' if in_match else 'PLAYERS', True, C['dim'])
-        self.screen.blit(sc_l, (px + PANEL_W//2 - sc_l.get_width()//2, cy)); cy += 22
+        if phase != 4:
+            sc_l = self.fonts.sm.render('MATCH POINTS' if in_match else 'PLAYERS', True, C['dim'])
+            self.screen.blit(sc_l, (px + PANEL_W//2 - sc_l.get_width()//2, cy))
+        else:
+            players = []
+        cy += 22
 
         winners = set(state.get('result', {}).get('winners', []))
         for i, p in enumerate(players):

@@ -5,10 +5,11 @@ from display.constants import WIN_W, WIN_H, FPS, ARENA_W, ARENA_H, C
 from display.fonts import Fonts
 from display.network import NetworkClient
 from display.podium import PodiumRenderer
+from display.round_results import RoundStandingsRenderer
 from display.renderers import (
     ArenaRenderer, CoinRenderer, PlayerRenderer,
     PongRenderer, VotingRenderer, LobbyRenderer,
-    BombRenderer, PanelRenderer,
+    BombRenderer, FloorRenderer, PanelRenderer,
 )
 
 SERVER_HOST = '127.0.0.1'
@@ -41,7 +42,9 @@ class GameDisplay:
         self.lobby_r  = LobbyRenderer(self.screen, self._fonts,
                                       arena_r, player_r)
         self.bomb_r   = BombRenderer(self.screen, self._fonts, arena_r, player_r)
+        self.floor_r  = FloorRenderer(self.screen, player_r)
         self.podium_r = PodiumRenderer(self.screen, self._fonts)
+        self.round_standings = RoundStandingsRenderer(self.screen, self._fonts)
         self.panel_r  = PanelRenderer(self.screen, self._fonts,
                                       lambda: self.net.connected)
 
@@ -89,6 +92,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 8:
+                self.floor_r.draw(state)
 
             qr = self.lobby_r.join_qr(state) if phase != 0 else None
             self.panel_r.draw(state, fps=self.clock.get_fps(), join_qr=qr)
@@ -124,12 +129,20 @@ class GameDisplay:
         pygame.display.flip()
 
     def _draw_ended(self, state: dict) -> None:
+        ticks = state.get('result_ticks', 0)
+        if ticks >= self.round_standings.START_TICK:
+            self.round_standings.draw(state.get('match', {}), ticks)
+            return
         last_game = state.get('last_game', 0)
         if last_game == 1:
             self.pong_r.draw(state, show_win_overlay=False)
         elif last_game == 2:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
+                return
+        elif last_game == 4:
+            self.floor_r.draw(state)
+            if ticks < 28:
                 return
         else:
             self._arena_r.draw(state)
