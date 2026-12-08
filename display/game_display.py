@@ -20,9 +20,12 @@ class GameDisplay:
         pygame.init()
         pygame.display.set_mode((WIN_W, WIN_H), pygame.RESIZABLE)
         self.screen = pygame.Surface((WIN_W, WIN_H)).convert()
-        pygame.display.set_caption('Party Game v3 – Display')
+        pygame.display.set_caption('Toy Factory')
         self.clock  = pygame.time.Clock()
         self._tick  = 0
+        self._phase = None
+        self._coin_scores = {}
+        self._pickups = []
 
         self._fonts = Fonts()
 
@@ -59,6 +62,12 @@ class GameDisplay:
             state = self.net.get_state()
             phase = state.get('phase', 0)
 
+            if phase != self._phase:
+                self._phase = phase
+                self._phase_start = pygame.time.get_ticks()
+                self._coin_scores.clear()
+                self._pickups.clear()
+
             if phase == 0:
                 self.lobby_r.draw(state)
             elif phase == 1:
@@ -69,6 +78,7 @@ class GameDisplay:
                     self._coin_r.draw_coin(coin['x'], coin['y'], self._tick)
                 for p in state.get('players', []):
                     self._player_r.draw_player(p, tick=self._tick)
+                self._draw_pickups(state.get('players', []))
             elif phase == 3:
                 self.pong_r.draw(state, show_win_overlay=True)
             elif phase == 4:
@@ -84,6 +94,21 @@ class GameDisplay:
             self.panel_r.draw(state, fps=self.clock.get_fps(), join_qr=qr)
             self._present()
             self.clock.tick(FPS)
+
+    def _draw_pickups(self, players: list[dict]) -> None:
+        now = pygame.time.get_ticks()
+        for player in players:
+            pid, score = player['id'], player['score']
+            gained = score - self._coin_scores.get(pid, score)
+            if gained > 0:
+                label = self._fonts.md.render(f'+{gained}', True, C['gold'])
+                self._pickups.append((now, player['x'], player['y'], label))
+            self._coin_scores[pid] = score
+        self._pickups = [item for item in self._pickups if now - item[0] < 650]
+        for start, x, y, label in self._pickups:
+            progress = (now - start) / 650
+            label.set_alpha(round(255 * (1 - progress ** 2)))
+            self.screen.blit(label, label.get_rect(center=(int(x), max(16, int(y - 32 - 40 * progress)))))
 
     def _present(self) -> None:
         window = pygame.display.get_surface()
@@ -146,8 +171,11 @@ class GameDisplay:
         padding, spacing = 16, 5
         height = 2 * padding + sum(row.get_height() for row in rows) + spacing * (len(rows) - 1)
         overlay = pygame.Surface((ARENA_W, height), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 140))
+        pygame.draw.rect(overlay, C['panel'], (22, 0, ARENA_W - 44, height), border_radius=18)
+        pygame.draw.rect(overlay, C['gold'], (44, 0, ARENA_W - 88, 4), border_radius=2)
         top = (ARENA_H - height) // 2
+        progress = min(1, (pygame.time.get_ticks() - self._phase_start) / 320)
+        top += round(60 * (1 - progress) ** 3)
         self.screen.blit(overlay, (0, top))
         y = top + padding
         for row in rows:

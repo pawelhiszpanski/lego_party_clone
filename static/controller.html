@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>🎮 Party Game</title>
+  <title>Toy Factory</title>
   <style>
     *, *::before, *::after {
       box-sizing: border-box; margin: 0; padding: 0;
@@ -13,7 +13,7 @@
       user-select: none; -webkit-user-select: none;
     }
     body {
-      background: #12121e; color: #fff;
+      background: #10252a; color: #fff;
       font-family: Arial, sans-serif;
       min-height: 100dvh;
       display: flex; flex-direction: column;
@@ -28,12 +28,12 @@
     .screen.active { display: flex; }
 
     .logo  { font-size: 3rem; }
-    .title { font-size: 2rem; font-weight: 900; color: #ffd700;
+    .title { font-size: 2rem; font-weight: 900; color: #ffd06a;
              text-shadow: 0 0 24px rgba(255,215,0,.55); letter-spacing: 2px; }
-    .sub   { color: #70709a; font-size: .95rem; text-align: center; }
+    .sub   { color: #b1c9c4; font-size: .95rem; text-align: center; }
 
     input[type=text], input[type=number] {
-      background: #1c1c30; border: 2.5px solid #e04060;
+      background: #213e43; border: 2.5px solid #ff8074;
       color: #fff; padding: 14px 20px; border-radius: 14px;
       font-size: 1.25rem; width: 100%; max-width: 320px;
       text-align: center; outline: none;
@@ -47,26 +47,26 @@
       transition: transform .07s, opacity .1s;
     }
     .btn:active { transform: scale(.93); opacity: .85; }
-    .btn-next   { background: linear-gradient(135deg,#e04060,#b02040); }
+    .btn-next   { background: linear-gradient(135deg,#ff8074,#a14b39); }
     .btn-create { background: linear-gradient(135deg,#3ccf70,#1a9040);
                   font-size: 1.3rem; padding: 20px 0; }
-    .btn-join-r { background: linear-gradient(135deg,#3c6edc,#1a3a90); }
+    .btn-join-r { background: linear-gradient(135deg,#79afff,#1a3a90); }
     .btn-start  { background: linear-gradient(135deg,#3ccf70,#1a9040);
                   font-size: 1.4rem; padding: 22px 0; }
-    .btn-start:disabled { background: #2a2a42; color: #404055; cursor: default; }
+    .btn-start:disabled { background: #294046; color: #a2b3b0; cursor: default; }
 
     #status { font-size: .88rem; text-align: center; }
     #room-availability, .match-round { color: #b6b6cf; text-align: center; }
     .match-length { display: flex; justify-content: center; gap: 8px; width: min(100%, 320px); }
-    .match-length button { flex: 1; background: #282842; border: 2px solid #494969;
+    .match-length button { flex: 1; background: #19353b; border: 2px solid #54746f;
       border-radius: 12px; color: #eee; padding: 10px 6px; font: inherit; cursor: pointer; }
-    .match-length button[aria-pressed="true"] { background: #50306f; border-color: #b774ed; }
+    .match-length button[aria-pressed="true"] { background: #225e52; border-color: #75d9ac; }
     .match-length button:disabled { cursor: default; }
     #panel-results { display: none; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
     #match-standings { list-style: none; display: grid; gap: 8px; width: min(100%, 360px); }
-    #match-standings li { background: #222238; border-radius: 10px; padding: 12px 15px;
+    #match-standings li { background: #213e43; border-radius: 10px; padding: 12px 15px;
       display: flex; justify-content: space-between; gap: 10px; }
-    .ok  { color: #4cde70; } .err { color: #e04060; } .dim { color: #50506a; }
+    .ok  { color: #4cde70; } .err { color: #ff8074; } .dim { color: #b1c9c4; }
 
     /* room screen */
     .divider { color: #404060; font-size: .9rem; width: 100%; max-width: 320px;
@@ -77,42 +77,42 @@
 
     /* PIN display badge */
     .pin-badge {
-      background: #1c1c30; border: 2px solid #ffd700;
+      background: #213e43; border: 2px solid #ffd06a;
       border-radius: 16px; padding: 12px 20px;
       text-align: center; width: 100%;
     }
-    .pin-badge .pin-label { color: #70709a; font-size: .8rem; letter-spacing: 1px; }
-    .pin-badge .pin-code  { font-size: 2.6rem; font-weight: 900; color: #ffd700;
+    .pin-badge .pin-label { color: #b1c9c4; font-size: .8rem; letter-spacing: 1px; }
+    .pin-badge .pin-code  { font-size: 2.6rem; font-weight: 900; color: #ffd06a;
                             letter-spacing: 8px; }
-    .pin-badge .pin-hint  { color: #50506a; font-size: .75rem; }
+    .pin-badge .pin-hint  { color: #b1c9c4; font-size: .75rem; }
 
     /* player bar */
     .player-bar {
       display: flex; align-items: center; gap: 10px;
-      background: #1c1c30; border-radius: 14px;
+      background: #213e43; border-radius: 14px;
       padding: 10px 16px; width: 100%;
     }
     .dot   { width: 20px; height: 20px; border-radius: 50%;
              border: 2px solid rgba(255,255,255,.5); flex-shrink: 0; }
     .pname { font-size: 1.05rem; font-weight: 700; flex: 1; }
-    .pscore{ font-size: 1.5rem; font-weight: 900; color: #ffd700; }
+    .pscore{ font-size: 1.5rem; font-weight: 900; color: #ffd06a; }
 
     .banner {
       width: 100%; text-align: center; padding: 10px;
       border-radius: 12px; font-size: 1rem; font-weight: 700;
-      background: #1c1c30; letter-spacing: 1px;
+      background: #213e43; letter-spacing: 1px;
     }
-    .bn-lobby  { color: #ffd700; }
+    .bn-lobby  { color: #ffd06a; }
     .bn-vote   { color: #f0a020; background: rgba(240,160,30,.12); }
     .bn-coins  { color: #4cde70; background: rgba(76,222,112,.1); }
     .bn-pong   { color: #b040de; background: rgba(176,64,222,.12); }
-    .bn-ended  { color: #e04060; background: rgba(224,64,96,.1); }
+    .bn-ended  { color: #ff8074; background: rgba(224,64,96,.1); }
 
-    #lobby-info { color: #70709a; font-size: .95rem; text-align: center; }
+    #lobby-info { color: #b1c9c4; font-size: .95rem; text-align: center; }
 
-    .vote-title { font-size: 1.1rem; font-weight: 700; color: #ffd700; }
+    .vote-title { font-size: 1.1rem; font-weight: 700; color: #ffd06a; }
     .vote-timer { font-size: 3rem; font-weight: 900; color: #fff; line-height: 1; }
-    .vote-timer.urgent { color: #e04060; animation: blink .5s infinite; }
+    .vote-timer.urgent { color: #ff8074; animation: blink .5s infinite; }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
     .vote-grid {
       display: grid; grid-template-columns: repeat(2,1fr);
@@ -130,9 +130,9 @@
     .vletter { font-size: 1.9rem; color: #fff; }
     .vname   { font-size: .78rem; color: rgba(255,255,255,.85); }
     .vcnt    { font-size: 1.2rem; font-weight: 900; color: #fff; }
-    .va { background: linear-gradient(135deg,#1a7aaa,#0f4a80); }
-    .vb { background: linear-gradient(135deg,#8a1ab0,#540d80); }
-    .vc { background: linear-gradient(135deg,#b07010,#804010); }
+    .va { background: linear-gradient(135deg,#22746d,#195953); }
+    .vb { background: linear-gradient(135deg,#345e91,#25466e); }
+    .vc { background: linear-gradient(135deg,#a14b39,#853a31); }
     .vd { background: linear-gradient(135deg,#404060,#252540); }
     .voted-lbl { color: #4cde70; font-size: 1rem; font-weight: 700; }
 
@@ -142,11 +142,11 @@
       align-items: center; justify-content: center;
       width: 100%; gap: 10px;
     }
-    .joy-label { color: #50506a; font-size: .85rem; letter-spacing: 1px; }
+    .joy-label { color: #b1c9c4; font-size: .85rem; letter-spacing: 1px; }
     #joy-outer {
       width: min(60vw, 220px); aspect-ratio: 1;
-      border-radius: 50%; background: #1a1a2e;
-      border: 3px solid #2a2a48; position: relative;
+      border-radius: 50%; background: #19353b;
+      border: 3px solid #416267; position: relative;
       touch-action: none;
       box-shadow: 0 0 40px rgba(76,222,112,.08), inset 0 0 30px rgba(0,0,0,.5);
     }
@@ -180,12 +180,12 @@
       align-items: center; justify-content: center;
       width: 100%; gap: 16px;
     }
-    .pong-hint { color: #70709a; font-size: .9rem; text-align: center; line-height: 1.5; }
+    .pong-hint { color: #b1c9c4; font-size: .9rem; text-align: center; line-height: 1.5; }
     .dpad-pong { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(88vw, 320px); }
     .dpad-row  { display: flex; gap: 12px; width: 100%; }
     .db {
-      flex: 1; background: #1c1c30;
-      border: 3px solid #2c2c48; border-radius: 20px;
+      flex: 1; background: #213e43;
+      border: 3px solid #416267; border-radius: 20px;
       display: flex; align-items: center; justify-content: center;
       font-size: 2.4rem; cursor: pointer; padding: 28px 0;
       touch-action: none;
@@ -196,22 +196,58 @@
     .pong-score-bar {
       display: flex; justify-content: space-around;
       width: 100%; padding: 10px;
-      background: #1c1c30; border-radius: 14px;
+      background: #213e43; border-radius: 14px;
     }
     .team-score { display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .team-score .ts-label { font-size: .75rem; }
     .team-score .ts-num   { font-size: 2rem; font-weight: 900; }
 
-    .bottom { width: 100%; text-align: center; font-size: .78rem; color: #30304a; padding-bottom: 4px; }
+    .bottom { width: 100%; text-align: center; font-size: .78rem; color: #a2b3b0; padding-bottom: 4px; }
     .bottom.is-result { font-size: 1rem; color: #e6e6f4; }
+
+    body {
+      background-image: radial-gradient(circle, #254248 1.5px, transparent 2px);
+      background-size: 24px 24px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    #screen-join { justify-content: center; padding-block: 34px; }
+    .logo {
+      width: 66px; height: 54px; position: relative; margin-bottom: 4px;
+      background: #ffd06a; border-radius: 12px; box-shadow: 0 6px #b1803c;
+      animation: arrive .32s ease-out;
+    }
+    .logo::before, .logo::after {
+      content: ""; position: absolute; background: #142e34;
+      width: 7px; height: 10px; border-radius: 4px; top: 24px; left: 18px;
+    }
+    .logo::after { left: 41px; }
+    .title { color: #fff6df; letter-spacing: -.04em; font-size: 2.8rem; text-shadow: none; }
+    .sub { max-width: 290px; }
+    .btn-next, .btn-start:enabled {
+      color: #192f32; background: #ffd06a; box-shadow: 0 4px #a37a3f;
+    }
+    input[type=text], input[type=number] { border: 2px solid #597774; }
+    :focus-visible, input:focus-visible { outline: 3px solid #ffd06a; outline-offset: 3px; }
+    .player-bar, .pin-badge, .pong-score-bar { border: 1px solid #52706e; box-shadow: 0 4px #0e2226; }
+    .dot[data-kind=blue] { border-radius: 4px; }
+    .dot[data-kind=yellow] { border-radius: 2px; transform: rotate(45deg) scale(.8); }
+    .dot[data-kind=green] { clip-path: polygon(50% 0,100% 100%,0 100%); border-radius: 0; }
+    .vote-btn { aspect-ratio: auto; min-height: 100px; box-shadow: 0 4px #0e2226; }
+    .bn-pong { color: #a9cbff; background: #234365; }
+    .banner.has-bomb { color: #fff; background: #963f33; }
+    .screen.active, #panel-results { animation: arrive .24s ease-out; }
+    @keyframes arrive { from { opacity: .3; transform: translateY(8px); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
 
 <!-- ── Screen 1: Name + PIN entry ──────────────────────────────────────── -->
 <div id="screen-join" class="screen active">
-  <div class="logo">🎮</div>
-  <div class="title">PARTY GAME</div>
+  <div class="logo" aria-hidden="true"></div>
+  <div class="title">Toy Factory</div>
   <div class="sub">Enter your name and the PIN shown on the TV/display</div>
   <input type="text" id="player-name" placeholder="Your name…"
          maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false">
@@ -333,12 +369,12 @@ let isHost = false, standingsKey = '';
 let intervals = {};
 const REPEAT = 80;
 
-const COLOR_CSS = {red:'#dc3c3c',blue:'#3c6edc',green:'#3cc850',yellow:'#f0c828'};
+const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e'};
 const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7};
 const MODE = {PONG:1,BOMB:2};
 const PONG_TEAMS = [
   {name:'Blue', color:'#3773dc'},
-  {name:'Red', color:'#dc3c3c'},
+  {name:'Red', color:'#ff8074'},
 ];
 const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby'];
 const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players'];
@@ -641,6 +677,7 @@ function updateUI(state) {
   const me = players.find(p => p.id === myId);
   if (me) {
     document.getElementById('disp-score').textContent = me.score;
+    document.getElementById('color-dot').dataset.kind = me.color;
     document.getElementById('color-dot').style.background = COLOR_CSS[me.color] ?? '#888';
   }
 
@@ -729,6 +766,10 @@ function updateUI(state) {
   const bomb = state.bomb ?? {};
   const bombResult = phase === PHASE.ENDED && state.last_game === MODE.BOMB;
   const curHolder = phase === PHASE.BOMB || bombResult ? bomb.holder ?? -1 : -1;
+  if (phase === PHASE.BOMB && curHolder >= 0 && curHolder === myId) {
+    banner.classList.add('has-bomb');
+    banner.textContent = 'You have the bomb! Pass it to another player';
+  }
   const exploded = bombResult && Boolean(bomb.exploded);
 
   if (phase === PHASE.BOMB && curHolder >= 0 && curHolder === myId &&

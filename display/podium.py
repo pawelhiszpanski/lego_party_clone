@@ -18,11 +18,11 @@ class PodiumRenderer:
         self.backdrop = pygame.Surface((ARENA_W, ARENA_H)).convert()
         for y in range(ARENA_H):
             ratio = y / ARENA_H
-            color = (int(39 - 20 * ratio), int(29 - 12 * ratio), int(67 - 34 * ratio))
+            color = (int(39 - 20 * ratio), int(80 - 40 * ratio), int(81 - 38 * ratio))
             pygame.draw.line(self.backdrop, color, (0, y), (ARENA_W, y))
         for i in range(78):
             x, y = (i * 197 + 29) % ARENA_W, (i * 127 + 23) % ARENA_H
-            pygame.draw.circle(self.backdrop, (85, 67, 117), (x, y), 1 + (i % 5 == 0))
+            pygame.draw.circle(self.backdrop, C['grid'], (x, y), 1 + (i % 5 == 0))
 
     def _center(self, label: str, font: pygame.font.Font, color: tuple[int, int, int],
                 x: int, y: int, width: int = 0) -> None:
@@ -48,7 +48,15 @@ class PodiumRenderer:
 
     def _draw_steps(self, standings: list[dict], ticks: int) -> None:
         base, width = 462, 214
-        pygame.draw.line(self.screen, (104, 85, 142), (42, base), (ARENA_W - 42, base), 2)
+        pygame.draw.line(self.screen, C['dim'], (42, base), (ARENA_W - 42, base), 2)
+        if ticks >= 54:
+            colors = (C['gold'], C['p_green'], C['p_red'], C['p_blue'])
+            elapsed = ticks - 54
+            for i in range(52):
+                y = elapsed * (2 + i % 3) - i * 4
+                if 0 < y < base:
+                    x = (i * 197 + elapsed * (1 if i % 2 else -1)) % ARENA_W
+                    pygame.draw.rect(self.screen, colors[i % 4], (x, y, 4, 8))
         for rank, x, height, delay, accent in self._STEPS:
             group = [player for player in standings if player['rank'] == rank]
             if not group or ticks <= delay:

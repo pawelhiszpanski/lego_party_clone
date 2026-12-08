@@ -23,18 +23,33 @@ class ArenaRenderer:
         self.screen = screen
         self.fonts  = fonts
 
+        self.plate = pygame.Surface((ARENA_W, ARENA_H))
+        self.plate.fill(C['arena'])
+        for y in range(24, ARENA_H, 48):
+            for x in range(24, ARENA_W, 48):
+                pygame.draw.circle(self.plate, C['border'], (x, y + 1), 4)
+                pygame.draw.circle(self.plate, C['grid'], (x, y), 4)
+        pygame.draw.rect(self.plate, C['border'], self.plate.get_rect(), 4)
+
     def draw(self, _state: dict) -> None:
-        pygame.draw.rect(self.screen, C['arena'], (0, 0, ARENA_W, ARENA_H))
-        for x in range(0, ARENA_W, 80):
-            pygame.draw.line(self.screen, C['grid'], (x, 0), (x, ARENA_H))
-        for y in range(0, ARENA_H, 80):
-            pygame.draw.line(self.screen, C['grid'], (0, y), (ARENA_W, y))
-        # subtle vignette
-        v = pygame.Surface((ARENA_W, ARENA_H), pygame.SRCALPHA)
-        for dist, alpha in ((40, 30), (80, 18), (130, 8)):
-            pygame.draw.rect(v, (0, 0, 0, alpha), (0, 0, ARENA_W, ARENA_H), dist)
-        self.screen.blit(v, (0, 0))
-        pygame.draw.rect(self.screen, C['border'], (0, 0, ARENA_W, ARENA_H), 4)
+        self.screen.blit(self.plate, (0, 0))
+
+
+def toy_head(surface, x, y, color, kind, radius):
+    """Four molded silhouettes with a shared pair of eyes."""
+    box = pygame.Rect(x - radius, y - radius, 2 * radius, 2 * radius)
+    if kind == 'blue':
+        pygame.draw.rect(surface, color, box, border_radius=radius // 3)
+    elif kind == 'yellow':
+        pygame.draw.polygon(surface, color, [(x, box.top), (box.right, y),
+                                            (x, box.bottom), (box.left, y)])
+    elif kind == 'green':
+        pygame.draw.polygon(surface, color, [(x, box.top), (box.right, box.bottom - 3),
+                                            (box.left, box.bottom - 3)])
+    else:
+        pygame.draw.circle(surface, color, (x, y), radius)
+    for dx in (-radius // 4, radius // 4):
+        pygame.draw.circle(surface, C['border'], (x + dx, y + 2), max(2, radius // 9))
 
 
 class CoinRenderer:
@@ -79,10 +94,7 @@ class PlayerRenderer:
         if bomb_holder:
             pygame.draw.circle(self.screen, (255, 120, 0), (x, y), PLAYER_R + 8, 3)
 
-        pygame.draw.circle(self.screen, color,     (x, y), PLAYER_R)
-        pygame.draw.circle(self.screen, C['white'], (x, y), PLAYER_R, 2)
-        pygame.draw.circle(self.screen, C['white'],
-                           (x - PLAYER_R//3, y - PLAYER_R//3), PLAYER_R//4)
+        toy_head(self.screen, x, y, color, p.get('color'), PLAYER_R)
 
         ns  = self.fonts.sm.render(name, True, C['white'])
         nx  = x - ns.get_width()//2
@@ -107,6 +119,9 @@ class PongRenderer:
         self._ball_y  = float(ARENA_H / 2)
         self._pad0_y  = float(ARENA_H / 2)
         self._pad1_y  = float(ARENA_H / 2)
+        self._last_ball = None
+        self._direction = 0
+        self._impact = None
         self._trail: list[tuple[float, float]] = []
 
     def draw(self, state: dict, show_win_overlay: bool = False) -> None:
@@ -119,6 +134,22 @@ class PongRenderer:
         s1  = pg.get('s1', 0)
         win = pg.get('win', -1)
         spd = float(pg.get('spd', 6.5))
+
+        now = pygame.time.get_ticks()
+        if self._last_ball:
+            old_x, old_y = self._last_ball
+            dx = bx - old_x
+            if abs(dx) > ARENA_W / 3:
+                self._trail.clear()
+                self._ball_x, self._ball_y = bx, by
+                self._direction = 0
+            elif dx:
+                direction = 1 if dx > 0 else -1
+                near_pad = min(old_x, ARENA_W - old_x) < PAD_W * 5
+                if near_pad and direction == -self._direction:
+                    self._impact = (old_x, old_y, now)
+                self._direction = direction
+        self._last_ball = (bx, by)
 
         self._ball_x += (bx  - self._ball_x) * self._BALL_LERP
         self._ball_y += (by  - self._ball_y) * self._BALL_LERP
@@ -140,6 +171,15 @@ class PongRenderer:
         # center dashes
         for y in range(8, ARENA_H, 24):
             pygame.draw.rect(self.screen, C['mid_line'], (ARENA_W//2 - 3, y, 6, 14))
+
+        if self._impact:
+            x, y, start = self._impact
+            progress = (now - start) / 230
+            if progress < 1:
+                pygame.draw.circle(self.screen, C['gold'], (int(x), int(y)),
+                                   12 + int(22 * progress), max(1, round(3 * (1 - progress))))
+            else:
+                self._impact = None
 
         # scores
         s0s = self.fonts.xl.render(str(s0), True, C['pad0'])
@@ -205,35 +245,21 @@ class VotingRenderer:
         self.screen.blit(ts, (ARENA_W//2 - ts.get_width()//2, 76))
 
         options = [
-            ('A', '\U0001fa99', 'Coins',  state.get('va', 0), C['vote_a']),
-            ('B', '\U0001f3d3', 'Pong',   state.get('vb', 0), C['vote_b']),
-            ('C', '\U0001f4a3', 'Bomb',   state.get('vc', 0), C['vote_c']),
-            ('D', '\U0001f3b2', 'Random', state.get('vd', 0), (70, 70, 100)),
+            ('A', 'Coins', 'va', C['vote_a']), ('B', 'Pong', 'vb', C['vote_b']),
+            ('C', 'Hot Potato', 'vc', C['vote_c']), ('D', 'Random', 'vd', (77, 85, 107)),
         ]
-        bw, bh, gap = 190, 118, 16
-        total_w = 2*bw + gap
-        bx0 = ARENA_W//2 - total_w//2
-
-        for i, (ltr, emoji, name, cnt, col) in enumerate(options):
-            col_idx = i % 2
-            row_idx = i // 2
-            bx = bx0 + col_idx * (bw + gap)
-            by = 165 + row_idx * (bh + 12)
-
-            # card with glow
-            _glow_circle(self.screen, col, bx + bw//2, by + bh//2, bh//2 + 8, 20)
-            pygame.draw.rect(self.screen, col, (bx, by, bw, bh), border_radius=18)
-            shine = pygame.Surface((bw - 4, bh//2), pygame.SRCALPHA)
-            pygame.draw.rect(shine, (255, 255, 255, 20), (0, 0, bw-4, bh//2), border_radius=14)
-            self.screen.blit(shine, (bx+2, by+2))
-
-            ls  = self.fonts.xl.render(ltr,            True, C['white'])
-            ems = self.fonts.md.render(emoji+' '+name, True, C['white'])
-            cs  = self.fonts.lg.render(str(cnt),        True, C['white'])
-
-            self.screen.blit(ls,  (bx + bw//2 - ls.get_width()//2,  by + 6))
-            self.screen.blit(ems, (bx + bw//2 - ems.get_width()//2, by + 54))
-            self.screen.blit(cs,  (bx + bw//2 - cs.get_width()//2,  by + 82))
+        for i, (letter, name, key, color) in enumerate(options):
+            x, y = 70 + (i % 2) * 339, 158 + (i // 2) * 128
+            pygame.draw.rect(self.screen, C['border'], (x, y + 6, 321, 110), border_radius=16)
+            pygame.draw.rect(self.screen, color, (x, y, 321, 110), border_radius=16)
+            pygame.draw.circle(self.screen, C['panel'], (x + 31, y + 28), 16)
+            glyph = self.fonts.sm.render(letter, True, C['white'])
+            self.screen.blit(glyph, glyph.get_rect(center=(x + 31, y + 28)))
+            self.screen.blit(self.fonts.md.render(name, True, C['white']), (x + 16, y + 60))
+            count = state.get(key, 0)
+            for dot in range(4):
+                pygame.draw.circle(self.screen, C['white'] if dot < count else C['panel'],
+                                   (x + 241 + dot * 17, y + 29), 5)
 
         players = state.get('players', [])
         votes   = state.get('votes', [-1,-1,-1,-1])
@@ -257,7 +283,6 @@ class VotingRenderer:
 
 
 class LobbyRenderer:
-    _N_STARS = 140
     QR_SIZE = 156
 
     def __init__(self, screen: pygame.Surface, fonts: Fonts,
@@ -269,14 +294,6 @@ class LobbyRenderer:
         self._tick    = 0
         self._qr_surf: pygame.Surface | None = None
         self._qr_url: str | None = None
-        import random
-        rng = random.Random(42)
-        self._stars = [
-            (rng.randint(10, ARENA_W-10), rng.randint(10, ARENA_H-10),
-             rng.uniform(0.4, 1.0), rng.uniform(0, math.tau))
-            for _ in range(self._N_STARS)
-        ]
-
     def _make_qr(self, url: str, size: int) -> pygame.Surface:
         qr = qrcode.QRCode(border=4)
         qr.add_data(url)
@@ -308,88 +325,47 @@ class LobbyRenderer:
         self._tick += 1
         self.arena.draw(state)
 
-        # drifting star particles
-        for sx, sy, spd, phase in self._stars:
-            alpha = int(30 + 25 * math.sin(self._tick * spd * 0.04 + phase))
-            r = 2
-            s = pygame.Surface((r*2+2, r*2+2), pygame.SRCALPHA)
-            pygame.draw.circle(s, (150, 150, 220, alpha), (r+1, r+1), r)
-            self.screen.blit(s, (sx - r - 1, sy - r - 1))
+        def label(value, font, color, center):
+            line = font.render(value, True, color)
+            self.screen.blit(line, line.get_rect(center=center))
 
-        players = state.get('players', [])
-        cnt     = len(players)
-        pin     = state.get('pin', '')
-
-        controller_url = state.get('controller_url')
+        label('Toy Factory', self.fonts.xl, C['white'], (400, 66))
+        label('Scan to join the workshop', self.fonts.md, C['dim'], (400, 114))
+        pygame.draw.rect(self.screen, C['panel'], (98, 155, 604, 207), border_radius=22)
         qr = self.join_qr(state)
-        qr_size = self.QR_SIZE
-
-        # ── layout: QR on left, PIN card on right ─────────────────────────
-        total_w  = 560
-        start_x  = ARENA_W // 2 - total_w // 2
-        card_y   = ARENA_H // 2 - 120
-        card_h   = 188
-
-        # ── left: QR code ─────────────────────────────────────────────────
-        qr_x    = start_x
-        qr_y    = card_y + (card_h - qr_size) // 2
-
         if qr:
-            self.screen.blit(qr, (qr_x, qr_y))
-            qr_label = 'SCAN TO JOIN'
+            self.screen.blit(qr, (124, 180))
         else:
-            pygame.draw.rect(self.screen, (60, 60, 80),
-                             (qr_x, qr_y, qr_size, qr_size), border_radius=8)
-            qr_label = 'QR UNAVAILABLE' if pin else 'WAITING FOR PIN'
+            label('QR unavailable' if state.get('pin') else 'Waiting for PIN',
+                  self.fonts.sm, C['dim'], (202, 255))
+        label('ROOM PIN', self.fonts.sm, C['dim'], (483, 211))
+        label(str(state.get('pin') or '----'), self.fonts.xl, C['gold'], (483, 259))
+        label(state.get('controller_url') or 'See bridge terminal for LAN setup',
+              self.fonts.xs, C['dim'], (483, 320))
 
-        scan_s = self.fonts.xs.render(qr_label, True, (180, 180, 180))
-        self.screen.blit(scan_s, (qr_x + qr_size//2 - scan_s.get_width()//2,
-                                  qr_y + qr_size + 6))
-
-        # ── right: PIN card ────────────────────────────────────────────────
-        card_x  = qr_x + qr_size + 20
-        card_w  = total_w - qr_size - 20
-
-        card = pygame.Surface((card_w, card_h), pygame.SRCALPHA)
-        card.fill((0, 0, 0, 165))
-        self.screen.blit(card, (card_x, card_y))
-        pygame.draw.rect(self.screen, C['gold'],
-                         (card_x, card_y, card_w, card_h), 2, border_radius=14)
-
-        or_s = self.fonts.xs.render('OR ENTER MANUALLY', True, (160, 160, 160))
-        self.screen.blit(or_s, (card_x + card_w//2 - or_s.get_width()//2, card_y + 12))
-
-        # large PIN with pulse
-        pin_display = pin if pin else '----'
-        spaced  = '  '.join(pin_display)
-        pin_s   = self.fonts.xl.render(spaced, True, C['gold'])
-        pulse   = 1.0 + 0.04 * math.sin(self._tick * 0.08)
-        pw      = int(pin_s.get_width()  * pulse)
-        ph      = int(pin_s.get_height() * pulse)
-        pin_sc  = pygame.transform.smoothscale(pin_s, (pw, ph))
-        self.screen.blit(pin_sc, (card_x + card_w//2 - pw//2, card_y + 42))
-
-        lbl = self.fonts.xs.render('ROOM PIN', True, C['dim'])
-        self.screen.blit(lbl, (card_x + card_w//2 - lbl.get_width()//2, card_y + 130))
-
-        url_hint = controller_url or ('See bridge terminal for LAN setup' if pin else '')
-        url_s = self.fonts.xs.render(url_hint, True, (140, 140, 160))
-        self.screen.blit(url_s, (card_x + card_w//2 - url_s.get_width()//2, card_y + 150))
-
-        cnt_col  = C['green'] if cnt >= 2 else C['dim']
-        info_txt = (f'Players: {cnt}/4  –  The host can start'
-                    if cnt >= 2 else f'Players: {cnt}/4  –  need at least 2…')
-        info_s = self.fonts.xs.render(info_txt, True, cnt_col)
-        self.screen.blit(info_s, (card_x + card_w//2 - info_s.get_width()//2,
-                                  card_y + card_h - 22))
-
-        # ── player list below ──────────────────────────────────────────────
-        y0 = card_y + card_h + 16
-        for p in players:
-            col = PLAYER_RGB.get(p.get('color', 'red'), C['white'])
-            ns  = self.fonts.sm.render(f"● {p.get('name', '?')}", True, col)
-            self.screen.blit(ns, (ARENA_W//2 - ns.get_width()//2, y0))
-            y0 += 26
+        players = {p['id']: p for p in state.get('players', [])}
+        for slot in range(4):
+            x = 130 + slot * 180
+            p = players.get(slot)
+            if p:
+                kind = p.get('color')
+                y = 425 + round(3 * math.sin(self._tick / 25 + slot))
+                toy_head(self.screen, x, y, PLAYER_RGB.get(kind, C['white']), kind, 26)
+            else:
+                pygame.draw.circle(self.screen, C['dim'], (x, 425), 22, 2)
+            name = self.fonts.sm.render(p['name'] if p else 'Open', True,
+                                        C['white'] if p else C['dim'])
+            if name.get_width() > 166:
+                name = pygame.transform.smoothscale(name, (166, name.get_height()))
+            self.screen.blit(name, name.get_rect(center=(x, 477)))
+        pygame.draw.rect(self.screen, C['panel'], (40, 500, 720, 20), border_radius=10)
+        for x in range(53, 750, 30):
+            pygame.draw.circle(self.screen, C['grid'], (x, 510), 6)
+            angle = self._tick / 26
+            pygame.draw.line(self.screen, C['dim'], (x, 510),
+                             (x + round(4 * math.cos(angle)), 510 + round(4 * math.sin(angle))), 2)
+        hint = 'Host can start the match' if len(players) >= 2 else 'Waiting for at least 2 players'
+        label(hint, self.fonts.sm, C['white'], (400, 555))
 
 
 class BombRenderer:
@@ -464,8 +440,7 @@ class BombRenderer:
         pygame.draw.circle(self.screen, (255, 200, 100), (cx - r//3, cy - r//3), r//4)
         if (t // 5) % 2 == 0:
             pygame.draw.circle(self.screen, self._FUSE_COLOR, (cx + r//2, cy - r - 4), 5)
-        lbl = self.fonts.md.render('\U0001f4a3', True, C['white'])
-        self.screen.blit(lbl, (cx - lbl.get_width()//2, cy - lbl.get_height()//2))
+        pygame.draw.arc(self.screen, C['gold'], (cx + 4, cy - 25, 16, 15), 0, math.pi, 3)
 
     def _draw_tick_indicator(self) -> None:
         t  = self._tick
@@ -505,7 +480,7 @@ class PanelRenderer:
         players = match.get('standings', []) if in_match else state.get('players', [])
 
         cy = 18
-        t1 = self.fonts.lg.render('PARTY', True, C['gold'])
+        t1 = self.fonts.lg.render('Toy Factory', True, C['gold'])
         subtitle = ''
         if in_match and phase != 6:
             subtitle = f'ROUND {match["round"]} / {match["total"]}'
