@@ -10,6 +10,7 @@ The C server generates a random 4-digit PIN on startup and includes it in
 every STATE broadcast.  bridge.py reads it from stderr so it can inject
 ROOM:<pin> into the WebSocket stream before the first WELCOME.
 """
+import atexit
 import json
 import os
 import signal
@@ -62,19 +63,8 @@ _server_pin:  str | None              = None
 _pin_ready    = threading.Event()
 
 
-def _kill_stale() -> None:
-    """Kill any game_server processes left from previous runs."""
-    try:
-        subprocess.run(['pkill', '-f', 'game_server'],
-                       stderr=subprocess.DEVNULL, timeout=3)
-        time.sleep(0.4)
-    except Exception:
-        pass
-
-
 def _launch_server() -> None:
     global _server_proc, _server_pin
-    _kill_stale()
     _server_proc = subprocess.Popen(
         [SERVER_BIN, str(SERVER_PORT)],
         stderr=subprocess.PIPE,
@@ -92,8 +82,24 @@ def _launch_server() -> None:
                     _pin_ready.set()
                 except Exception:
                     pass
+        _pin_ready.set()
 
     threading.Thread(target=_read_stderr, daemon=True).start()
+
+
+def _stop_server() -> None:
+    if _server_proc is None or _server_proc.poll() is not None:
+        return
+    _server_proc.terminate()
+    try:
+        _server_proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        _server_proc.kill()
+        _server_proc.wait()
+
+
+def _exit_on_signal(signum, _frame) -> None:
+    raise SystemExit(128 + signum)
 
 
 def _connect_to_server(timeout: float = 5.0) -> socket.socket:
@@ -243,22 +249,27 @@ def _handle_display(conn: socket.socket) -> None:
                     pass
 
 
-def _display_server() -> None:
+def _start_display_server() -> None:
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         srv.bind(('127.0.0.1', DISPLAY_PORT))
-    except OSError as e:
-        print(f'[DISPLAY] Cannot bind on port {DISPLAY_PORT}: {e}')
-        return
-    srv.listen(20)
+        srv.listen(20)
+    except OSError:
+        srv.close()
+        raise
     print(f'[DISPLAY] TCP relay ready on port {DISPLAY_PORT}')
+    threading.Thread(target=_display_server, args=(srv,), daemon=True).start()
+
+
+def _display_server(srv: socket.socket) -> None:
     while True:
         try:
             conn, _ = srv.accept()
             threading.Thread(target=_handle_display, args=(conn,), daemon=True).start()
         except OSError:
             break
+    srv.close()
 
 
 # ── Flask HTTP routes ─────────────────────────────────────────────────────────
@@ -276,19 +287,18 @@ if __name__ == '__main__':
         print('Build:  gcc -O2 -o game_server server.c -lpthread -lm')
         raise SystemExit(1)
 
-    # 1. Start C game server (kills stale processes first)
+    signal.signal(signal.SIGTERM, _exit_on_signal)
+    atexit.register(_stop_server)
     _launch_server()
 
-    # 2. Wait for PIN from C server stderr
-    if _pin_ready.wait(timeout=6.0):
-        print(f'[BRIDGE] Game PIN from C server: {_server_pin}')
-    else:
-        print('[BRIDGE] WARNING: timed out waiting for C server PIN')
-        print('[BRIDGE] Check that game_server binary exists and can bind port', SERVER_PORT)
+    if not _pin_ready.wait(timeout=6.0) or _server_pin is None:
+        raise SystemExit(f'[BRIDGE] No game PIN received. Check server port {SERVER_PORT}.')
+    print(f'[BRIDGE] Game PIN from C server: {_server_pin}')
 
-    # 3. Start display TCP relay in background
-    threading.Thread(target=_display_server, daemon=True).start()
-    time.sleep(0.1)
+    try:
+        _start_display_server()
+    except OSError as e:
+        raise SystemExit(f'[DISPLAY] Cannot bind on port {DISPLAY_PORT}: {e}') from None
 
     # 4. Print banner
     print('=' * 55)

@@ -44,32 +44,28 @@ python3 -m pip install -r requirements.txt
 
 ## 🚀 Instalacja i Uruchomienie
 
-### 1. Kompilacja serwera (C)
-Skompiluj serwer za pomocą dołączonego pliku `Makefile`:
-```bash
-make
-```
-*Alternatywnie (ręcznie): gcc -Wall -Wextra -pthread -O2 -o game_server server.c -lm*
+### Uruchomienie gry w Linuksie lub WSL
 
-### 2. Uruchomienie bridge'a sieciowego (terminal 1)
-```bash
-python3 bridge.py
-```
-Bridge sam uruchomi skompilowany serwer C i udostępni kontroler na porcie 8080. Adres kontrolera pojawi się w terminalu i w lobby.
+Po zainstalowaniu zależności, w głównym katalogu projektu wpisz:
 
-### 3. Uruchomienie głównego ekranu gry (terminal 2)
 ```bash
-python3 game_display.py
+make run
 ```
 
-### 4. Dołączanie do rozgrywki
+Polecenie w razie potrzeby skompiluje serwer C, uruchomi bridge i otworzy okno Pygame. Adres kontrolera pojawi się w terminalu oraz w lobby. Zamknij okno lub naciśnij `Ctrl+C`, żeby zatrzymać grę.
+
+`make run` używa aktywnego środowiska wirtualnego, `./.venv`, `./venv` albo `~/.venvs/lego-party`, jeśli któreś z nich jest dostępne. W pozostałych przypadkach używa `python3`. Gdy środowisko jest w innym miejscu, możesz wskazać interpreter poleceniem `make run PYTHON=/ścieżka/do/venv/bin/python`.
+
+Do samej kompilacji użyj `make`. Jeśli potrzebujesz uruchomić komponenty osobno, po kompilacji uruchom `python3 bridge.py` i `python3 game_display.py` w osobnych terminalach z aktywnym środowiskiem.
+
+### Dołączanie do rozgrywki
 
 Podłącz telefon do tej samej sieci lokalnej co komputer i zeskanuj kod QR widoczny w lobby. Kontroler uzupełni PIN automatycznie. Jeśli wpisujesz adres w przeglądarce ręcznie, użyj adresu i PIN-u widocznych w lobby.
 
 Bridge domyślnie wybiera adres IPv4 interfejsu używanego przez trasę domyślną. Jeśli wybrał adres VPN lub wirtualnego interfejsu WSL albo sieć nie ma trasy domyślnej, podaj adres osiągalny z telefonu:
 
 ```bash
-CONTROLLER_IP=192.168.0.113 python3 bridge.py
+CONTROLLER_IP=192.168.0.113 make run
 ```
 
 W WSL 2 z NAT użyj adresu LAN komputera z Windows. Żeby telefon mógł otworzyć kontroler, przekieruj port TCP 8080 z Windows do WSL i dopuść połączenia przychodzące na ten port w zaporze Windows.
