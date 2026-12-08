@@ -3,8 +3,8 @@
 game_display.py  –  Party Game display.
 
 Run:  python3 game_display.py
-Connects automatically to bridge.py (TCP 127.0.0.1:5000).
-The room PIN is shown on screen – no manual input needed.
+Connects automatically to bridge.py (TCP 127.0.0.1:6000).
+The lobby shows the room PIN and a QR code with the controller URL.
 """
 from display.game_display import GameDisplay
 

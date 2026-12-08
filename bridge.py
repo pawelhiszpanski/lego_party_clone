@@ -10,12 +10,14 @@ The C server generates a random 4-digit PIN on startup and includes it in
 every STATE broadcast.  bridge.py reads it from stderr so it can inject
 ROOM:<pin> into the WebSocket stream before the first WELCOME.
 """
+import json
 import os
 import signal
 import socket
 import subprocess
 import threading
 import time
+from ipaddress import IPv4Address
 
 from flask import Flask, send_from_directory
 from flask_sock import Sock
@@ -29,17 +31,29 @@ SERVER_BIN   = os.path.join(os.path.dirname(__file__), 'game_server')
 app  = Flask(__name__)
 sock = Sock(app)
 
-def _get_local_ip() -> str:
+def _get_local_ip() -> str | None:
     try:
-        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        probe.connect(('8.8.8.8', 80))
-        ip = probe.getsockname()[0]
-        probe.close()
-        return ip
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(('8.8.8.8', 80))
+            return probe.getsockname()[0]
     except OSError:
-        return '127.0.0.1'
+        return None
 
-LOCAL_IP = _get_local_ip()
+
+def _get_controller_url() -> str | None:
+    host = os.environ.get('CONTROLLER_IP') or _get_local_ip()
+    if host is None:
+        return None
+    try:
+        address = IPv4Address(host)
+    except ValueError:
+        raise SystemExit('CONTROLLER_IP must be a valid IPv4 address') from None
+    if address.is_loopback or address.is_unspecified:
+        return None
+    return f'http://{address}:{BRIDGE_PORT}/'
+
+
+CONTROLLER_URL = _get_controller_url()
 
 # ── C-server management ───────────────────────────────────────────────────────
 
@@ -197,19 +211,19 @@ def _handle_display(conn: socket.socket) -> None:
     """
     game_display.py connects here (DISPLAY_PORT) and sends 'DISPLAY\n'.
     We open a fresh TCP connection to the C server, register it as DISPLAY,
-    then relay bytes bidirectionally, INJECTING the server IP into the STATE.
+    then relay traffic bidirectionally, adding the controller URL to STATE.
     """
     srv: socket.socket | None = None
     try:
         srv = _connect_to_server()
         srv.sendall(b'DISPLAY\n')   # register as display with C server
-        
-        # Nowa funkcja w locie doklejająca IP do JSONA
+
+        controller_url = json.dumps(CONTROLLER_URL)
+
         def _display_forward(src, dst):
             for line in _recv_lines(src):
-                # Jeśli to jest paczka ze stanem gry, wklejamy nasz LOCAL_IP na sam koniec
                 if line.startswith('STATE:{') and line.endswith('}'):
-                    line = line[:-1] + f',"server_ip":"{LOCAL_IP}"}}'
+                    line = line[:-1] + f',"controller_url":{controller_url}}}'
                 try:
                     dst.sendall((line + '\n').encode('utf-8'))
                 except OSError:
@@ -277,18 +291,13 @@ if __name__ == '__main__':
     time.sleep(0.1)
 
     # 4. Print banner
-    try:
-        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        probe.connect(('8.8.8.8', 80))
-        local_ip = probe.getsockname()[0]
-        probe.close()
-    except OSError:
-        local_ip = '127.0.0.1'
-
     print('=' * 55)
     print('  Party Game  –  Server Ready')
     print('=' * 55)
-    print(f'  Controller URL:  http://{local_ip}:{BRIDGE_PORT}/')
+    if CONTROLLER_URL:
+        print(f'  Controller URL:  {CONTROLLER_URL}')
+    else:
+        print('  Controller URL unavailable. Set CONTROLLER_IP to the host LAN address.')
     print(f'  Room PIN:        {_server_pin}')
     print(f'  C game server:   port {SERVER_PORT}')
     print(f'  Display relay:   port {DISPLAY_PORT}')

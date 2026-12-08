@@ -11,12 +11,10 @@ Rozgrywka opiera się na koncepcji wspólnego ekranu (np. telewizor/monitor z ur
 System działa w architekturze hybrydowej, łącząc wysokowydajny serwer dedykowany (C), warstwę translacji protokołów (Python WebSockets) oraz klientów renderujących.
 
 ```text
-Telefon 1  ──┐
-             │   WebSocket (port 8080)
-Telefon 2  ──┼────────────────────────► bridge.py ──► server.c (port 5000)
-             │                                │              │
-Telefon N  ──┘                       HTTP /   │       game_display.py
-                                 controller.html      (TCP port 5000)
+Telefony ─── HTTP / WebSocket (8080) ──► bridge.py ── TCP (15001) ──► server.c
+                                             ▲
+                                             │ TCP (6000)
+                                       game_display.py
 ```
 
 ### Komponenty Systemu
@@ -33,14 +31,13 @@ Telefon N  ──┘                       HTTP /   │       game_display.py
 ## ⚙️ Wymagania systemowe
 
 * **Kompilator:** GCC z pełną obsługą wątków POSIX (`pthread`) oraz biblioteki matematycznej (`-lm`).
-* **Środowisko:** Python 3.8+
-* **Zależności Pythona:** `flask`, `flask-sock`, `pygame`
+* **Środowisko:** Python 3.10 lub nowszy. Jeśli dla wersji systemowej brakuje gotowej paczki Pygame, użyj Pythona 3.12.
 
 Instalacja pakietów w środowisku wirtualnym:
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install flask flask-sock pygame
+python3 -m pip install -r requirements.txt
 ```
 
 ---
@@ -54,26 +51,28 @@ make
 ```
 *Alternatywnie (ręcznie): gcc -Wall -Wextra -pthread -O2 -o game_server server.c -lm*
 
-### 2. Uruchomienie Serwera Gry (Terminal 1)
-```bash
-./game_server
-```
-*Serwer rozpocznie nasłuchiwanie na porcie TCP 5000.*
-
-### 3. Uruchomienie Bridge'a sieciowego (Terminal 2)
+### 2. Uruchomienie bridge'a sieciowego (terminal 1)
 ```bash
 python3 bridge.py
 ```
-*Serwer Flask wystartuje na porcie 8080. W konsoli pojawi się lokalny adres IP dla telefonów (np. http://192.168.0.113:8080/).*
+Bridge sam uruchomi skompilowany serwer C i udostępni kontroler na porcie 8080. Adres kontrolera pojawi się w terminalu i w lobby.
 
-### 4. Uruchomienie Głównego Ekranu Gry (Terminal 3)
+### 3. Uruchomienie głównego ekranu gry (terminal 2)
 ```bash
 python3 game_display.py
 ```
-*Otworzy się okno graficzne Pygame z podglądem areny.*
 
-### 5. Dołączanie do rozgrywki
-Otwórz przeglądarkę na smartfonie (urządzenie musi być w tej samej sieci Wi-Fi) i przejdź pod adres wskazany przez `bridge.py`. Wpisz swój nick i dołącz do gry.
+### 4. Dołączanie do rozgrywki
+
+Podłącz telefon do tej samej sieci lokalnej co komputer i zeskanuj kod QR widoczny w lobby. Kontroler uzupełni PIN automatycznie. Jeśli wpisujesz adres w przeglądarce ręcznie, użyj adresu i PIN-u widocznych w lobby.
+
+Bridge domyślnie wybiera adres IPv4 interfejsu używanego przez trasę domyślną. Jeśli wybrał adres VPN lub wirtualnego interfejsu WSL albo sieć nie ma trasy domyślnej, podaj adres osiągalny z telefonu:
+
+```bash
+CONTROLLER_IP=192.168.0.113 python3 bridge.py
+```
+
+W WSL 2 z NAT użyj adresu LAN komputera z Windows. Żeby telefon mógł otworzyć kontroler, przekieruj port TCP 8080 z Windows do WSL i dopuść połączenia przychodzące na ten port w zaporze Windows.
 
 ---
 
@@ -89,7 +88,7 @@ Gra zorganizowana jest wokół centralnej maszyny stanów realizowanej przez wą
 
 ---
 
-## 🛰️ Protokół Komunikacyjny (TCP, port 5000)
+## 🛰️ Protokół Komunikacyjny (TCP, port 15001 przy uruchomieniu przez bridge)
 
 Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8 zakończone znakiem nowej linii (`\n`).
 

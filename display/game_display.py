@@ -1,5 +1,4 @@
 import sys
-import socket
 import pygame
 
 from display.constants import WIN_W, WIN_H, FPS, ARENA_W, ARENA_H, C, PLAYER_RGB
@@ -15,17 +14,6 @@ SERVER_HOST = '127.0.0.1'
 SERVER_PORT = 6000
 
 
-def _local_ip() -> str:
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(('8.8.8.8', 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except OSError:
-        return '127.0.0.1'
-
-
 class GameDisplay:
     def __init__(self) -> None:
         pygame.init()
@@ -35,8 +23,6 @@ class GameDisplay:
         self._tick  = 0
 
         self._fonts = Fonts()
-
-        # base_url = f'http://{_local_ip()}:8080'
 
         self.net = NetworkClient(SERVER_HOST, SERVER_PORT)
         self.net.start()

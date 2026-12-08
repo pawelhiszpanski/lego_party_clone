@@ -1,5 +1,6 @@
 import math
 import pygame
+import qrcode
 from display.constants import (
     ARENA_W, ARENA_H, PANEL_W, WIN_H,
     PAD_W, PAD_H, BALL_R, PAD_X0, PAD_X1,
@@ -266,7 +267,7 @@ class LobbyRenderer:
         self.player_r = player_r
         self._tick    = 0
         self._qr_surf: pygame.Surface | None = None
-        self._qr_pin: str = ''
+        self._qr_url: str | None = None
         import random
         rng = random.Random(42)
         self._stars = [
@@ -275,20 +276,23 @@ class LobbyRenderer:
             for _ in range(self._N_STARS)
         ]
 
-    def _make_qr(self, pin: str, ip_from_server: str) -> pygame.Surface:
-        """Generuje kod QR na podstawie adresu IP dostarczonego bezpośrednio z serwera."""
-        import qrcode, io
-        # Jeśli serwer przekazał nam IP, budujemy pełny link, w przeciwnym wypadku sam PIN
-        url = f'http://{ip_from_server}:8080/?pin={pin}' if ip_from_server else f'http://localhost:8080/?pin={pin}'
-        qr  = qrcode.QRCode(box_size=6, border=2,
-                             error_correction=qrcode.constants.ERROR_CORRECT_M)
+    def _make_qr(self, url: str, size: int) -> pygame.Surface:
+        qr = qrcode.QRCode(border=4)
         qr.add_data(url)
         qr.make(fit=True)
-        img = qr.make_image(fill_color='white', back_color=(22, 22, 34))
-        buf = io.BytesIO()
-        img.save(buf, format='PNG')
-        buf.seek(0)
-        return pygame.image.load(buf, 'qr.png').convert()
+        matrix = qr.get_matrix()
+        module_size = size // len(matrix)
+        offset = (size - len(matrix) * module_size) // 2
+        surface = pygame.Surface((size, size))
+        surface.fill((255, 255, 255))
+        for y, row in enumerate(matrix):
+            for x, dark in enumerate(row):
+                if dark:
+                    pygame.draw.rect(surface, (0, 0, 0), (
+                        offset + x * module_size, offset + y * module_size,
+                        module_size, module_size,
+                    ))
+        return surface
 
     def draw(self, state: dict) -> None:
         self._tick += 1
@@ -306,16 +310,12 @@ class LobbyRenderer:
         cnt     = len(players)
         pin     = state.get('pin', '')
 
-        server_ip = state.get('server_ip', '127.0.0.1') 
-
-        # regenerate QR only when pin changes
-        if pin and pin != self._qr_pin:
-            try:
-                self._qr_surf = self._make_qr(pin, server_ip)
-            except Exception as e:
-                print(f"[QR ERROR] Coś poszło nie tak: {e}")
-                self._qr_surf = None
-            self._qr_pin = pin
+        controller_url = state.get('controller_url')
+        join_url = f'{controller_url}?pin={pin}' if controller_url and pin else None
+        qr_size = 156
+        if join_url != self._qr_url:
+            self._qr_surf = self._make_qr(join_url, qr_size) if join_url else None
+            self._qr_url = join_url
 
         # ── layout: QR on left, PIN card on right ─────────────────────────
         total_w  = 560
@@ -324,26 +324,18 @@ class LobbyRenderer:
         card_h   = 188
 
         # ── left: QR code ─────────────────────────────────────────────────
-        qr_size = 156
         qr_x    = start_x
         qr_y    = card_y + (card_h - qr_size) // 2
 
         if self._qr_surf:
-            qr_scaled = pygame.transform.smoothscale(self._qr_surf, (qr_size, qr_size))
-            # white border / frame
-            frame = pygame.Surface((qr_size + 10, qr_size + 10))
-            frame.fill((240, 240, 240))
-            self.screen.blit(frame, (qr_x - 5, qr_y - 5))
-            self.screen.blit(qr_scaled, (qr_x, qr_y))
+            self.screen.blit(self._qr_surf, (qr_x, qr_y))
+            qr_label = 'SCAN TO JOIN'
         else:
-            # fallback placeholder
             pygame.draw.rect(self.screen, (60, 60, 80),
                              (qr_x, qr_y, qr_size, qr_size), border_radius=8)
-            fb = self.fonts.sm.render('QR', True, C['dim'])
-            self.screen.blit(fb, (qr_x + qr_size//2 - fb.get_width()//2,
-                                  qr_y + qr_size//2 - fb.get_height()//2))
+            qr_label = 'QR UNAVAILABLE' if pin else 'WAITING FOR PIN'
 
-        scan_s = self.fonts.xs.render('SCAN TO JOIN', True, (180, 180, 180))
+        scan_s = self.fonts.xs.render(qr_label, True, (180, 180, 180))
         self.screen.blit(scan_s, (qr_x + qr_size//2 - scan_s.get_width()//2,
                                   qr_y + qr_size + 6))
 
@@ -373,7 +365,7 @@ class LobbyRenderer:
         lbl = self.fonts.xs.render('ROOM PIN', True, C['dim'])
         self.screen.blit(lbl, (card_x + card_w//2 - lbl.get_width()//2, card_y + 130))
 
-        url_hint = f'http://{server_ip}:8080' if server_ip != '127.0.0.1' else 'see terminal for URL'
+        url_hint = controller_url or ('See bridge terminal for LAN setup' if pin else '')
         url_s = self.fonts.xs.render(url_hint, True, (140, 140, 160))
         self.screen.blit(url_s, (card_x + card_w//2 - url_s.get_width()//2, card_y + 150))
 
