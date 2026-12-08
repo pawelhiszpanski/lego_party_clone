@@ -145,10 +145,14 @@ async function startWatching() {
   await poll();
 }
 
-function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb}) {
+function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, result_seconds}) {
   if (phase === PHASE.LOBBY) return `${players.length}/4 players`;
   if (phase === PHASE.PODIUM) return `${match.completed} of ${match.total} rounds played`;
   const round = `Round ${match.round}/${match.total}`;
+  if (phase === PHASE.ENDED && result_seconds) {
+    const next = match.completed === match.total ? 'Podium' : 'Next round';
+    return `${round} · ${next} in ${result_seconds}s`;
+  }
   if (phase === PHASE.COINS) {
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
   }

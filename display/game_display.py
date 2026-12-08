@@ -129,6 +129,8 @@ class GameDisplay:
             self.pong_r.draw(state, show_win_overlay=False)
         elif last_game == 2:
             self.bomb_r.draw(state)
+            if state.get('bomb', {}).get('blast_progress', 1) < 1:
+                return
         else:
             self._arena_r.draw(state)
             for p in state.get('players', []):

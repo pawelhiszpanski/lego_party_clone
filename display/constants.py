@@ -45,6 +45,10 @@ PLAYER_RGB: dict[str, tuple[int, int, int]] = {
     'blue':   C['p_blue'],
     'green':  C['p_green'],
     'yellow': C['p_yellow'],
+    'orange': (255, 163, 91),
+    'purple': (196, 164, 255),
+    'pink':   (255, 159, 202),
+    'cyan':   (100, 223, 223),
 }
 
 PLAYER_R = 22

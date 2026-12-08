@@ -338,7 +338,7 @@ def spectate():
     except ValueError:
         return {}, 503
     view = {key: state[key] for key in (
-        'phase', 'players', 'match', 'time_left', 'vote_left', 'coins', 'pong',
+        'phase', 'players', 'match', 'time_left', 'vote_left', 'coins', 'pong', 'result_seconds',
     )}
     view['bomb'] = {'holder': state['bomb']['holder']}
     return view, 200, {'Cache-Control': 'no-store'}

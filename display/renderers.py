@@ -35,21 +35,32 @@ class ArenaRenderer:
         self.screen.blit(self.plate, (0, 0))
 
 
-def toy_head(surface, x, y, color, kind, radius):
-    """Four molded silhouettes with a shared pair of eyes."""
+def toy_head(surface, x, y, color, slot, radius, face='smile'):
+    """Keep the silhouette tied to the seat as colors change."""
     box = pygame.Rect(x - radius, y - radius, 2 * radius, 2 * radius)
-    if kind == 'blue':
+    if slot == 1:
         pygame.draw.rect(surface, color, box, border_radius=radius // 3)
-    elif kind == 'yellow':
+    elif slot == 3:
         pygame.draw.polygon(surface, color, [(x, box.top), (box.right, y),
                                             (x, box.bottom), (box.left, y)])
-    elif kind == 'green':
+    elif slot == 2:
         pygame.draw.polygon(surface, color, [(x, box.top), (box.right, box.bottom - 3),
                                             (box.left, box.bottom - 3)])
     else:
         pygame.draw.circle(surface, color, (x, y), radius)
-    for dx in (-radius // 4, radius // 4):
-        pygame.draw.circle(surface, C['border'], (x + dx, y + 2), max(2, radius // 9))
+    eye = max(1, radius // 9)
+    span = radius // 4
+    ink = C['border']
+    pygame.draw.circle(surface, ink, (x - span, y), eye)
+    if face == 'wink':
+        pygame.draw.line(surface, ink, (x + span - eye, y), (x + span + eye, y), eye)
+    else:
+        pygame.draw.circle(surface, ink, (x + span, y), eye)
+    if face == 'surprised':
+        pygame.draw.circle(surface, ink, (x, y + span + eye), eye + 1)
+    else:
+        pygame.draw.arc(surface, ink, (x - span, y + eye, span * 2, span + eye),
+                        math.pi, math.tau, eye)
 
 
 class CoinRenderer:
@@ -94,7 +105,7 @@ class PlayerRenderer:
         if bomb_holder:
             pygame.draw.circle(self.screen, (255, 120, 0), (x, y), PLAYER_R + 8, 3)
 
-        toy_head(self.screen, x, y, color, p.get('color'), PLAYER_R)
+        toy_head(self.screen, x, y, color, p.get('id'), PLAYER_R, p.get('face'))
 
         ns  = self.fonts.sm.render(name, True, C['white'])
         nx  = x - ns.get_width()//2
@@ -350,7 +361,7 @@ class LobbyRenderer:
             if p:
                 kind = p.get('color')
                 y = 425 + round(3 * math.sin(self._tick / 25 + slot))
-                toy_head(self.screen, x, y, PLAYER_RGB.get(kind, C['white']), kind, 26)
+                toy_head(self.screen, x, y, PLAYER_RGB.get(kind, C['white']), slot, 26, p.get('face'))
             else:
                 pygame.draw.circle(self.screen, C['dim'], (x, 425), 22, 2)
             name = self.fonts.sm.render(p['name'] if p else 'Open', True,
@@ -371,7 +382,6 @@ class LobbyRenderer:
 class BombRenderer:
     _BOMB_COLOR   = (255, 120,  0)
     _FUSE_COLOR   = (255, 220, 50)
-    _DANGER_COLOR = (220,  55, 55)
 
     def __init__(self, screen: pygame.Surface, fonts: Fonts,
                  arena: ArenaRenderer, player_r: PlayerRenderer) -> None:
@@ -390,48 +400,54 @@ class BombRenderer:
         exploded = bomb.get('exploded', 0)
         players  = state.get('players', [])
 
-        for p in players:
-            is_holder = (p.get('id', -1) == holder)
-            self.player_r.draw_player(p, bomb_holder=is_holder, tick=self._tick)
+        for player in players:
+            is_holder = player.get('id', -1) == holder
+            if exploded and is_holder:
+                continue
+            self.player_r.draw_player(player, bomb_holder=is_holder, tick=self._tick)
+            if is_holder:
+                x, y = int(player['x']), int(player['y'])
+                _glow_circle(self.screen, self._BOMB_COLOR, x, y, 60, 18)
+                ring = pygame.Surface((122, 122), pygame.SRCALPHA)
+                pygame.draw.circle(ring, (*self._BOMB_COLOR, 55), (61, 61), 60, 2)
+                self.screen.blit(ring, (x - 61, y - 61))
+                self._draw_bomb_icon(x, max(22, y - PLAYER_R - 38))
 
-        # bomb icon above holder
-        for p in players:
-            if p.get('id', -1) == holder:
-                bx = int(p['x'])
-                by = int(p['y']) - PLAYER_R - 38
-                self._draw_bomb_icon(bx, by, exploded)
-                break
-
-        # pass-range aura
-        if not exploded and holder >= 0:
-            for p in players:
-                if p.get('id', -1) == holder:
-                    px, py = int(p['x']), int(p['y'])
-                    _glow_circle(self.screen, (255, 120, 0), px, py, 60, 18)
-                    s = pygame.Surface((122, 122), pygame.SRCALPHA)
-                    pygame.draw.circle(s, (255, 120, 0, 55), (61, 61), 60, 2)
-                    self.screen.blit(s, (px - 61, py - 61))
-                    break
-
-        # tick indicator (no time shown)
-        self._draw_tick_indicator()
+        if exploded:
+            self._draw_explosion(int(bomb.get('blast_x', ARENA_W // 2)),
+                                 int(bomb.get('blast_y', ARENA_H // 2)),
+                                 bomb.get('blast_progress', 1))
+        else:
+            self._draw_tick_indicator()
 
         pygame.draw.rect(self.screen, C['border'], (0, 0, ARENA_W, ARENA_H), 4)
 
-    def _draw_bomb_icon(self, cx: int, cy: int, exploded: int) -> None:
+    def _draw_explosion(self, x: int, y: int, progress: float) -> None:
+        if progress >= 1:
+            return
+        layer = pygame.Surface((ARENA_W, ARENA_H), pygame.SRCALPHA)
+        wave = 1 - (1 - progress) ** 2
+        alpha = round(255 * (1 - progress))
+        colors = ((255, 233, 162), C['gold'], self._BOMB_COLOR, C['p_red'])
+        if progress < .24:
+            pygame.draw.circle(layer, (*colors[0], round(215 * (1 - progress / .24))),
+                               (x, y), 22 + round(wave * 88))
+        for offset, strength in ((0, 1), (12, .5)):
+            pygame.draw.circle(layer, (*colors[1], round(alpha * strength)), (x, y),
+                               26 + round(132 * wave) - offset, max(1, round(7 * (1 - progress))))
+        for i in range(32):
+            angle = i * 2.39996
+            distance = (45 + (i * 43) % 147) * wave + 12
+            px = round(x + math.cos(angle) * distance)
+            py = round(y + math.sin(angle) * distance + 36 * progress ** 2)
+            size = max(1, round((4 + i % 7) * (1 - progress)))
+            pygame.draw.polygon(layer, (*colors[i % len(colors)], alpha),
+                                [(px, py - size), (px + size, py), (px, py + size), (px - size, py)])
+        self.screen.blit(layer, (0, 0))
+
+    def _draw_bomb_icon(self, cx: int, cy: int) -> None:
         t = self._tick
         r = 18
-
-        if exploded:
-            for angle in range(0, 360, 30):
-                rad = math.radians(angle)
-                ex  = cx + int(math.cos(rad) * (r + 14))
-                ey  = cy + int(math.sin(rad) * (r + 14))
-                pygame.draw.circle(self.screen, (255, 200, 0), (ex, ey), 5)
-            pygame.draw.circle(self.screen, (255, 80, 0), (cx, cy), r + 8)
-            lbl = self.fonts.lg.render('BOOM!', True, C['white'])
-            self.screen.blit(lbl, (cx - lbl.get_width()//2, cy - lbl.get_height()//2))
-            return
 
         _glow_circle(self.screen, self._BOMB_COLOR, cx, cy, r + 14, 40)
         pygame.draw.circle(self.screen, (0, 0, 0), (cx+3, cy+4), r)
@@ -499,6 +515,10 @@ class PanelRenderer:
             tc = C['red'] if tl <= 8 else C['white']
             ts = self.fonts.xl.render(f'{tl}s', True, tc)
             self.screen.blit(ts, (px + PANEL_W//2 - ts.get_width()//2, cy))
+        elif phase == 4 and state.get('result_seconds'):
+            next_screen = 'Podium' if match.get('completed') == match.get('total') else 'Next round'
+            timer = self.fonts.sm.render(f"{next_screen} in {state['result_seconds']}s", True, C['gold'])
+            self.screen.blit(timer, timer.get_rect(center=(px + PANEL_W // 2, cy + 20)))
         cy += 60
 
         pygame.draw.line(self.screen, C['border'],
@@ -519,8 +539,11 @@ class PanelRenderer:
             label = f'{p["rank"]}.' if in_match else '•'
             rk = self.fonts.sm.render(label, True, C['dim'])
             self.screen.blit(rk, (px+16, cy+10))
+            toy_head(self.screen, px + 48, cy + 19, col, p.get('id'), 12, p.get('face'))
             nm = self.fonts.sm.render(p.get('name','?')[:12], True, C['white'] if p.get('active', True) else C['dim'])
-            self.screen.blit(nm, (px+36, cy+10))
+            if nm.get_width() > 137:
+                nm = pygame.transform.smoothscale(nm, (137, nm.get_height()))
+            self.screen.blit(nm, (px+67, cy+10))
             sc = self.fonts.md.render(str(p.get('points', 0)) if in_match else '', True, C['gold'])
             self.screen.blit(sc, (px+PANEL_W-18-sc.get_width(), cy+8))
             cy += 46

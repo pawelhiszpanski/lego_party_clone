@@ -24,7 +24,8 @@
 #define HEARTBEAT_TIMEOUT  8
 #define TICK_US            16667
 #define VOTE_DURATION      10
-#define END_TICKS          480
+#define END_TICKS          336
+#define BLAST_TICKS        54
 #define PONG_WIN_SCORE     3
 #define DEFAULT_ROUNDS     5
 #define REJOIN_SECONDS     30
@@ -67,7 +68,7 @@ typedef struct {
     char   name[64];
     char   token[TOKEN_BYTES * 2 + 1];
     float  x, y;
-    int    score, color, team, vote;
+    int    score, color, face, team, vote;
     int    in_match, match_points;
     time_t last_ping;
     int    client_idx;
@@ -87,6 +88,7 @@ typedef struct {
     int time_left;    /* seconds remaining */
     int hold_ticks;   /* ticks current holder has held it */
     int exploded;     /* 1 when bomb went off */
+    float blast_x, blast_y;
 } BombState;
 
 typedef struct {
@@ -120,7 +122,18 @@ static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static const int   START_X[MAX_PLAYERS] = { 80, 720,  80, 720 };
 static const int   START_Y[MAX_PLAYERS] = {100, 100, 500, 500 };
-static const char *COLOR_NAMES[4] = {"red","blue","green","yellow"};
+static const char *COLOR_NAMES[] = {"red", "blue", "green", "yellow", "orange", "purple", "pink", "cyan"};
+static const char *FACE_NAMES[] = {"smile", "wink", "surprised"};
+#define COLOR_COUNT (sizeof COLOR_NAMES / sizeof COLOR_NAMES[0])
+#define FACE_COUNT (sizeof FACE_NAMES / sizeof FACE_NAMES[0])
+
+static unsigned reserved_colors(int except) {
+    unsigned mask = 0;
+    for (int i = 0; i < MAX_PLAYERS; i++)
+        if (i != except && (players[i].active || players[i].disconnected))
+            mask |= 1u << players[i].color;
+    return mask;
+}
 
 static void spawn_coin(int i) {
     coins[i].x = 60 + rand() % (ARENA_W - 120);
@@ -191,9 +204,9 @@ static void build_match_json(char *buf, int sz) {
         char name[sizeof player->name * 6];
         escape_json_name(player->name, name);
         p += snprintf(buf+p, sz-p,
-            "%s{\"id\":%d,\"name\":\"%s\",\"color\":\"%s\",\"points\":%d,\"rank\":%d,\"active\":%s}",
+            "%s{\"id\":%d,\"name\":\"%s\",\"color\":\"%s\",\"face\":\"%s\",\"points\":%d,\"rank\":%d,\"active\":%s}",
             i == 0 ? "" : ",", ids[i], name, COLOR_NAMES[player->color],
-            player->match_points, rank, player->active ? "true" : "false");
+            FACE_NAMES[player->face], player->match_points, rank, player->active ? "true" : "false");
     }
     snprintf(buf+p, sz-p, "]}");
 }
@@ -212,9 +225,12 @@ static void build_json(char *buf, int sz) {
     }
     p += snprintf(buf+p, sz-p,
         "{\"phase\":%d,\"time_left\":%d,\"vote_left\":%d,"
+        "\"result_seconds\":%d,\"reserved_colors\":%u,"
         "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,"
         "\"votes\":[%d,%d,%d,%d],\"players\":[",
-        phase, time_left, vote_left, last_game,
+        phase, time_left, vote_left,
+        phase == PHASE_ENDED ? (END_TICKS - end_ticks + 59) / 60 : 0,
+        phase == PHASE_LOBBY ? reserved_colors(-1) : 0, last_game,
         va, vb, vc, vd,
         votes_arr[0], votes_arr[1], votes_arr[2], votes_arr[3]);
 
@@ -227,10 +243,10 @@ static void build_json(char *buf, int sz) {
         escape_json_name(players[i].name, name);
         p += snprintf(buf+p, sz-p,
             "{\"id\":%d,\"name\":\"%s\",\"x\":%.0f,\"y\":%.0f,"
-            "\"score\":%d,\"color\":\"%s\",\"team\":%d}",
+            "\"score\":%d,\"color\":\"%s\",\"face\":\"%s\",\"team\":%d}",
             i, name, players[i].x, players[i].y,
             players[i].score, COLOR_NAMES[players[i].color],
-            players[i].team);
+            FACE_NAMES[players[i].face], players[i].team);
     }
     p += snprintf(buf+p, sz-p, "],\"coins\":[");
     first = 1;
@@ -245,11 +261,13 @@ static void build_json(char *buf, int sz) {
         "],\"pong\":{\"bx\":%.1f,\"by\":%.1f,"
         "\"py0\":%.1f,\"py1\":%.1f,"
         "\"s0\":%d,\"s1\":%d,\"win\":%d,\"spd\":%.1f},"
-        "\"bomb\":{\"holder\":%d,\"time_left\":%d,\"exploded\":%d},"
+        "\"bomb\":{\"holder\":%d,\"time_left\":%d,\"exploded\":%d,"
+        "\"blast_x\":%.0f,\"blast_y\":%.0f,\"blast_progress\":%.3f},"
         "\"pin\":\"%s\",\"result\":{\"winners\":[",
         pong.bx, pong.by, pong.py0, pong.py1,
         pong.score0, pong.score1, pong.winner, pong.speed,
-        bomb.holder, bomb.time_left, bomb.exploded,
+        bomb.holder, bomb.time_left, bomb.exploded, bomb.blast_x, bomb.blast_y,
+        bomb.exploded ? fminf(1.0f, (float)end_ticks / BLAST_TICKS) : 1.0f,
         g_pin);
     char name[sizeof players[0].name * 6];
     for (int i = 0; i < result.count; i++) {
@@ -262,7 +280,7 @@ static void build_json(char *buf, int sz) {
     } else {
         p += snprintf(buf+p, sz-p, "],\"eliminated\":null}");
     }
-    char match_json[2048];
+    char match_json[2560];
     build_match_json(match_json, sizeof match_json);
     snprintf(buf+p, sz-p, ",\"match\":%s}", match_json);
 }
@@ -568,6 +586,8 @@ static void finish_coins(void) {
 
 static void finish_bomb(void) {
     bomb.exploded = 1;
+    bomb.blast_x = players[bomb.holder].x;
+    bomb.blast_y = players[bomb.holder].y;
     result.eliminated = bomb.holder;
     for (int i = 0; i < MAX_PLAYERS; i++) {
         if (!players[i].active || i == bomb.holder) continue;
@@ -839,8 +859,14 @@ static void handle_join(int ci, const char *name) {
         return;
     }
     if (matching < 0) {
+        unsigned mask = reserved_colors(pid);
+        int color = pid;
+        if (mask & (1u << color)) {
+            color = 0;
+            while (mask & (1u << color)) color++;
+        }
         players[pid] = (Player){ .x = START_X[pid], .y = START_Y[pid],
-                                 .vote = -1, .team = -1, .color = pid };
+                                 .vote = -1, .team = -1, .color = color };
         strcpy(players[pid].name, name);
     }
     strcpy(players[pid].token, token);
@@ -877,6 +903,18 @@ static void *connection_handler(void *arg) {
                 handle_join(ci, line + 5);
             } else if (strncmp(line, "RESUME:", 7) == 0) {
                 handle_resume(ci, line + 7);
+            } else if (strncmp(line, "COLOR:", 6) == 0 && pid >= 0 && phase == PHASE_LOBBY) {
+                for (size_t color = 0; color < COLOR_COUNT; color++) {
+                    if (strcmp(line + 6, COLOR_NAMES[color]) != 0) continue;
+                    if (reserved_colors(pid) & (1u << color))
+                        send_text(sock, "AVATAR_ERROR:That color is already taken\n");
+                    else
+                        players[pid].color = (int)color;
+                    break;
+                }
+            } else if (strncmp(line, "FACE:", 5) == 0 && pid >= 0 && phase == PHASE_LOBBY) {
+                for (size_t face = 0; face < FACE_COUNT; face++)
+                    if (strcmp(line + 5, FACE_NAMES[face]) == 0) players[pid].face = (int)face;
             } else if (strncmp(line, "ROUNDS:", 7) == 0 && pid >= 0 && pid == match.host &&
                        phase == PHASE_LOBBY && ll == 8) {
                 int rounds = line[7] - '0';

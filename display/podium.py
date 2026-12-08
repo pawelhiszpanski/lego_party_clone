@@ -2,6 +2,7 @@ import pygame
 
 from display.constants import ARENA_H, ARENA_W, C, PLAYER_RGB
 from display.fonts import Fonts
+from display.renderers import toy_head
 
 
 class PodiumRenderer:
@@ -75,7 +76,7 @@ class PodiumRenderer:
                 dx = round((1 - progress) * (48 if rank == 3 else -48))
                 y = top - 19 - (len(group) - i - 1) * 29
                 color = PLAYER_RGB.get(player['color'], C['white'])
-                pygame.draw.circle(self.screen, color, (x + dx - 98, y), 4)
+                toy_head(self.screen, x + dx - 98, y, color, player.get('id'), 9, player.get('face'))
                 self._center(player['name'], self.fonts.md, C['white'], x + dx, y, width=180)
 
         remaining = [player for player in standings if player['rank'] > 3]

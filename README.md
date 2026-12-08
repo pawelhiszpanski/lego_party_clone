@@ -74,7 +74,7 @@ W WSL 2 z NAT użyj adresu LAN komputera z Windows. Żeby telefon mógł otworzy
 
 ## 🕹️ Mechanika Rozgrywki i Fazy Gry
 
-1. **Lobby.** Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5) i startuje, gdy są co najmniej dwie osoby. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
+1. **Lobby.** Każdy gracz może wybrać kolor i minę figurki w sekcji **Your figurine** na kontrolerze. Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5) i startuje, gdy są co najmniej dwie osoby. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
 2. **Głosowanie.** Przed każdą rundą gracze mają 10 sekund na wybór zbierania monet, Ponga, Hot Potato lub losowania.
 3. **Minigra.** Coins trwa 30 sekund, Pong toczy się do 3 punktów, a w Hot Potato gracze przekazują sobie bombę. Pary w Pongu zmieniają się w kolejnych rundach.
 4. **Wynik rundy.** Każdy zwycięzca dostaje po jednym punkcie do klasyfikacji sesji. Dotyczy to też remisów w Coins, graczy ze zwycięskiej drużyny w Pongu i ocalałych w Hot Potato. Po podsumowaniu automatycznie rusza kolejne głosowanie.

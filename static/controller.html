@@ -92,8 +92,6 @@
       background: #213e43; border-radius: 14px;
       padding: 10px 16px; width: 100%;
     }
-    .dot   { width: 20px; height: 20px; border-radius: 50%;
-             border: 2px solid rgba(255,255,255,.5); flex-shrink: 0; }
     .pname { font-size: 1.05rem; font-weight: 700; flex: 1; }
     .pscore{ font-size: 1.5rem; font-weight: 900; color: #ffd06a; }
 
@@ -229,9 +227,28 @@
     input[type=text], input[type=number] { border: 2px solid #597774; }
     :focus-visible, input:focus-visible { outline: 3px solid #ffd06a; outline-offset: 3px; }
     .player-bar, .pin-badge, .pong-score-bar { border: 1px solid #52706e; box-shadow: 0 4px #0e2226; }
-    .dot[data-kind=blue] { border-radius: 4px; }
-    .dot[data-kind=yellow] { border-radius: 2px; transform: rotate(45deg) scale(.8); }
-    .dot[data-kind=green] { clip-path: polygon(50% 0,100% 100%,0 100%); border-radius: 0; }
+    .avatar { position: relative; display: inline-block; flex: none; width: 1em; height: 1em;
+      border-radius: 50%; color: #0d252b; }
+    .avatar[data-seat="1"] { border-radius: 20%; }
+    .avatar[data-seat="2"] { clip-path: polygon(50% 0, 100% 93%, 0 93%); border-radius: 0; }
+    .avatar[data-seat="3"] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); border-radius: 0; }
+    .avatar::before, .avatar::after, .avatar i { content: ""; position: absolute; background: currentColor; }
+    .avatar::before, .avatar::after { top: 44%; width: .12em; height: .12em; border-radius: 50%; }
+    .avatar::before { left: 32%; }
+    .avatar::after { right: 32%; }
+    .avatar[data-face=wink]::after { height: .05em; top: 48%; }
+    .avatar i { top: 60%; left: 38%; width: 24%; height: 16%; background: none;
+      border-bottom: .045em solid currentColor; border-radius: 0 0 50% 50%; }
+    .avatar[data-face=surprised] i { left: 43%; width: 14%; border-radius: 50%; background: currentColor; }
+    #color-dot { font-size: 30px; }
+    .avatar-editor { border: 1px solid #52706e; border-radius: 16px; width: 100%; padding: 10px 12px 12px; }
+    .avatar-editor legend { padding: 0 6px; color: #fff6df; font-weight: 700; }
+    .avatar-controls { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; align-items: end; }
+    #avatar-preview { font-size: 46px; }
+    .avatar-controls label { display: grid; gap: 4px; min-width: 0; color: #b1c9c4; }
+    .avatar-controls select { min-width: 0; color: #fff6df; background: #19353b;
+      padding: 9px 4px; border: 1px solid #597774; border-radius: 8px; font: inherit; }
+    #avatar-status { margin-top: 6px; font-size: .85rem; }
     .vote-btn { aspect-ratio: auto; min-height: 100px; box-shadow: 0 4px #0e2226; }
     .bn-pong { color: #a9cbff; background: #234365; }
     .banner.has-bomb { color: #fff; background: #963f33; }
@@ -274,7 +291,7 @@
 <div id="screen-game" class="screen">
 
   <div class="player-bar">
-    <div class="dot" id="color-dot"></div>
+    <span class="avatar" id="color-dot" aria-hidden="true"><i></i></span>
     <span class="pname" id="disp-name">Player</span>
     <span style="font-size:1rem">🪙</span>
     <span class="pscore" id="disp-score">0</span>
@@ -291,6 +308,19 @@
       <div class="pin-hint">Share this with your friends!</div>
     </div>
     <div id="lobby-info" class="dim">Waiting for players…</div>
+    <fieldset class="avatar-editor">
+      <legend>Your figurine</legend>
+      <div class="avatar-controls">
+        <span class="avatar" id="avatar-preview" aria-hidden="true"><i></i></span>
+        <label>Color<select id="avatar-color" onchange="chooseAvatar('COLOR', this.value)"></select></label>
+        <label>Face<select id="avatar-face" onchange="chooseAvatar('FACE', this.value)">
+          <option value="smile">Smile</option>
+          <option value="wink">Wink</option>
+          <option value="surprised">Surprised</option>
+        </select></label>
+      </div>
+      <p class="err" id="avatar-status" role="status" hidden></p>
+    </fieldset>
     <div class="match-length" role="group" aria-label="Match length">
       <button id="rounds-3" type="button" onclick="chooseRounds(3)" aria-pressed="false" disabled>3 rounds</button>
       <button id="rounds-5" type="button" onclick="chooseRounds(5)" aria-pressed="true" disabled>5 rounds</button>
@@ -365,6 +395,7 @@
 
   <div id="panel-results">
     <ol id="match-standings" aria-label="Match standings"></ol>
+    <p id="result-countdown" class="match-round" hidden></p>
     <button id="btn-rematch" class="btn btn-start" type="button" onclick="sendRematch()" hidden>PLAY AGAIN</button>
     <button id="return-to-lobby" class="btn btn-secondary" type="button" onclick="returnToLobby()" hidden>BACK TO LOBBY</button>
   </div>
@@ -403,7 +434,17 @@ let isHost = false, standingsKey = '';
 let intervals = {};
 const REPEAT = 80;
 
-const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e'};
+// Keep this order in sync with COLOR_NAMES in server.c for the reserved-colors mask.
+const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e',
+  orange:'#ffa35b',purple:'#c4a4ff',pink:'#ff9fca',cyan:'#64dfdf'};
+const avatarColor = document.getElementById('avatar-color');
+const avatarFace = document.getElementById('avatar-face');
+const avatarStatus = document.getElementById('avatar-status');
+let avatarKey = '', confirmedColor = '';
+for (const color of Object.keys(COLOR_CSS)) {
+  const label = color[0].toUpperCase() + color.slice(1);
+  avatarColor.add(new Option(label, color));
+}
 const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7};
 const MODE = {PONG:1,BOMB:2};
 const PONG_TEAMS = [
@@ -443,6 +484,7 @@ function disconnect(socket) {
   clearTimeout(joinRetry);
   releasePad();
   currentPhase = null;
+  avatarKey = '';
   setJoinPending(Boolean(resumeToken));
   document.getElementById('screen-game').classList.remove('active');
   if (!activity) document.getElementById('screen-join').classList.add('active');
@@ -467,6 +509,10 @@ function handleMsg(msg) {
     if (myId >= 0 && !joinPending) {
       try { updateUI(JSON.parse(msg.slice(6))); } catch(_){}
     }
+  } else if (msg.startsWith('AVATAR_ERROR:')) {
+    avatarColor.value = confirmedColor;
+    avatarStatus.textContent = msg.slice('AVATAR_ERROR:'.length);
+    avatarStatus.hidden = false;
   } else if (msg.startsWith('ERROR:')) {
     const errTxt = msg.slice(6);
     if (joinPending && resumeToken && Date.now() < resumeUntil &&
@@ -530,6 +576,30 @@ function sendStart() {
 }
 function chooseRounds(rounds) {
   if (isHost && currentPhase === PHASE.LOBBY) send(`ROUNDS:${rounds}`);
+}
+function chooseAvatar(property, value) {
+  if (currentPhase !== PHASE.LOBBY) return;
+  avatarStatus.hidden = true;
+  send(`${property}:${value}`);
+}
+
+function updateAvatar(player, reserved) {
+  const face = player.face ?? 'smile';
+  const key = `${player.id}/${player.color}/${face}/${reserved}`;
+  if (key === avatarKey) return;
+  avatarKey = key;
+  confirmedColor = player.color;
+  for (const id of ['color-dot', 'avatar-preview']) {
+    const figurine = document.getElementById(id);
+    figurine.dataset.seat = player.id;
+    figurine.dataset.face = face;
+    figurine.style.background = COLOR_CSS[player.color] ?? '#888';
+  }
+  avatarColor.value = player.color;
+  avatarFace.value = face;
+  for (const [index, option] of Array.from(avatarColor.options).entries()) {
+    option.disabled = option.value !== player.color && Boolean(reserved & (1 << index));
+  }
 }
 function returnToLobby() {
   if (isHost && currentPhase === PHASE.PODIUM && !document.getElementById('return-to-lobby').disabled) send('LOBBY');
@@ -716,8 +786,7 @@ function updateUI(state) {
   const me = players.find(p => p.id === myId);
   if (me) {
     document.getElementById('disp-score').textContent = me.score;
-    document.getElementById('color-dot').dataset.kind = me.color;
-    document.getElementById('color-dot').style.background = COLOR_CSS[me.color] ?? '#888';
+    updateAvatar(me, state.reserved_colors ?? 0);
   }
 
   if (phase !== currentPhase) {
@@ -742,6 +811,13 @@ function updateUI(state) {
   document.getElementById('player-card').hidden = !sessionCard || ![PHASE.PODIUM, PHASE.LOBBY].includes(phase);
   if ([PHASE.ENDED, PHASE.PAUSED, PHASE.PODIUM].includes(phase)) {
     showStandings(phase === PHASE.PODIUM && !match.completed ? [] : standings);
+  }
+  const countdown = document.getElementById('result-countdown');
+  countdown.hidden = phase !== PHASE.ENDED || !state.result_seconds;
+  if (!countdown.hidden) {
+    const next = match.completed === match.total ? 'Podium' : 'Next round';
+    const label = `${next} in ${state.result_seconds}s`;
+    if (countdown.textContent !== label) countdown.textContent = label;
   }
 
   if (phase === PHASE.LOBBY) {
