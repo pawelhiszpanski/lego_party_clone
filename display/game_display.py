@@ -17,7 +17,8 @@ SERVER_PORT = 6000
 class GameDisplay:
     def __init__(self) -> None:
         pygame.init()
-        self.screen = pygame.display.set_mode((WIN_W, WIN_H))
+        pygame.display.set_mode((WIN_W, WIN_H), pygame.RESIZABLE)
+        self.screen = pygame.Surface((WIN_W, WIN_H)).convert()
         pygame.display.set_caption('Party Game v3 – Display')
         self.clock  = pygame.time.Clock()
         self._tick  = 0
@@ -74,8 +75,21 @@ class GameDisplay:
                 self.bomb_r.draw(state)
 
             self.panel_r.draw(state, fps=self.clock.get_fps())
-            pygame.display.flip()
+            self._present()
             self.clock.tick(FPS)
+
+    def _present(self) -> None:
+        window = pygame.display.get_surface()
+        bounds = window.get_rect()
+        viewport = self.screen.get_rect().fit(bounds)
+        if viewport != bounds:
+            window.fill(C['bg'])
+
+        if viewport.size == self.screen.get_size():
+            window.blit(self.screen, viewport)
+        elif viewport.width and viewport.height:
+            pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
+        pygame.display.flip()
 
     def _draw_ended(self, state: dict) -> None:
         last_game = state.get('last_game', 0)
