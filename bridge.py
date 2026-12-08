@@ -64,6 +64,7 @@ CONTROLLER_URL = _get_controller_url()
 _server_proc: subprocess.Popen | None = None
 _server_pin:  str | None              = None
 _pin_ready    = threading.Event()
+_latest_display_state: tuple[float, str] | None = None
 
 
 def _launch_server() -> None:
@@ -193,7 +194,7 @@ def ws_handler(ws):
                 tcp.sendall(data)
                 continue
 
-            if not msg.startswith('JOIN:'):
+            if not msg.startswith(('JOIN:', 'RESUME:')):
                 continue
 
             # Only a successfully joined controller keeps a C-server connection.
@@ -205,6 +206,8 @@ def ws_handler(ws):
                 lines = _recv_lines(tcp)
                 deadline = time.monotonic() + 3.0
                 for line in lines:
+                    if line.startswith('TOKEN:'):
+                        ws.send(line)
                     if line.startswith(('WELCOME:', 'RECONNECT:', 'ERROR:')):
                         response = line
                         break
@@ -251,9 +254,11 @@ def _handle_display(conn: socket.socket) -> None:
         controller_url = json.dumps(CONTROLLER_URL)
 
         def _display_forward(src, dst):
+            global _latest_display_state
             try:
                 for line in _recv_lines(src):
                     if line.startswith('STATE:{') and line.endswith('}'):
+                        _latest_display_state = time.monotonic(), line[6:]
                         line = line[:-1] + f',"controller_url":{controller_url}}}'
                     dst.sendall((line + '\n').encode('utf-8'))
             except OSError:
@@ -304,6 +309,19 @@ def _display_server(srv: socket.socket) -> None:
 @app.route('/')
 def index():
     return send_from_directory(STATIC_DIR, 'controller.html')
+
+
+@app.route('/room-status')
+def room_status():
+    snapshot = _latest_display_state
+    if snapshot is None or time.monotonic() - snapshot[0] > 2.0:
+        return {}, 503
+    try:
+        state = json.loads(snapshot[1])
+    except ValueError:
+        return {}, 503
+    match = state.get('match', {})
+    return {'phase': state['phase'], 'round': match.get('round', 0), 'total': match.get('total', 0)}
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────

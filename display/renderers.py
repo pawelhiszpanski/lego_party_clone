@@ -258,6 +258,7 @@ class VotingRenderer:
 
 class LobbyRenderer:
     _N_STARS = 140
+    QR_SIZE = 156
 
     def __init__(self, screen: pygame.Surface, fonts: Fonts,
                  arena: ArenaRenderer, player_r: PlayerRenderer) -> None:
@@ -294,6 +295,15 @@ class LobbyRenderer:
                     ))
         return surface
 
+    def join_qr(self, state: dict) -> pygame.Surface | None:
+        controller_url = state.get('controller_url')
+        pin = state.get('pin')
+        join_url = f'{controller_url}?pin={pin}' if controller_url and pin else None
+        if join_url != self._qr_url:
+            self._qr_surf = self._make_qr(join_url, self.QR_SIZE) if join_url else None
+            self._qr_url = join_url
+        return self._qr_surf
+
     def draw(self, state: dict) -> None:
         self._tick += 1
         self.arena.draw(state)
@@ -311,11 +321,8 @@ class LobbyRenderer:
         pin     = state.get('pin', '')
 
         controller_url = state.get('controller_url')
-        join_url = f'{controller_url}?pin={pin}' if controller_url and pin else None
-        qr_size = 156
-        if join_url != self._qr_url:
-            self._qr_surf = self._make_qr(join_url, qr_size) if join_url else None
-            self._qr_url = join_url
+        qr = self.join_qr(state)
+        qr_size = self.QR_SIZE
 
         # ── layout: QR on left, PIN card on right ─────────────────────────
         total_w  = 560
@@ -327,8 +334,8 @@ class LobbyRenderer:
         qr_x    = start_x
         qr_y    = card_y + (card_h - qr_size) // 2
 
-        if self._qr_surf:
-            self.screen.blit(self._qr_surf, (qr_x, qr_y))
+        if qr:
+            self.screen.blit(qr, (qr_x, qr_y))
             qr_label = 'SCAN TO JOIN'
         else:
             pygame.draw.rect(self.screen, (60, 60, 80),
@@ -370,7 +377,7 @@ class LobbyRenderer:
         self.screen.blit(url_s, (card_x + card_w//2 - url_s.get_width()//2, card_y + 150))
 
         cnt_col  = C['green'] if cnt >= 2 else C['dim']
-        info_txt = (f'Players: {cnt}/4  –  Start from any phone!'
+        info_txt = (f'Players: {cnt}/4  –  The host can start'
                     if cnt >= 2 else f'Players: {cnt}/4  –  need at least 2…')
         info_s = self.fonts.xs.render(info_txt, True, cnt_col)
         self.screen.blit(info_s, (card_x + card_w//2 - info_s.get_width()//2,
@@ -479,7 +486,7 @@ class PanelRenderer:
         self.fonts         = fonts
         self._connected_fn = connected_ref
 
-    def draw(self, state: dict, fps: float = 0.0) -> None:
+    def draw(self, state: dict, fps: float = 0.0, join_qr: pygame.Surface | None = None) -> None:
         px = ARENA_W
         pygame.draw.rect(self.screen, C['panel'], (px, 0, PANEL_W, WIN_H))
 
@@ -493,11 +500,18 @@ class PanelRenderer:
         pygame.draw.line(self.screen, C['border'], (px, 0), (px, WIN_H), 2)
 
         phase   = state.get('phase', 0)
-        players = sorted(state.get('players', []), key=lambda p: -p.get('score', 0))
+        match = state.get('match', {})
+        in_match = phase != 0 and bool(match.get('round'))
+        players = match.get('standings', []) if in_match else state.get('players', [])
 
         cy = 18
-        t1 = self.fonts.lg.render('\U0001f3ae PARTY', True, C['gold'])
-        t2 = self.fonts.xs.render('GAME  v3',         True, C['dim'])
+        t1 = self.fonts.lg.render('PARTY', True, C['gold'])
+        subtitle = ''
+        if in_match and phase != 6:
+            subtitle = f'ROUND {match["round"]} / {match["total"]}'
+        elif not in_match and match.get('total'):
+            subtitle = f'{match["total"]} ROUNDS'
+        t2 = self.fonts.xs.render(subtitle, True, C['dim'])
         self.screen.blit(t1, (px + PANEL_W//2 - t1.get_width()//2, cy)); cy += 42
         self.screen.blit(t2, (px + PANEL_W//2 - t2.get_width()//2, cy)); cy += 22
 
@@ -515,29 +529,31 @@ class PanelRenderer:
         pygame.draw.line(self.screen, C['border'],
                          (px+10, cy), (px+PANEL_W-10, cy)); cy += 10
 
-        sc_l = self.fonts.sm.render('SCORES', True, C['dim'])
+        sc_l = self.fonts.sm.render('MATCH POINTS' if in_match else 'PLAYERS', True, C['dim'])
         self.screen.blit(sc_l, (px + PANEL_W//2 - sc_l.get_width()//2, cy)); cy += 22
 
-        show_result = phase == 4 and state.get('last_game') != 1
         winners = set(state.get('result', {}).get('winners', []))
-        rank = 0
         for i, p in enumerate(players):
             col = PLAYER_RGB.get(p.get('color','red'), C['white'])
-            highlighted = p.get('name') in winners if show_result else i == 0
+            highlighted = phase == 4 and p.get('name') in winners
             bg = C['row_hi'] if highlighted else C['row_lo']
             pygame.draw.rect(self.screen, bg,
                              (px+8, cy, PANEL_W-16, 38), border_radius=6)
             pygame.draw.rect(self.screen, col,
                              (px+8, cy, 5, 38), border_radius=3)
-            if not show_result or i == 0 or p.get('score', 0) != players[i-1].get('score', 0):
-                rank = i + 1
-            rk = self.fonts.sm.render(f'{rank}.', True, C['dim'])
+            label = f'{p["rank"]}.' if in_match else '•'
+            rk = self.fonts.sm.render(label, True, C['dim'])
             self.screen.blit(rk, (px+16, cy+10))
-            nm = self.fonts.sm.render(p.get('name','?')[:12], True, C['white'])
+            nm = self.fonts.sm.render(p.get('name','?')[:12], True, C['white'] if p.get('active', True) else C['dim'])
             self.screen.blit(nm, (px+36, cy+10))
-            sc = self.fonts.md.render(str(p.get('score', 0)), True, C['gold'])
+            sc = self.fonts.md.render(str(p.get('points', 0)) if in_match else '', True, C['gold'])
             self.screen.blit(sc, (px+PANEL_W-18-sc.get_width(), cy+8))
             cy += 46
+
+        if join_qr is not None:
+            self.screen.blit(join_qr, (px + (PANEL_W - join_qr.get_width()) // 2, 386))
+            hint = self.fonts.xs.render('SCAN FOR LOBBY STATUS', True, C['white'])
+            self.screen.blit(hint, (px + (PANEL_W - hint.get_width()) // 2, 547))
 
         # connection status
         ok = self._connected_fn()

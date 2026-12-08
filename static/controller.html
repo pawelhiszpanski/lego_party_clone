@@ -17,7 +17,7 @@
       font-family: Arial, sans-serif;
       min-height: 100dvh;
       display: flex; flex-direction: column;
-      align-items: center; overflow: hidden;
+      align-items: center; overflow-x: hidden;
     }
 
     .screen {
@@ -56,6 +56,16 @@
     .btn-start:disabled { background: #2a2a42; color: #404055; cursor: default; }
 
     #status { font-size: .88rem; text-align: center; }
+    #room-availability, .match-round { color: #b6b6cf; text-align: center; }
+    .match-length { display: flex; justify-content: center; gap: 8px; width: min(100%, 320px); }
+    .match-length button { flex: 1; background: #282842; border: 2px solid #494969;
+      border-radius: 12px; color: #eee; padding: 10px 6px; font: inherit; cursor: pointer; }
+    .match-length button[aria-pressed="true"] { background: #50306f; border-color: #b774ed; }
+    .match-length button:disabled { cursor: default; }
+    #panel-results { display: none; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+    #match-standings { list-style: none; display: grid; gap: 8px; width: min(100%, 360px); }
+    #match-standings li { background: #222238; border-radius: 10px; padding: 12px 15px;
+      display: flex; justify-content: space-between; gap: 10px; }
     .ok  { color: #4cde70; } .err { color: #e04060; } .dim { color: #50506a; }
 
     /* room screen */
@@ -210,6 +220,7 @@
          autocomplete="off" autocorrect="off" spellcheck="false">
   <button class="btn btn-next" id="btn-join" onclick="joinGame()">JOIN GAME</button>
   <div id="status" class="dim">Connecting to server…</div>
+  <div id="room-availability" hidden></div>
 </div>
 
 <div id="screen-game" class="screen">
@@ -222,6 +233,7 @@
   </div>
 
   <div class="banner bn-lobby" id="phase-banner">⏳ Lobby…</div>
+  <div id="match-round" class="match-round" hidden></div>
 
   <div id="panel-lobby"
        style="width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;">
@@ -231,7 +243,12 @@
       <div class="pin-hint">Share this with your friends!</div>
     </div>
     <div id="lobby-info" class="dim">Waiting for players…</div>
-    <button class="btn btn-start" id="btn-start" onclick="sendStart()" disabled>START GAME</button>
+    <div class="match-length" role="group" aria-label="Match length">
+      <button id="rounds-3" type="button" onclick="chooseRounds(3)" aria-pressed="false" disabled>3 rounds</button>
+      <button id="rounds-5" type="button" onclick="chooseRounds(5)" aria-pressed="true" disabled>5 rounds</button>
+      <button id="rounds-8" type="button" onclick="chooseRounds(8)" aria-pressed="false" disabled>8 rounds</button>
+    </div>
+    <button class="btn btn-start" id="btn-start" onclick="sendStart()" disabled>START MATCH</button>
   </div>
 
   <div id="panel-vote"
@@ -298,6 +315,10 @@
     </div>
   </div>
 
+  <div id="panel-results">
+    <ol id="match-standings" aria-label="Match standings"></ol>
+    <button id="return-to-lobby" class="btn btn-start" type="button" onclick="returnToLobby()" hidden>BACK TO LOBBY</button>
+  </div>
   <div class="bottom" id="game-bottom"></div>
 </div>
 
@@ -305,21 +326,24 @@
 
 let ws = null;
 let myId = -1, myName = '';
-let myVote = null, myRoomPin = '';
-let joinPending = false, joinRetry, resumeUntil = 0;
+let myRoomPin = '';
+let joinPending = false, joinRetry, resumeUntil = 0, resumeToken = '';
 let currentPhase = null;
+let isHost = false, standingsKey = '';
 let intervals = {};
 const REPEAT = 80;
 
 const COLOR_CSS = {red:'#dc3c3c',blue:'#3c6edc',green:'#3cc850',yellow:'#f0c828'};
-const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5};
+const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7};
 const MODE = {PONG:1,BOMB:2};
 const PONG_TEAMS = [
   {name:'Blue', color:'#3773dc'},
   {name:'Red', color:'#dc3c3c'},
 ];
-const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong'];
-const BN_TXT = ['⏳ Lobby…','🗳 Voting!','🪙 Coins','🏓 PONG!','🏆 Game Over!','💣 Hot Potato!'];
+const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby'];
+const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players'];
+
+const SEAT_STORAGE_KEY = 'party-game-seat';
 
 
 function connectWS() {
@@ -329,8 +353,9 @@ function connectWS() {
   ws = socket;
   socket.onopen = () => {
     if (ws !== socket) return;
-    if (myId < 0) {
+    if (!resumeToken) {
       setStatus('Connected ✓', 'ok');
+      refreshRoomAvailability();
     } else {
       resumeUntil = Date.now() + 12000;
       requestJoin();
@@ -348,7 +373,7 @@ function disconnect(socket) {
   clearTimeout(joinRetry);
   releasePad();
   currentPhase = null;
-  setJoinPending(myId >= 0);
+  setJoinPending(Boolean(resumeToken));
   document.getElementById('screen-game').classList.remove('active');
   document.getElementById('screen-join').classList.add('active');
   setStatus('Disconnected. Reconnecting…', 'err');
@@ -357,7 +382,10 @@ function disconnect(socket) {
 }
 
 function handleMsg(msg) {
-  if (msg.startsWith('ROOM:')) {
+  if (msg.startsWith('TOKEN:')) {
+    resumeToken = msg.slice(6);
+    try { sessionStorage.setItem(SEAT_STORAGE_KEY, JSON.stringify({resumeToken, myName, myRoomPin})); } catch (_) {}
+  } else if (msg.startsWith('ROOM:')) {
     myRoomPin = msg.slice(5);
     document.getElementById('lobby-pin-code').textContent = myRoomPin;
   } else if (msg.startsWith('WELCOME:') || msg.startsWith('RECONNECT:')) {
@@ -371,13 +399,17 @@ function handleMsg(msg) {
     }
   } else if (msg.startsWith('ERROR:')) {
     const errTxt = msg.slice(6);
-    if (joinPending && myId >= 0 && errTxt === 'Name already in use' && Date.now() < resumeUntil) {
+    if (joinPending && resumeToken && Date.now() < resumeUntil &&
+        (errTxt === 'Player already connected' || errTxt === 'Game server unavailable')) {
       joinRetry = setTimeout(requestJoin, 1500);
       return;
     }
     if (joinPending) {
       myId = -1;
+      resumeToken = '';
+      try { sessionStorage.removeItem(SEAT_STORAGE_KEY); } catch (_) {}
       setJoinPending(false);
+      refreshRoomAvailability();
     }
     setStatus('⚠️ ' + errTxt, 'err');
   } else if (msg === 'PONG') {
@@ -407,8 +439,8 @@ function setJoinPending(pending) {
 
 function requestJoin() {
   setJoinPending(true);
-  setStatus(myId >= 0 ? 'Rejoining the game…' : 'Joining…', 'dim');
-  send(`JOIN:${myRoomPin}:${myName}`);
+  setStatus(resumeToken ? 'Rejoining the match…' : 'Joining…', 'dim');
+  send(resumeToken ? `RESUME:${myRoomPin}:${resumeToken}` : `JOIN:${myRoomPin}:${myName}`);
 }
 
 function showGame() {
@@ -422,14 +454,32 @@ function showGame() {
 
 
 function sendStart() {
-  if (currentPhase === PHASE.LOBBY && !document.getElementById('btn-start').disabled) send('START');
+  if (isHost && currentPhase === PHASE.LOBBY && !document.getElementById('btn-start').disabled) send('START');
+}
+function chooseRounds(rounds) {
+  if (isHost && currentPhase === PHASE.LOBBY) send(`ROUNDS:${rounds}`);
+}
+function returnToLobby() {
+  if (isHost && currentPhase === PHASE.PODIUM && !document.getElementById('return-to-lobby').disabled) send('LOBBY');
+}
+
+async function refreshRoomAvailability() {
+  if (myId >= 0 || joinPending) return;
+  const notice = document.getElementById('room-availability');
+  try {
+    const response = await fetch('/room-status', {cache:'no-store'});
+    if (!response.ok) { notice.hidden = true; return; }
+    const room = await response.json();
+    if (myId >= 0 || joinPending) return;
+    notice.hidden = room.phase === PHASE.LOBBY;
+    notice.textContent = room.phase === PHASE.PODIUM ? 'Results are on screen. You can join when the lobby reopens.'
+      : `Match in progress (${room.round}/${room.total}). You can join when the lobby reopens.`;
+  } catch (_) {
+    notice.hidden = true;
+  }
 }
 function vote(opt) {
-  myVote = opt; send(`VOTE:${opt}`);
-  document.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected'));
-  const cls = {A:'va',B:'vb',C:'vc',D:'vd'}[opt];
-  document.querySelector(`.vote-btn.${cls}`)?.classList.add('selected');
-  document.getElementById('voted-label').style.display = 'block';
+  if (currentPhase === PHASE.VOTING) send(`VOTE:${opt}`);
 }
 
 function press(dir, ev) {
@@ -559,10 +609,30 @@ function vibrate(pattern) {
   if (navigator.vibrate) navigator.vibrate(pattern);
 }
 
+function showStandings(standings) {
+  const key = JSON.stringify(standings);
+  if (key === standingsKey) return;
+  standingsKey = key;
+  const list = document.getElementById('match-standings');
+  list.replaceChildren();
+  for (const player of standings) {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = `${player.rank}. ${player.name}`;
+    name.style.color = COLOR_CSS[player.color] ?? '';
+    const points = document.createElement('strong');
+    points.textContent = `${player.points} pt`;
+    row.append(name, points);
+    list.append(row);
+  }
+}
+
 function updateUI(state) {
   const phase   = state.phase   ?? 0;
   const players = state.players ?? [];
   const pg      = state.pong    ?? {};
+  const match   = state.match   ?? {};
+  isHost = match.host === myId;
 
   const banner = document.getElementById('phase-banner');
   banner.className   = 'banner ' + BN_CLS[phase];
@@ -579,16 +649,29 @@ function updateUI(state) {
     currentPhase = phase;
     showPanel(phase);
   }
-  document.getElementById('btn-start').disabled = phase !== PHASE.LOBBY || players.length < 2;
+  const round = document.getElementById('match-round');
+  round.hidden = phase === PHASE.LOBBY;
+  const standings = match.standings ?? [];
+  const points = standings.find(player => player.id === myId)?.points ?? 0;
+  round.textContent = phase === PHASE.PODIUM ? `${match.completed} of ${match.total} rounds played`
+    : `Round ${match.round}/${match.total} · ${points} pt`;
+  document.getElementById('btn-start').disabled = phase !== PHASE.LOBBY || !isHost || players.length < 2;
+  const back = document.getElementById('return-to-lobby');
+  back.hidden = phase !== PHASE.PODIUM || !isHost;
+  back.disabled = !match.lobby_ready;
+  if ([PHASE.ENDED, PHASE.PAUSED, PHASE.PODIUM].includes(phase)) {
+    showStandings(phase === PHASE.PODIUM && !match.completed ? [] : standings);
+  }
 
   if (phase === PHASE.LOBBY) {
     const cnt = players.length;
     document.getElementById('lobby-info').textContent =
-      cnt >= 2 ? `${cnt}/4 players ready – you can start!`
-               : `${cnt}/4 players – need at least 2…`;
-    myVote = null;
-    document.getElementById('voted-label').style.display = 'none';
-    document.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected'));
+      `${cnt}/4 players · ${isHost ? 'You are the host' : 'The host chooses the match length'}`;
+    for (const n of [3, 5, 8]) {
+      const option = document.getElementById(`rounds-${n}`);
+      option.disabled = !isHost;
+      option.setAttribute('aria-pressed', String(n === match.total));
+    }
   }
 
   if (phase === PHASE.VOTING) {
@@ -600,6 +683,11 @@ function updateUI(state) {
     document.getElementById('vcnt-b').textContent = state.vb ?? 0;
     document.getElementById('vcnt-c').textContent = state.vc ?? 0;
     document.getElementById('vcnt-d').textContent = state.vd ?? 0;
+    const selected = state.votes?.[myId] ?? -1;
+    for (const [index, option] of ['A', 'B', 'C', 'D'].entries()) {
+      document.getElementById(`vbtn-${option}`).classList.toggle('selected', selected === index);
+    }
+    document.getElementById('voted-label').style.display = selected >= 0 ? 'block' : 'none';
   }
 
   if (phase === PHASE.PONG) {
@@ -613,7 +701,7 @@ function updateUI(state) {
   }
 
   const bot = document.getElementById('game-bottom');
-  bot.classList.toggle('is-result', phase === PHASE.ENDED);
+  bot.classList.toggle('is-result', phase === PHASE.ENDED || phase === PHASE.PODIUM);
   if      (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
   else if (phase === PHASE.PONG)  bot.textContent = `Team 0: ${pg.s0??0}  –  Team 1: ${pg.s1??0}  (first to 3)`;
   else if (phase === PHASE.ENDED) {
@@ -631,6 +719,10 @@ function updateUI(state) {
         bot.textContent = winners.length ? `🏆 ${winners[0]} wins!` : 'No winners';
       }
     }
+  } else if (phase === PHASE.PAUSED) {
+    bot.textContent = `Waiting for players to return · ${match.wait_left}s`;
+  } else if (phase === PHASE.PODIUM) {
+    bot.textContent = match.completed ? 'The lobby opens after the podium.' : 'The match ended before a round was completed.';
   } else bot.textContent = '';
 
   // ── haptic vibration ────────────────────────────────────────────────────
@@ -661,15 +753,17 @@ function showPanel(phase) {
   const pVote  = document.getElementById('panel-vote');
   const pJoy   = document.getElementById('panel-joystick');
   const pDpad  = document.getElementById('panel-dpad');
+  const pResults = document.getElementById('panel-results');
 
   pLobby.style.display = pVote.style.display =
-  pJoy.style.display   = pDpad.style.display = 'none';
+  pJoy.style.display   = pDpad.style.display = pResults.style.display = 'none';
 
   if      (phase === PHASE.LOBBY)  pLobby.style.display = 'flex';
   else if (phase === PHASE.VOTING) pVote.style.display  = 'flex';
   else if (phase === PHASE.COINS)  pJoy.style.display   = 'flex';
   else if (phase === PHASE.PONG)   pDpad.style.display  = 'flex';
   else if (phase === PHASE.BOMB)   pJoy.style.display   = 'flex';
+  else if ([PHASE.ENDED, PHASE.PODIUM, PHASE.PAUSED].includes(phase)) pResults.style.display = 'flex';
 }
 
 
@@ -710,12 +804,19 @@ document.getElementById('room-pin-input').addEventListener('keydown', e => {
   if (e.key === 'Enter') joinGame();
 });
 
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-
 // auto-fill PIN from URL  ?pin=XXXX  (QR code links contain this)
 (function() {
   const params = new URLSearchParams(window.location.search);
   const urlPin = params.get('pin');
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SEAT_STORAGE_KEY));
+    if (saved && /^[0-9a-f]{32}$/.test(saved.resumeToken) && /^\d{4}$/.test(saved.myRoomPin) &&
+        typeof saved.myName === 'string' && (!urlPin || urlPin === saved.myRoomPin)) {
+      ({resumeToken, myName, myRoomPin} = saved);
+      document.getElementById('player-name').value = myName;
+      document.getElementById('room-pin-input').value = myRoomPin;
+    }
+  } catch (_) {}
   if (urlPin && /^\d{4}$/.test(urlPin)) {
     document.getElementById('room-pin-input').value = urlPin;
     setStatus('PIN pre-filled from QR code  ✓', 'ok');
@@ -723,6 +824,7 @@ document.addEventListener('touchmove', e => e.preventDefault(), { passive: false
 })();
 
 connectWS();
+setInterval(refreshRoomAvailability, 2500);
 </script>
 </body>
 </html>

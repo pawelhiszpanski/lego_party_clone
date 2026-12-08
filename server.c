@@ -1,4 +1,5 @@
 #include <sys/socket.h>
+#include <sys/random.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <stdio.h>
@@ -25,6 +26,11 @@
 #define VOTE_DURATION      10
 #define END_TICKS          480
 #define PONG_WIN_SCORE     3
+#define DEFAULT_ROUNDS     5
+#define REJOIN_SECONDS     30
+#define PODIUM_TICKS       900
+#define PODIUM_READY_TICKS 240
+#define TOKEN_BYTES        16
 
 #define PONG_W             800
 #define PONG_H             600
@@ -46,7 +52,9 @@ typedef enum {
     PHASE_COINS  = 2,
     PHASE_PONG   = 3,
     PHASE_ENDED  = 4,
-    PHASE_BOMB   = 5
+    PHASE_BOMB   = 5,
+    PHASE_PODIUM = 6,
+    PHASE_PAUSED = 7
 } GamePhase;
 
 typedef struct {
@@ -57,8 +65,10 @@ typedef struct {
     int    active;
     int    disconnected;  /* 1 = was in game, can reconnect */
     char   name[64];
+    char   token[TOKEN_BYTES * 2 + 1];
     float  x, y;
     int    score, color, team, vote;
+    int    in_match, match_points;
     time_t last_ping;
     int    client_idx;
 } Player;
@@ -83,12 +93,19 @@ typedef struct {
     int winners[MAX_PLAYERS], count, eliminated;
 } RoundResult;
 
+typedef struct {
+    int host, total, round, completed, pongs, podium_ticks;
+    GamePhase resume_phase;
+    time_t resume_until;
+} Match;
+
 static Client    clients[MAX_CLIENTS];
 static Player    players[MAX_PLAYERS];
 static Coin      coins[MAX_COINS];
 static PongState pong;
 static BombState bomb       = { .holder = -1 };
 static RoundResult result   = { .eliminated = -1 };
+static Match     match      = { .host = -1, .total = DEFAULT_ROUNDS };
 static GamePhase phase      = PHASE_LOBBY;
 static int       time_left  = GAME_DURATION;
 static int       vote_left  = VOTE_DURATION;
@@ -148,6 +165,37 @@ static void escape_json_name(const char *name, char *out) {
         }
     }
     *out = '\0';
+}
+
+static void build_match_json(char *buf, int sz) {
+    int ids[MAX_PLAYERS], count = 0;
+    for (int id = 0; id < MAX_PLAYERS; id++) {
+        if (!players[id].in_match) continue;
+        int i = count++;
+        while (i > 0 && players[ids[i-1]].match_points < players[id].match_points) {
+            ids[i] = ids[i-1];
+            i--;
+        }
+        ids[i] = id;
+    }
+    int wait_left = phase == PHASE_PAUSED ? (int)(match.resume_until - time(NULL)) : 0;
+    int p = snprintf(buf, sz,
+        "{\"host\":%d,\"total\":%d,\"round\":%d,\"completed\":%d,\"wait_left\":%d,"
+        "\"podium_ticks\":%d,\"lobby_ready\":%s,\"standings\":[",
+        match.host, match.total, match.round, match.completed, wait_left > 0 ? wait_left : 0,
+        match.podium_ticks, match.podium_ticks >= PODIUM_READY_TICKS ? "true" : "false");
+    int rank = 0;
+    for (int i = 0; i < count; i++) {
+        Player *player = &players[ids[i]];
+        if (i == 0 || player->match_points != players[ids[i-1]].match_points) rank = i + 1;
+        char name[sizeof player->name * 6];
+        escape_json_name(player->name, name);
+        p += snprintf(buf+p, sz-p,
+            "%s{\"id\":%d,\"name\":\"%s\",\"color\":\"%s\",\"points\":%d,\"rank\":%d,\"active\":%s}",
+            i == 0 ? "" : ",", ids[i], name, COLOR_NAMES[player->color],
+            player->match_points, rank, player->active ? "true" : "false");
+    }
+    snprintf(buf+p, sz-p, "]}");
 }
 
 static void build_json(char *buf, int sz) {
@@ -210,10 +258,13 @@ static void build_json(char *buf, int sz) {
     }
     if (result.eliminated >= 0) {
         escape_json_name(players[result.eliminated].name, name);
-        snprintf(buf+p, sz-p, "],\"eliminated\":\"%s\"}}", name);
+        p += snprintf(buf+p, sz-p, "],\"eliminated\":\"%s\"}", name);
     } else {
-        snprintf(buf+p, sz-p, "],\"eliminated\":null}}");
+        p += snprintf(buf+p, sz-p, "],\"eliminated\":null}");
     }
+    char match_json[2048];
+    build_match_json(match_json, sizeof match_json);
+    snprintf(buf+p, sz-p, ",\"match\":%s}", match_json);
 }
 
 static void pong_reset_ball(int dir) {
@@ -340,6 +391,28 @@ static void bomb_tick(void) {
     }
 }
 
+static int active_players(void) {
+    int count = 0;
+    for (int i = 0; i < MAX_PLAYERS; i++) count += players[i].active;
+    return count;
+}
+
+static void assign_pong_teams(void) {
+    int ids[MAX_PLAYERS], count = 0;
+    for (int i = 0; i < MAX_PLAYERS; i++)
+        if (players[i].active) ids[count++] = i;
+    if (count > 2) {
+        int partner = 1 + (1 + match.pongs) % (count - 1);
+        int old_partner = ids[2];
+        ids[2] = ids[partner];
+        ids[partner] = old_partner;
+    }
+    for (int i = 0; i < MAX_PLAYERS; i++)
+        if (players[i].in_match && !players[i].active) ids[count++] = i;
+    for (int i = 0; i < count; i++) players[ids[i]].team = i % 2;
+    match.pongs++;
+}
+
 static void resolve_vote(void) {
     int va = 0, vb = 0, vc = 0, vd = 0;
     for (int i = 0; i < MAX_PLAYERS; i++) {
@@ -379,6 +452,7 @@ static void resolve_vote(void) {
     } else if (chosen_mode == 1) {
         phase = PHASE_PONG;
         for (int i = 0; i < MAX_PLAYERS; i++) players[i].score = 0;
+        assign_pong_teams();
         pong_init();
     } else {
         phase = PHASE_BOMB;
@@ -386,8 +460,7 @@ static void resolve_vote(void) {
     }
 }
 
-static void reset_to_lobby(void) {
-    phase     = PHASE_LOBBY;
+static void reset_round(void) {
     time_left = GAME_DURATION;
     vote_left = VOTE_DURATION;
     bomb = (BombState){ .holder = -1 };
@@ -396,13 +469,64 @@ static void reset_to_lobby(void) {
         players[i].score = 0;
         players[i].vote  = -1;
         players[i].team  = -1;
-        if (players[i].active) {
+        if (players[i].active || players[i].in_match) {
             players[i].x = START_X[i];
             players[i].y = START_Y[i];
         }
     }
     g_last_second = time(NULL);
+}
+
+static void reset_to_lobby(void) {
+    phase = PHASE_LOBBY;
+    reset_round();
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        players[i].in_match = 0;
+        players[i].match_points = 0;
+    }
+    match = (Match){ .host = match.host, .total = match.total };
     fprintf(stderr, "[SERVER] Lobby\n");
+}
+
+static void start_round(void) {
+    reset_round();
+    match.round = match.completed + 1;
+    phase = PHASE_VOTING;
+    fprintf(stderr, "[MATCH] Round %d/%d\n", match.round, match.total);
+}
+
+static void start_match(void) {
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        players[i].in_match = players[i].active;
+        players[i].match_points = 0;
+    }
+    start_round();
+}
+
+static void finish_round(void) {
+    for (int i = 0; i < result.count; i++) players[result.winners[i]].match_points++;
+    match.completed++;
+    phase = PHASE_ENDED;
+    end_ticks = 0;
+}
+
+static void finish_match(void) {
+    phase = PHASE_PODIUM;
+    match.podium_ticks = 0;
+}
+
+static int enough_players_for(GamePhase next) {
+    if (next != PHASE_PONG) return active_players() >= 2;
+    int teams = 0;
+    for (int i = 0; i < MAX_PLAYERS; i++)
+        if (players[i].active && players[i].team >= 0) teams |= 1 << players[i].team;
+    return teams == 3;
+}
+
+static void pause_match(time_t now) {
+    match.resume_phase = phase;
+    match.resume_until = now + REJOIN_SECONDS;
+    phase = PHASE_PAUSED;
 }
 
 static int player_for_client(int ci) {
@@ -419,6 +543,14 @@ static void detach_player(int ci) {
     players[pid].active = 0;
     players[pid].disconnected = 1;
     players[pid].client_idx = -1;
+    if (pid == match.host) {
+        match.host = -1;
+        for (int i = 0; i < MAX_PLAYERS; i++) {
+            if (!players[i].active) continue;
+            match.host = i;
+            break;
+        }
+    }
     fprintf(stderr, "[DISC] Player %d – may reconnect\n", pid);
 }
 
@@ -464,6 +596,17 @@ static void *game_loop(void *arg) {
             }
         }
 
+        if (phase == PHASE_PAUSED) {
+            if (enough_players_for(match.resume_phase)) {
+                phase = match.resume_phase;
+                g_last_second = now;
+            } else if (now >= match.resume_until) {
+                finish_match();
+            }
+        }
+        if ((phase == PHASE_VOTING || phase == PHASE_COINS || phase == PHASE_PONG || phase == PHASE_BOMB)
+            && !enough_players_for(phase)) pause_match(now);
+
         if (phase == PHASE_VOTING && now > g_last_second) {
             vote_left -= (int)(now - g_last_second);
             g_last_second = now;
@@ -474,8 +617,9 @@ static void *game_loop(void *arg) {
             time_left -= (int)(now - g_last_second);
             g_last_second = now;
             if (time_left <= 0) {
-                time_left = 0; phase = PHASE_ENDED; end_ticks = 0;
+                time_left = 0;
                 finish_coins();
+                finish_round();
                 fprintf(stderr, "[COINS] Koniec!\n");
             }
         }
@@ -483,7 +627,10 @@ static void *game_loop(void *arg) {
         if (phase == PHASE_PONG) {
             pong_tick();
             if (pong.winner >= 0) {
-                phase = PHASE_ENDED; end_ticks = 0;
+                for (int i = 0; i < MAX_PLAYERS; i++)
+                    if (players[i].active && players[i].team == pong.winner)
+                        result.winners[result.count++] = i;
+                finish_round();
                 fprintf(stderr, "[PONG] Team %d wins!\n", pong.winner);
             }
         }
@@ -497,16 +644,21 @@ static void *game_loop(void *arg) {
                     bomb.time_left = 0;
                     finish_bomb();
                     fprintf(stderr, "[BOMB] Exploded on %d!\n", bomb.holder);
-                    phase = PHASE_ENDED; end_ticks = 0;
+                    finish_round();
                 }
             }
         }
 
         if (phase == PHASE_ENDED) {
-            if (++end_ticks >= END_TICKS) reset_to_lobby();
+            if (++end_ticks >= END_TICKS) {
+                if (match.completed >= match.total) finish_match();
+                else if (enough_players_for(PHASE_VOTING)) start_round();
+                else pause_match(now);
+            }
         }
+        if (phase == PHASE_PODIUM && ++match.podium_ticks >= PODIUM_TICKS) reset_to_lobby();
 
-        char json[4096], msg[4400];
+        char json[6144], msg[6400];
         build_json(json, sizeof(json));
         snprintf(msg, sizeof(msg), "STATE:%s\n", json);
         broadcast(msg);
@@ -562,10 +714,67 @@ static void apply_action(int pid, const char *dir) {
     if (phase == PHASE_COINS) check_coins(pid);
 }
 
+static int make_token(char *token) {
+    unsigned char bytes[TOKEN_BYTES];
+    size_t read = 0;
+    while (read < sizeof bytes) {
+        ssize_t n = getrandom(bytes + read, sizeof bytes - read, 0);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return 0;
+        read += (size_t)n;
+    }
+    static const char hex[] = "0123456789abcdef";
+    for (size_t i = 0; i < sizeof bytes; i++) {
+        token[2*i] = hex[bytes[i] >> 4];
+        token[2*i + 1] = hex[bytes[i] & 15];
+    }
+    token[2 * TOKEN_BYTES] = '\0';
+    return 1;
+}
+
 static void reply_join(int sock, int pid, int reconnect) {
+    char token_line[sizeof players[0].token + 8];
+    snprintf(token_line, sizeof token_line, "TOKEN:%s\n", players[pid].token);
+    send_text(sock, token_line);
     char reply[32];
     snprintf(reply, sizeof(reply), "%s:%d\n", reconnect ? "RECONNECT" : "WELCOME", pid);
     send_text(sock, reply);
+}
+
+static void attach_player(int ci, int pid, int reconnect) {
+    players[pid].active = 1;
+    players[pid].disconnected = 0;
+    players[pid].last_ping = time(NULL);
+    players[pid].client_idx = ci;
+    clients[ci].player_id = pid;
+    if (match.host < 0) match.host = pid;
+    reply_join(clients[ci].sock, pid, reconnect);
+    fprintf(stderr, "[%s] Player %d: %s\n", reconnect ? "RECONNECT" : "JOIN", pid, players[pid].name);
+}
+
+static void handle_resume(int ci, const char *request) {
+    int sock = clients[ci].sock;
+    size_t pin_len = strlen(g_pin);
+    if (strlen(request) != pin_len + 1 + TOKEN_BYTES * 2 || request[pin_len] != ':' ||
+        strncmp(request, g_pin, pin_len) != 0) {
+        send_text(sock, "ERROR:Invalid return code\n");
+        return;
+    }
+    const char *token = request + pin_len + 1;
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (strcmp(players[i].token, token) != 0) continue;
+        if (player_for_client(ci) == i) {
+            reply_join(sock, i, 1);
+        } else if (players[i].active || player_for_client(ci) >= 0) {
+            send_text(sock, "ERROR:Player already connected\n");
+        } else if (phase != PHASE_LOBBY && !players[i].in_match) {
+            send_text(sock, "ERROR:Wait for the next lobby\n");
+        } else {
+            attach_player(ci, i, 1);
+        }
+        return;
+    }
+    send_text(sock, "ERROR:Invalid return code\n");
 }
 
 static void handle_join(int ci, const char *name) {
@@ -591,6 +800,17 @@ static void handle_join(int ci, const char *name) {
         return;
     }
 
+    if (phase != PHASE_LOBBY) {
+        char reply[128];
+        if (phase == PHASE_PODIUM)
+            snprintf(reply, sizeof reply, "ERROR:Results are on screen. Wait for the next lobby.\n");
+        else
+            snprintf(reply, sizeof reply, "ERROR:Match in progress (%d/%d). Wait for the next lobby.\n",
+                     match.round, match.total);
+        send_text(sock, reply);
+        return;
+    }
+
     int matching = -1, free_slot = -1, reusable = -1;
     for (int i = 0; i < MAX_PLAYERS; i++) {
         if ((players[i].active || players[i].disconnected) && strcmp(players[i].name, name) == 0)
@@ -607,15 +827,15 @@ static void handle_join(int ci, const char *name) {
         send_text(sock, "ERROR:Name already in use\n");
         return;
     }
-    if (phase != PHASE_LOBBY && (matching < 0 || players[matching].team < 0)) {
-        send_text(sock, "ERROR:Game already started\n");
-        return;
-    }
-
     int pid = matching;
     if (pid < 0) pid = free_slot >= 0 ? free_slot : reusable;
     if (pid < 0) {
         send_text(sock, "ERROR:Room full\n");
+        return;
+    }
+    char token[sizeof players[pid].token];
+    if (!make_token(token)) {
+        send_text(sock, "ERROR:Cannot create player session\n");
         return;
     }
     if (matching < 0) {
@@ -623,13 +843,8 @@ static void handle_join(int ci, const char *name) {
                                  .vote = -1, .team = -1, .color = pid };
         strcpy(players[pid].name, name);
     }
-    players[pid].active = 1;
-    players[pid].disconnected = 0;
-    players[pid].last_ping = time(NULL);
-    players[pid].client_idx = ci;
-    clients[ci].player_id = pid;
-    reply_join(sock, pid, matching >= 0);
-    fprintf(stderr, "[%s] Player %d: %s\n", matching >= 0 ? "RECONNECT" : "JOIN", pid, name);
+    strcpy(players[pid].token, token);
+    attach_player(ci, pid, matching >= 0);
 }
 
 static void *connection_handler(void *arg) {
@@ -660,25 +875,20 @@ static void *connection_handler(void *arg) {
 
             if (strncmp(line, "JOIN:", 5) == 0) {
                 handle_join(ci, line + 5);
+            } else if (strncmp(line, "RESUME:", 7) == 0) {
+                handle_resume(ci, line + 7);
+            } else if (strncmp(line, "ROUNDS:", 7) == 0 && pid >= 0 && pid == match.host &&
+                       phase == PHASE_LOBBY && ll == 8) {
+                int rounds = line[7] - '0';
+                if (rounds == 3 || rounds == 5 || rounds == 8) match.total = rounds;
             } else if (strcmp(line, "START") == 0) {
-                if (pid >= 0 && phase == PHASE_LOBBY) {
-                    int cnt = 0;
-                    for (int i = 0; i < MAX_PLAYERS; i++)
-                        if (players[i].active) cnt++;
-                    if (cnt >= 2) {
-                        phase         = PHASE_VOTING;
-                        vote_left     = VOTE_DURATION;
-                        g_last_second = time(NULL);
-                        int team = 0;
-                        for (int i = 0; i < MAX_PLAYERS; i++) {
-                            players[i].vote = -1;
-                            players[i].team = players[i].active ? team++ % 2 : -1;
-                        }
-                        fprintf(stderr, "[VOTE] Start\n");
-                    } else {
-                        send_text(sock, "ERROR:Need at least 2 players\n");
-                    }
+                if (pid >= 0 && pid == match.host && phase == PHASE_LOBBY) {
+                    if (active_players() >= 2) start_match();
+                    else send_text(sock, "ERROR:Need at least 2 players\n");
                 }
+            } else if (strcmp(line, "LOBBY") == 0 && pid >= 0 && pid == match.host &&
+                       phase == PHASE_PODIUM && match.podium_ticks >= PODIUM_READY_TICKS) {
+                reset_to_lobby();
 
             } else if (strncmp(line, "VOTE:", 5) == 0) {
                 if (pid >= 0 && phase == PHASE_VOTING) {

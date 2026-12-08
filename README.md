@@ -74,13 +74,12 @@ W WSL 2 z NAT użyj adresu LAN komputera z Windows. Żeby telefon mógł otworzy
 
 ## 🕹️ Mechanika Rozgrywki i Fazy Gry
 
-Gra zorganizowana jest wokół centralnej maszyny stanów realizowanej przez wątek główny serwera:
-
-1. **`PHASE_LOBBY` (Faza 0):** Oczekiwanie na graczy (wymagane minimum 2 osoby). Po dołączeniu graczy host może wymusić przejście dalej za pomocą przycisku na telefonie.
-2. **`PHASE_VOTING` (Faza 1):** Trwające 10 sekund demokratyczne głosowanie na tryb gry. Do wyboru: Zbieranie monet, Pong lub losowanie.
-3. **`PHASE_COINS` (Faza 2):** Tryb zbierania złotych monet (🪙) na arenie o wymiarach 800x600 pikseli w czasie 30 sekund.
-4. **`PHASE_PONG` (Faza 3):** Zręcznościowy Pong dla wszystkich połączonych graczy (podział na drużynę lewą i prawą). Rozgrywka toczy się do 3 punktów, a piłka przyspiesza po każdym odbiciu.
-5. **`PHASE_ENDED` (Faza 4):** Ekran podsumowania i prezentacja zwycięzcy. Po 8 sekundach system automatycznie wraca do Lobby.
+1. **Lobby.** Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5) i startuje, gdy są co najmniej dwie osoby. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
+2. **Głosowanie.** Przed każdą rundą gracze mają 10 sekund na wybór zbierania monet, Ponga, Hot Potato lub losowania.
+3. **Minigra.** Coins trwa 30 sekund, Pong toczy się do 3 punktów, a w Hot Potato gracze przekazują sobie bombę. Pary w Pongu zmieniają się w kolejnych rundach.
+4. **Wynik rundy.** Każdy zwycięzca dostaje po jednym punkcie do klasyfikacji sesji. Dotyczy to też remisów w Coins, graczy ze zwycięskiej drużyny w Pongu i ocalałych w Hot Potato. Po podsumowaniu automatycznie rusza kolejne głosowanie.
+5. **Powrót po rozłączeniu.** Skład sesji jest zamknięty. Telefon może odzyskać swoje miejsce po rozłączeniu lub odświeżeniu tej samej karty. Jeśli brakuje graczy do wznowienia, sesja czeka do 30 sekund i w razie potrzeby kończy się z dotychczasowym wynikiem.
+6. **Podium.** Po ostatniej rundzie ekran odsłania miejsca od trzeciego do pierwszego. Gracze z równą liczbą punktów zajmują wspólne miejsce. Po animacji gospodarz może otworzyć lobby, które w przeciwnym razie otworzy się automatycznie.
 
 ---
 
@@ -89,22 +88,27 @@ Gra zorganizowana jest wokół centralnej maszyny stanów realizowanej przez wą
 Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8 zakończone znakiem nowej linii (`\n`).
 
 ### Klient → Serwer
-* `JOIN:<pin>:<name>` – Dołączenie do lobby lub powrót rozłączonego gracza na dotychczasowe miejsce. Kontroler ponawia to żądanie po odzyskaniu połączenia. W pokoju jednocześnie może grać tylko jedna osoba o danym nicku. Starsi klienci mogą nadal wysłać `JOIN:<name>`.
+* `JOIN:<pin>:<name>` – Dołączenie do otwartego lobby. W pokoju jednocześnie może grać tylko jedna osoba o danym nicku. Klient TCP może też wysłać `JOIN:<name>`.
+* `RESUME:<pin>:<token>` – Odzyskanie dotychczasowego miejsca na podstawie prywatnego kodu przekazanego telefonowi przy dołączeniu.
 * `ACTION:<kierunki>` – Przesłanie intencji ruchu (np. `ACTION:U`, `ACTION:RD`). Obsługuje składowe: **L**eft, **R**ight, **U**p, **D**own.
-* `START` – Sygnał wymuszenia startu głosowania z poziomu poczekalni.
-* `VOTE:<A/B/C>` – Oddanie głosu w fazie wyboru minigry.
+* `ROUNDS:<3/5/8>` i `START` – Ustawienie długości i rozpoczęcie sesji przez gospodarza.
+* `LOBBY` – Powrót do lobby z podium na polecenie gospodarza po animacji.
+* `VOTE:<A/B/C/D>` – Oddanie głosu w fazie wyboru minigry.
 * `PING` – Ramka kontrolna obecności klienta (Heartbeat send co 3s).
 * `DISPLAY` – Rejestracja dedykowanego klienta graficznego (Pygame).
 
 ### Serwer → Klient
 * `WELCOME:<id>` – Potwierdzenie rejestracji w strukturach serwera, zwraca przydzielony ID (0-3).
+* `TOKEN:<token>` – Prywatny kod powrotu, wysyłany przed potwierdzeniem dołączenia.
 * `RECONNECT:<id>` – Potwierdzenie odzyskania miejsca, wyniku i drużyny w trwającej grze.
 * `DISPLAY_OK` – Potwierdzenie autoryzacji ekranu głównego.
 * `PONG` – Odpowiedź na ramkę żywotności.
 * `ERROR:<msg>` – Komunikat błędu (np. pełny serwer, gra w toku).
 * `STATE:<json_string>` – Pełny zrzut stanu gry wysyłany w pętli co ~16.6 ms (~60 TPS).
 
-Po zakończeniu zbierania monet albo Hot Potato pole `result.winners` zawiera nicki wszystkich zwycięzców. `result.eliminated` zawiera nick gracza, na którym wybuchła bomba, albo `null`. Wynik Ponga znajduje się w `pong.win`.
+Po zakończeniu rundy pole `result.winners` zawiera nicki wszystkich zwycięzców. `result.eliminated` zawiera nick gracza, na którym wybuchła bomba, albo `null`. Zwycięską drużynę Ponga wskazuje `pong.win`.
+
+Pole `match` zawiera numer aktualnej rundy, limit rund, identyfikator gospodarza i klasyfikację sesji. Dodatkowe fazy `6` i `7` oznaczają odpowiednio podium i oczekiwanie na powrót graczy.
 
 ### Format ramki stanowej JSON (Przykład)
 ```json

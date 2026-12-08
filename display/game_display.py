@@ -4,6 +4,7 @@ import pygame
 from display.constants import WIN_W, WIN_H, FPS, ARENA_W, ARENA_H, C
 from display.fonts import Fonts
 from display.network import NetworkClient
+from display.podium import PodiumRenderer
 from display.renderers import (
     ArenaRenderer, CoinRenderer, PlayerRenderer,
     PongRenderer, VotingRenderer, LobbyRenderer,
@@ -37,6 +38,7 @@ class GameDisplay:
         self.lobby_r  = LobbyRenderer(self.screen, self._fonts,
                                       arena_r, player_r)
         self.bomb_r   = BombRenderer(self.screen, self._fonts, arena_r, player_r)
+        self.podium_r = PodiumRenderer(self.screen, self._fonts)
         self.panel_r  = PanelRenderer(self.screen, self._fonts,
                                       lambda: self.net.connected)
 
@@ -73,8 +75,13 @@ class GameDisplay:
                 self._draw_ended(state)
             elif phase == 5:
                 self.bomb_r.draw(state)
+            elif phase == 6:
+                self.podium_r.draw(state.get('match', {}))
+            elif phase == 7:
+                self._draw_paused(state.get('match', {}))
 
-            self.panel_r.draw(state, fps=self.clock.get_fps())
+            qr = self.lobby_r.join_qr(state) if phase != 0 else None
+            self.panel_r.draw(state, fps=self.clock.get_fps(), join_qr=qr)
             self._present()
             self.clock.tick(FPS)
 
@@ -103,9 +110,17 @@ class GameDisplay:
                 self._player_r.draw_player(p, tick=self._tick)
         self._draw_end_overlay(state, last_game)
 
+    def _draw_paused(self, match: dict) -> None:
+        title = self._fonts.lg.render('Waiting for players to return', True, C['white'])
+        timer = self._fonts.xl.render(f'{match.get("wait_left", 0)}s', True, C['gold'])
+        for y, row in ((ARENA_H // 2 - 31, title), (ARENA_H // 2 + 28, timer)):
+            self.screen.blit(row, row.get_rect(center=(ARENA_W // 2, y)))
+
     def _draw_end_overlay(self, state: dict, last_game: int) -> None:
         f = self._fonts
-        rows = [f.xl.render('GAME OVER!', True, C['gold'])]
+        round_number = state.get('match', {}).get('round', 0)
+        title = f'ROUND {round_number} COMPLETE' if round_number else 'ROUND COMPLETE'
+        rows = [f.xl.render(title, True, C['gold'])]
 
         if last_game == 1:
             win = state.get('pong', {}).get('win', -1)
