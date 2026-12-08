@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from contextlib import suppress
 from ipaddress import IPv4Address
 
-from flask import Flask, send_from_directory
+from flask import Flask, request, send_from_directory
 from flask_sock import Sock
 from simple_websocket import ConnectionClosed
 
@@ -322,6 +322,26 @@ def room_status():
         return {}, 503
     match = state.get('match', {})
     return {'phase': state['phase'], 'round': match.get('round', 0), 'total': match.get('total', 0)}
+
+
+@app.get('/spectate')
+def spectate():
+    if _server_pin is None:
+        return {}, 503
+    if request.args.get('pin') != _server_pin:
+        return {}, 403
+    snapshot = _latest_display_state
+    if snapshot is None or time.monotonic() - snapshot[0] > 2.0:
+        return {}, 503
+    try:
+        state = json.loads(snapshot[1])
+    except ValueError:
+        return {}, 503
+    view = {key: state[key] for key in (
+        'phase', 'players', 'match', 'time_left', 'vote_left', 'coins', 'pong',
+    )}
+    view['bomb'] = {'holder': state['bomb']['holder']}
+    return view, 200, {'Cache-Control': 'no-store'}
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────

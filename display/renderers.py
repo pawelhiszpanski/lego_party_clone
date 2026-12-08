@@ -527,7 +527,7 @@ class PanelRenderer:
 
         if join_qr is not None:
             self.screen.blit(join_qr, (px + (PANEL_W - join_qr.get_width()) // 2, 386))
-            hint = self.fonts.xs.render('SCAN FOR LOBBY STATUS', True, C['white'])
+            hint = self.fonts.xs.render('SCAN TO WATCH', True, C['white'])
             self.screen.blit(hint, (px + (PANEL_W - hint.get_width()) // 2, 547))
 
         # connection status

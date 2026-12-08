@@ -44,7 +44,8 @@ class PodiumRenderer:
         else:
             self._draw_steps(match.get('standings', []), match.get('podium_ticks', 0))
         if match.get('lobby_ready'):
-            self._center('Host can reopen the lobby', self.fonts.sm, C['white'], ARENA_W // 2, 556)
+            self._center('Host can start a rematch or reopen the lobby', self.fonts.sm,
+                         C['white'], ARENA_W // 2, 556)
 
     def _draw_steps(self, standings: list[dict], ticks: int) -> None:
         base, width = 462, 214

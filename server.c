@@ -890,6 +890,12 @@ static void *connection_handler(void *arg) {
                        phase == PHASE_PODIUM && match.podium_ticks >= PODIUM_READY_TICKS) {
                 reset_to_lobby();
 
+            } else if (strcmp(line, "REMATCH") == 0 && pid >= 0 && pid == match.host &&
+                       phase == PHASE_PODIUM && match.podium_ticks >= PODIUM_READY_TICKS) {
+                if (active_players() >= 2) {
+                    reset_to_lobby();
+                    start_match();
+                }
             } else if (strncmp(line, "VOTE:", 5) == 0) {
                 if (pid >= 0 && phase == PHASE_VOTING) {
                     char v = line[5];

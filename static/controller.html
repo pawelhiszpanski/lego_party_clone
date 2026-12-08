@@ -237,6 +237,14 @@
     .banner.has-bomb { color: #fff; background: #963f33; }
     .screen.active, #panel-results { animation: arrive .24s ease-out; }
     @keyframes arrive { from { opacity: .3; transform: translateY(8px); } }
+    .btn-secondary { background: #29474c; border: 1px solid #597774; color: #fff6df; font-size: 1rem; }
+    .side-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+    .side-actions .btn { flex: 1 1 130px; }
+    .activity-board { width: 100%; height: auto; border: 2px solid #52706e; border-radius: 16px; }
+    #practice-board { touch-action: none; }
+    .activity-summary { text-align: center; min-height: 1.5em; }
+    #spectator-standings { width: 100%; display: grid; gap: 6px; list-style: none; }
+    #spectator-standings li { background: #213e43; border-radius: 10px; padding: 10px 14px; }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
@@ -255,6 +263,10 @@
          maxlength="4" inputmode="numeric" pattern="[0-9]{4}"
          autocomplete="off" autocorrect="off" spellcheck="false">
   <button class="btn btn-next" id="btn-join" onclick="joinGame()">JOIN GAME</button>
+  <div class="side-actions">
+    <button class="btn btn-secondary" id="btn-watch" type="button" onclick="startWatching()">WATCH</button>
+    <button class="btn btn-secondary" id="btn-practice" type="button" onclick="openPractice()">PRACTICE</button>
+  </div>
   <div id="status" class="dim">Connecting to server…</div>
   <div id="room-availability" hidden></div>
 </div>
@@ -353,11 +365,33 @@
 
   <div id="panel-results">
     <ol id="match-standings" aria-label="Match standings"></ol>
-    <button id="return-to-lobby" class="btn btn-start" type="button" onclick="returnToLobby()" hidden>BACK TO LOBBY</button>
+    <button id="btn-rematch" class="btn btn-start" type="button" onclick="sendRematch()" hidden>PLAY AGAIN</button>
+    <button id="return-to-lobby" class="btn btn-secondary" type="button" onclick="returnToLobby()" hidden>BACK TO LOBBY</button>
   </div>
+  <button id="player-card" class="btn btn-secondary" type="button" onclick="downloadSessionCard()" hidden>DOWNLOAD SESSION CARD</button>
   <div class="bottom" id="game-bottom"></div>
 </div>
 
+<section id="screen-spectator" class="screen" aria-labelledby="spectator-title">
+  <h1 class="title" id="spectator-title">Spectator</h1>
+  <div class="banner" id="spectator-phase"></div>
+  <p class="activity-summary" id="spectator-summary"></p>
+  <canvas class="activity-board" id="spectator-board" width="800" height="600" aria-label="Live arena" hidden></canvas>
+  <ol id="spectator-standings" aria-label="Live standings"></ol>
+  <button id="spectator-card" class="btn btn-secondary" type="button" onclick="downloadSessionCard()" hidden>DOWNLOAD SESSION CARD</button>
+  <button class="btn btn-secondary" type="button" onclick="closeActivity()">BACK TO JOIN</button>
+</section>
+
+<section id="screen-practice" class="screen" aria-labelledby="practice-title">
+  <h1 class="title" id="practice-title">Coins practice</h1>
+  <p class="sub">Hold or drag on the board to move. You can also use the arrow keys.</p>
+  <p class="activity-summary" id="practice-score"></p>
+  <canvas class="activity-board" id="practice-board" width="800" height="600" aria-label="Practice arena"></canvas>
+  <button class="btn btn-next" id="practice-start" type="button" onclick="beginPractice()">START PRACTICE</button>
+  <button class="btn btn-secondary" type="button" onclick="closeActivity()">BACK TO JOIN</button>
+</section>
+
+<script src="/static/activities.js"></script>
 <script>
 
 let ws = null;
@@ -411,7 +445,7 @@ function disconnect(socket) {
   currentPhase = null;
   setJoinPending(Boolean(resumeToken));
   document.getElementById('screen-game').classList.remove('active');
-  document.getElementById('screen-join').classList.add('active');
+  if (!activity) document.getElementById('screen-join').classList.add('active');
   setStatus('Disconnected. Reconnecting…', 'err');
   socket.close();
   setTimeout(connectWS, 2000);
@@ -471,6 +505,8 @@ function setJoinPending(pending) {
   joinPending = pending;
   if (!pending) clearTimeout(joinRetry);
   document.getElementById('btn-join').disabled = pending;
+  document.getElementById('btn-watch').disabled = pending;
+  document.getElementById('btn-practice').disabled = pending;
 }
 
 function requestJoin() {
@@ -497,6 +533,9 @@ function chooseRounds(rounds) {
 }
 function returnToLobby() {
   if (isHost && currentPhase === PHASE.PODIUM && !document.getElementById('return-to-lobby').disabled) send('LOBBY');
+}
+function sendRematch() {
+  if (isHost && currentPhase === PHASE.PODIUM && !document.getElementById('btn-rematch').disabled) send('REMATCH');
 }
 
 async function refreshRoomAvailability() {
@@ -696,6 +735,11 @@ function updateUI(state) {
   const back = document.getElementById('return-to-lobby');
   back.hidden = phase !== PHASE.PODIUM || !isHost;
   back.disabled = !match.lobby_ready;
+  const rematch = document.getElementById('btn-rematch');
+  rematch.hidden = back.hidden;
+  rematch.disabled = !match.lobby_ready || players.length < 2;
+  if (phase === PHASE.PODIUM) rememberSession(match);
+  document.getElementById('player-card').hidden = !sessionCard || ![PHASE.PODIUM, PHASE.LOBBY].includes(phase);
   if ([PHASE.ENDED, PHASE.PAUSED, PHASE.PODIUM].includes(phase)) {
     showStandings(phase === PHASE.PODIUM && !match.completed ? [] : standings);
   }
@@ -832,10 +876,11 @@ function setRoomStatus(txt, type) {
 // keyboard for dpad + name field
 const KMAP = { ArrowUp:'U', ArrowDown:'D', ArrowLeft:'L', ArrowRight:'R' };
 document.addEventListener('keydown', e => {
+  if (activity) return;
   const d = KMAP[e.key];
   if (d) press(d, e);
 });
-document.addEventListener('keyup', e => { const d = KMAP[e.key]; if (d) release(d); });
+document.addEventListener('keyup', e => { const d = KMAP[e.key]; if (d && !activity) release(d); });
 window.addEventListener('blur', releasePad);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad(); });
 document.getElementById('player-name').addEventListener('keydown', e => {

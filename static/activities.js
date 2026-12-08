@@ -1,0 +1,291 @@
+let activity = null;
+let sessionCard = null;
+
+function openActivity(name) {
+  if (activity || joinPending || myId >= 0 || resumeToken) return false;
+  activity = {name, abort: new AbortController()};
+  document.getElementById('screen-join').classList.remove('active');
+  document.getElementById(`screen-${name}`).classList.add('active');
+  return true;
+}
+
+function closeActivity() {
+  if (!activity) return;
+  activity.abort.abort();
+  cancelAnimationFrame(activity.frame);
+  document.getElementById(`screen-${activity.name}`).classList.remove('active');
+  document.getElementById('screen-join').classList.add('active');
+  document.getElementById(activity.name === 'practice' ? 'btn-practice' : 'btn-watch').focus();
+  activity = null;
+}
+
+function rememberSession(match) {
+  if (!match.completed || !match.standings?.length) return;
+  sessionCard = {completed: match.completed, total: match.total, standings: match.standings};
+}
+
+function downloadSessionCard() {
+  if (!sessionCard) return;
+  const {completed, total, standings} = sessionCard;
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 242 + standings.length * 82;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#11292f';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#ffd06a';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.fillText('TOY FACTORY', 55, 62);
+  ctx.fillStyle = '#fff6df';
+  ctx.font = 'bold 54px sans-serif';
+  ctx.fillText('Final standings', 55, 129);
+  ctx.font = '28px sans-serif';
+  ctx.fillText(`${completed} of ${total} rounds played`, 55, 177);
+  for (const [index, player] of standings.entries()) {
+    const y = 211 + index * 82;
+    ctx.fillStyle = '#213e43';
+    ctx.fillRect(55, y, 790, 66);
+    ctx.fillStyle = COLOR_CSS[player.color] ?? '#fff6df';
+    ctx.fillRect(55, y, 6, 66);
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillStyle = '#fff6df';
+    ctx.fillText(`${player.rank}. ${player.name}`, 80, y + 44, 590);
+    ctx.textAlign = 'right';
+    ctx.fillText(`${player.points} pt`, 815, y + 44);
+    ctx.textAlign = 'left';
+  }
+  const link = document.createElement('a');
+  link.download = 'toy-factory-results.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+function arenaBackground(canvas, color) {
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return ctx;
+}
+
+function arenaDot(ctx, x, y, radius, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+function drawCoins(ctx, coins) {
+  for (const coin of coins) {
+    arenaDot(ctx, coin.x, coin.y, 15, '#ffd06a');
+    arenaDot(ctx, coin.x - 3, coin.y - 3, 5, '#fff0bd');
+  }
+}
+
+async function startWatching() {
+  const pin = document.getElementById('room-pin-input').value.trim();
+  if (!/^\d{4}$/.test(pin)) {
+    setStatus('Enter the 4-digit PIN shown on screen', 'err');
+    return;
+  }
+  if (!openActivity('spectator')) return;
+  const {signal} = activity.abort;
+  const phase = document.getElementById('spectator-phase');
+  const summary = document.getElementById('spectator-summary');
+  const board = document.getElementById('spectator-board');
+  const standings = document.getElementById('spectator-standings');
+  let standingsKey;
+  sessionCard = null;
+  document.getElementById('spectator-card').hidden = true;
+  phase.textContent = 'Connecting to the room…';
+  summary.textContent = '';
+  board.hidden = true;
+  standings.replaceChildren();
+
+  async function poll() {
+    try {
+      const response = await fetch(`/spectate?pin=${pin}`, {signal, cache: 'no-store'});
+      if (signal.aborted) return;
+      if (response.status === 403) {
+        closeActivity();
+        setStatus('Wrong PIN', 'err');
+        return;
+      }
+      if (!response.ok) throw new Error('Room unavailable');
+      const state = await response.json();
+      if (signal.aborted) return;
+      const {match, players} = state;
+      phase.textContent = BN_TXT[state.phase];
+      summary.textContent = spectatorSummary(state);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB].includes(state.phase);
+      if (!board.hidden) drawSpectatorArena(board, state);
+      const rows = state.phase === PHASE.LOBBY ? players : match.standings;
+      const labels = rows.map(player => player.rank
+        ? `${player.rank}. ${player.name} · ${player.points} pt` : player.name);
+      const key = JSON.stringify(labels);
+      if (key !== standingsKey) {
+        standingsKey = key;
+        standings.replaceChildren(...labels.map(label => {
+          const row = document.createElement('li');
+          row.textContent = label;
+          return row;
+        }));
+      }
+      if (state.phase === PHASE.PODIUM) rememberSession(match);
+      document.getElementById('spectator-card').hidden = !sessionCard;
+    } catch (error) {
+      if (signal.aborted) return;
+      phase.textContent = 'Waiting for the room…';
+      summary.textContent = '';
+      board.hidden = true;
+      standings.replaceChildren();
+      standingsKey = null;
+    }
+    if (!signal.aborted) setTimeout(poll, 250);
+  }
+  await poll();
+}
+
+function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb}) {
+  if (phase === PHASE.LOBBY) return `${players.length}/4 players`;
+  if (phase === PHASE.PODIUM) return `${match.completed} of ${match.total} rounds played`;
+  const round = `Round ${match.round}/${match.total}`;
+  if (phase === PHASE.COINS) {
+    return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
+  }
+  if (phase === PHASE.VOTING) return `${round} · ${vote_left}s left to vote`;
+  if (phase === PHASE.PONG) return `${round} · Blue ${pong.s0} – ${pong.s1} Red`;
+  if (phase === PHASE.PAUSED) return `${round} · ${match.wait_left}s to reconnect`;
+  if (phase === PHASE.BOMB) {
+    const holder = players.find(p => p.id === bomb.holder);
+    if (holder) return `${round} · Bomb with ${holder.name}`;
+  }
+  return round;
+}
+
+function drawSpectatorArena(canvas, state) {
+  const ctx = arenaBackground(canvas, '#19353b');
+  if (state.phase === PHASE.PONG) {
+    const {bx, by, py0, py1} = state.pong;
+    ctx.fillStyle = COLOR_CSS.blue;
+    ctx.fillRect(14, py0 - 44, 14, 88);
+    ctx.fillStyle = COLOR_CSS.red;
+    ctx.fillRect(772, py1 - 44, 14, 88);
+    arenaDot(ctx, bx, by, 10, '#fff6df');
+    return;
+  }
+  if (state.phase === PHASE.COINS) drawCoins(ctx, state.coins);
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  for (const player of state.players) {
+    if (state.phase === PHASE.BOMB && player.id === state.bomb.holder) {
+      arenaDot(ctx, player.x, player.y, 31, '#fff6df');
+    }
+    arenaDot(ctx, player.x, player.y, 22, COLOR_CSS[player.color] ?? '#fff6df');
+    ctx.fillStyle = '#fff6df';
+    const x = Math.max(75, Math.min(725, player.x));
+    ctx.fillText(player.name, x, player.y < 60 ? player.y + 44 : player.y - 31, 150);
+  }
+}
+
+const practiceBoard = document.getElementById('practice-board');
+const practiceStart = document.getElementById('practice-start');
+const practiceScore = document.getElementById('practice-score');
+
+function openPractice() {
+  if (!openActivity('practice')) return;
+  arenaBackground(practiceBoard, '#19353b');
+  practiceScore.textContent = 'Collect as many coins as you can in 30 seconds.';
+  practiceStart.disabled = false;
+  practiceStart.textContent = 'START PRACTICE';
+}
+
+function beginPractice() {
+  if (activity?.name !== 'practice' || activity.running) return;
+  const practice = activity;
+  const randomCoin = () => ({x: 60 + Math.random() * 680, y: 60 + Math.random() * 480});
+  const coins = Array.from({length: 6}, randomCoin);
+  const started = performance.now();
+  let previous = started;
+  let x = 400, y = 300, score = 0;
+  practice.running = true;
+  practiceStart.disabled = true;
+  practice.keys = new Set();
+  practice.target = null;
+  practice.pointer = null;
+
+  function frame(now) {
+    if (activity !== practice) return;
+    const time = Math.max(0, Math.ceil((started + 30000 - now) / 1000));
+    const dt = Math.min(0.05, (now - previous) / 1000);
+    previous = now;
+    let dx = Number(practice.keys.has('ArrowRight')) - Number(practice.keys.has('ArrowLeft'));
+    let dy = Number(practice.keys.has('ArrowDown')) - Number(practice.keys.has('ArrowUp'));
+    if (practice.target) {
+      dx = practice.target.x - x;
+      dy = practice.target.y - y;
+    }
+    const length = Math.hypot(dx, dy);
+    const step = Math.min(280 * dt, practice.target ? length : Infinity);
+    if (length && time) {
+      x = Math.max(22, Math.min(778, x + dx / length * step));
+      y = Math.max(22, Math.min(578, y + dy / length * step));
+    }
+    if (time) {
+      for (const [index, coin] of coins.entries()) {
+        if (Math.hypot(coin.x - x, coin.y - y) > 37) continue;
+        coins[index] = randomCoin();
+        score++;
+      }
+    }
+    const ctx = arenaBackground(practiceBoard, '#19353b');
+    drawCoins(ctx, coins);
+    arenaDot(ctx, x, y, 22, '#65d69a');
+    const label = time ? `${score} coins · ${time}s` : `Time's up! You collected ${score} coins.`;
+    if (practiceScore.textContent !== label) practiceScore.textContent = label;
+    if (time) {
+      practice.frame = requestAnimationFrame(frame);
+    } else {
+      practice.running = false;
+      practiceStart.disabled = false;
+      practiceStart.textContent = 'TRY AGAIN';
+    }
+  }
+  practice.frame = requestAnimationFrame(frame);
+}
+
+function practicePointer(event) {
+  if (activity?.name !== 'practice' || !activity.running) return;
+  if (event.type === 'pointerdown') {
+    if (activity.pointer !== null) return;
+    activity.pointer = event.pointerId;
+    practiceBoard.setPointerCapture(event.pointerId);
+  }
+  if (event.pointerId !== activity.pointer) return;
+  const rect = practiceBoard.getBoundingClientRect();
+  activity.target = {
+    x: (event.clientX - rect.left) / rect.width * practiceBoard.width,
+    y: (event.clientY - rect.top) / rect.height * practiceBoard.height,
+  };
+}
+practiceBoard.addEventListener('pointerdown', practicePointer);
+practiceBoard.addEventListener('pointermove', practicePointer);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  practiceBoard.addEventListener(type, event => {
+    if (activity?.name !== 'practice' || event.pointerId !== activity.pointer) return;
+    activity.pointer = activity.target = null;
+  });
+}
+for (const type of ['keydown', 'keyup']) {
+  document.addEventListener(type, event => {
+    if (activity?.name !== 'practice' || !activity.running || !Object.hasOwn(KMAP, event.key)) return;
+    event.preventDefault();
+    if (type === 'keydown') activity.keys.add(event.key);
+    else activity.keys.delete(event.key);
+  });
+}
+window.addEventListener('blur', () => {
+  if (activity?.name === 'practice' && activity.running) {
+    activity.keys.clear();
+    activity.pointer = activity.target = null;
+  }
+});
