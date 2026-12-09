@@ -14,6 +14,7 @@ _PREF = ['ubuntumono', 'ubuntu', 'dejavusans', 'liberationsans', 'freesans', 'ar
 
 class Fonts:
     def __init__(self) -> None:
+        self.countdown = _best_font(_PREF, 180, bold=True)
         self.xl = _best_font(_PREF, 52, bold=True)
         self.lg = _best_font(_PREF, 36, bold=True)
         self.md = _best_font(_PREF, 26)

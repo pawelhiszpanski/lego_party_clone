@@ -29,6 +29,11 @@ class GameDisplay:
         self._pickups = []
 
         self._fonts = Fonts()
+        self._countdown_digits = {
+            digit: (self._fonts.countdown.render(str(digit), True, C['gold']),
+                    self._fonts.countdown.render(str(digit), True, C['border']))
+            for digit in (1, 2, 3)
+        }
 
         self.net = NetworkClient(SERVER_HOST, SERVER_PORT)
         self.net.start()
@@ -95,10 +100,33 @@ class GameDisplay:
             elif phase == 8:
                 self.floor_r.draw(state)
 
+            countdown_ticks = state.get('countdown_ticks', 0)
+            if countdown_ticks > 0:
+                self._draw_countdown(countdown_ticks)
+
             qr = self.lobby_r.join_qr(state) if phase != 0 else None
             self.panel_r.draw(state, fps=self.clock.get_fps(), join_qr=qr)
             self._present()
             self.clock.tick(FPS)
+
+    def _draw_countdown(self, ticks: int) -> None:
+        digit = (ticks - 1) // FPS + 1
+        progress = (digit * FPS - ticks) / FPS
+        glyph, shadow = self._countdown_digits[digit]
+        scale = .65 + progress * 1.05
+        size = tuple(round(length * scale) for length in glyph.get_size())
+        fade = max(0.0, (progress - .22) / .78)
+        alpha = round(255 * (1 - fade ** 1.35))
+        blur = max(0.0, (progress - .4) / .6)
+        # Downsampling before scaling up softens the edges as the digit fades.
+        softened_size = tuple(max(3, round(length / (1 + 13 * blur))) for length in size)
+        center = (ARENA_W // 2, ARENA_H // 2)
+        for source, offset, opacity in ((shadow, 6, round(alpha * .8)), (glyph, 0, alpha)):
+            image = pygame.transform.smoothscale(source, softened_size)
+            if softened_size != size:
+                image = pygame.transform.smoothscale(image, size)
+            image.set_alpha(opacity)
+            self.screen.blit(image, image.get_rect(center=(center[0], center[1] + offset)))
 
     def _draw_pickups(self, players: list[dict]) -> None:
         now = pygame.time.get_ticks()

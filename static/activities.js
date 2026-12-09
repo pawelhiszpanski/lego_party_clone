@@ -145,10 +145,11 @@ async function startWatching() {
   await poll();
 }
 
-function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, result_seconds}) {
+function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, result_seconds, countdown_ticks}) {
   if (phase === PHASE.LOBBY) return `${players.length}/4 players`;
   if (phase === PHASE.PODIUM) return `${match.completed} of ${match.total} rounds played`;
   const round = `Round ${match.round}/${match.total}`;
+  if (countdown_ticks > 0) return `${round} · Starts in ${Math.ceil(countdown_ticks / 60)}`;
   if (phase === PHASE.ENDED && result_seconds) {
     const next = match.completed === match.total ? 'Podium' : 'Next round';
     return `${round} · ${next} in ${result_seconds}s`;

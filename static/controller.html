@@ -438,6 +438,7 @@ let myId = -1, myName = '';
 let myRoomPin = '';
 let joinPending = false, joinRetry, resumeUntil = 0, resumeToken = '';
 let currentPhase = null;
+let startingIn = 0;
 let floorAlive = false;
 let isHost = false, standingsKey = '';
 let intervals = {};
@@ -641,7 +642,7 @@ function vote(opt) {
 }
 
 function canMove() {
-  return myId >= 0 && !joinPending && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB].includes(currentPhase)
+  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB].includes(currentPhase)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
 function press(dir, ev) {
@@ -830,10 +831,12 @@ function updateUI(state) {
   const pg      = state.pong    ?? {};
   const match   = state.match   ?? {};
   isHost = match.host === myId;
+  startingIn = Math.ceil((state.countdown_ticks ?? 0) / 60);
 
   const banner = document.getElementById('phase-banner');
   banner.className   = 'banner ' + BN_CLS[phase];
-  banner.textContent = BN_TXT[phase];
+  const gameLabel = startingIn ? `${BN_TXT[phase]} · Starts in ${startingIn}` : BN_TXT[phase];
+  if (banner.textContent !== gameLabel) banner.textContent = gameLabel;
 
   const me = players.find(p => p.id === myId);
   const wasAlive = floorAlive;
@@ -927,7 +930,8 @@ function updateUI(state) {
 
   const bot = document.getElementById('game-bottom');
   bot.classList.toggle('is-result', phase === PHASE.ENDED || phase === PHASE.PODIUM);
-  if      (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
+  if      (startingIn) bot.textContent = 'Get ready!';
+  else if (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
   else if (phase === PHASE.PONG)  bot.textContent = `Team 0: ${pg.s0??0}  –  Team 1: ${pg.s1??0}  (first to 3)`;
   else if (phase === PHASE.FLOOR) {
     bot.textContent = floorAlive ? 'Move off tiles that turn orange and crack.' : 'You fell! Watch the remaining players.';
@@ -956,7 +960,7 @@ function updateUI(state) {
   const bomb = state.bomb ?? {};
   const bombResult = phase === PHASE.ENDED && state.last_game === MODE.BOMB;
   const curHolder = phase === PHASE.BOMB || bombResult ? bomb.holder ?? -1 : -1;
-  if (phase === PHASE.BOMB && curHolder >= 0 && curHolder === myId) {
+  if (!startingIn && phase === PHASE.BOMB && curHolder >= 0 && curHolder === myId) {
     banner.classList.add('has-bomb');
     banner.textContent = 'You have the bomb! Pass it to another player';
   }

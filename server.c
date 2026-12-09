@@ -23,6 +23,7 @@
 #define GAME_DURATION      30
 #define HEARTBEAT_TIMEOUT  8
 #define TICK_US            16667
+#define ROUND_COUNTDOWN    180
 #define VOTE_DURATION      10
 #define END_TICKS          336
 #define BLAST_TICKS        54
@@ -130,7 +131,8 @@ static int       vote_left  = VOTE_DURATION;
 static int       end_ticks  = 0;
 static int       last_game  = 0;
 
-static time_t    g_last_second = 0;
+static int       countdown_ticks = 0;
+static double    round_clock = 0;
 
 static char      g_pin[8]     = "0000";
 
@@ -149,6 +151,23 @@ static unsigned reserved_colors(int except) {
         if (i != except && (players[i].active || players[i].disconnected))
             mask |= 1u << players[i].color;
     return mask;
+}
+
+static int is_game_phase(GamePhase current) {
+    return current == PHASE_COINS || current == PHASE_PONG ||
+           current == PHASE_BOMB || current == PHASE_FLOOR;
+}
+
+static double monotonic_seconds(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return now.tv_sec + now.tv_nsec / 1e9;
+}
+
+static int elapsed_round_seconds(double now) {
+    int elapsed = (int)(now - round_clock);
+    round_clock += elapsed;
+    return elapsed;
 }
 
 static void spawn_coin(int i) {
@@ -245,12 +264,13 @@ static void build_json(char *buf, int sz) {
         votes_arr[i] = players[i].active ? players[i].vote : -1;
     int p = snprintf(buf, sz,
         "{\"phase\":%d,\"time_left\":%d,\"vote_left\":%d,"
-        "\"result_seconds\":%d,\"result_ticks\":%d,\"reserved_colors\":%u,"
+        "\"result_seconds\":%d,\"result_ticks\":%d,\"countdown_ticks\":%d,\"reserved_colors\":%u,"
         "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,\"ve\":%d,"
         "\"votes\":[%d,%d,%d,%d],\"players\":[",
         phase, time_left, vote_left,
         phase == PHASE_ENDED ? (END_TICKS - end_ticks + 59) / 60 : 0,
         phase == PHASE_ENDED ? end_ticks : 0,
+        is_game_phase(phase) ? countdown_ticks : 0,
         phase == PHASE_LOBBY ? reserved_colors(-1) : 0, last_game,
         counts[0], counts[1], counts[2], counts[3], counts[4],
         votes_arr[0], votes_arr[1], votes_arr[2], votes_arr[3]);
@@ -507,7 +527,7 @@ static void resolve_vote(void) {
     fprintf(stderr, "[VOTE] A=%d B=%d C=%d D=%d E=%d -> game %d\n",
             counts[0], counts[1], counts[2], counts[3], counts[4], chosen_mode);
 
-    g_last_second = time(NULL);
+    countdown_ticks = ROUND_COUNTDOWN;
 
     if (chosen_mode == GAME_COINS) {
         phase     = PHASE_COINS;
@@ -542,7 +562,8 @@ static void reset_round(void) {
             players[i].y = START_Y[i];
         }
     }
-    g_last_second = time(NULL);
+    countdown_ticks = 0;
+    round_clock = monotonic_seconds();
 }
 
 static void reset_to_lobby(void) {
@@ -690,13 +711,13 @@ static void *game_loop(void *arg) {
     (void)arg;
     srand((unsigned)time(NULL));
     for (int i = 0; i < MAX_COINS; i++) spawn_coin(i);
-    g_last_second = time(NULL);
 
     for (;;) {
         usleep(TICK_US);
         pthread_mutex_lock(&mutex);
 
         time_t now = time(NULL);
+        double tick_time = monotonic_seconds();
         for (int i = 0; i < MAX_PLAYERS; i++) {
             if (players[i].active && now - players[i].last_ping > HEARTBEAT_TIMEOUT) {
                 int ci = players[i].client_idx;
@@ -709,33 +730,28 @@ static void *game_loop(void *arg) {
         if (phase == PHASE_PAUSED) {
             if (enough_players_for(match.resume_phase)) {
                 phase = match.resume_phase;
-                g_last_second = now;
+                round_clock = tick_time;
             } else if (now >= match.resume_until) {
                 finish_match();
             }
         }
-        if ((phase == PHASE_VOTING || phase == PHASE_COINS || phase == PHASE_PONG ||
-             phase == PHASE_BOMB || phase == PHASE_FLOOR)
+        if ((phase == PHASE_VOTING || is_game_phase(phase))
             && !enough_players_for(phase)) pause_match(now);
 
-        if (phase == PHASE_VOTING && now > g_last_second) {
-            vote_left -= (int)(now - g_last_second);
-            g_last_second = now;
+        if (is_game_phase(phase) && countdown_ticks > 0) {
+            if (--countdown_ticks == 0) round_clock = tick_time;
+        } else if (phase == PHASE_VOTING) {
+            vote_left -= elapsed_round_seconds(tick_time);
             if (vote_left <= 0) { vote_left = 0; resolve_vote(); }
-        }
-
-        if (phase == PHASE_COINS && now > g_last_second) {
-            time_left -= (int)(now - g_last_second);
-            g_last_second = now;
+        } else if (phase == PHASE_COINS) {
+            time_left -= elapsed_round_seconds(tick_time);
             if (time_left <= 0) {
                 time_left = 0;
                 finish_coins();
                 finish_round();
                 fprintf(stderr, "[COINS] Koniec!\n");
             }
-        }
-
-        if (phase == PHASE_PONG) {
+        } else if (phase == PHASE_PONG) {
             pong_tick();
             if (pong.winner >= 0) {
                 for (int i = 0; i < MAX_PLAYERS; i++)
@@ -744,23 +760,18 @@ static void *game_loop(void *arg) {
                 finish_round();
                 fprintf(stderr, "[PONG] Team %d wins!\n", pong.winner);
             }
-        }
-
-        if (phase == PHASE_BOMB) {
+        } else if (phase == PHASE_BOMB) {
             bomb_tick();
-            if (now > g_last_second) {
-                bomb.time_left -= (int)(now - g_last_second);
-                g_last_second = now;
-                if (bomb.time_left <= 0) {
-                    bomb.time_left = 0;
-                    finish_bomb();
-                    fprintf(stderr, "[BOMB] Exploded on %d!\n", bomb.holder);
-                    finish_round();
-                }
+            bomb.time_left -= elapsed_round_seconds(tick_time);
+            if (bomb.time_left <= 0) {
+                bomb.time_left = 0;
+                finish_bomb();
+                fprintf(stderr, "[BOMB] Exploded on %d!\n", bomb.holder);
+                finish_round();
             }
+        } else if (phase == PHASE_FLOOR) {
+            floor_tick();
         }
-
-        if (phase == PHASE_FLOOR) floor_tick();
 
         if (phase == PHASE_ENDED) {
             if (++end_ticks >= END_TICKS) {
@@ -1039,6 +1050,7 @@ static void *connection_handler(void *arg) {
             } else if (strncmp(line, "ACTION:", 7) == 0) {
                 if (pid < 0) goto done;
                 players[pid].last_ping = time(NULL);
+                if (countdown_ticks > 0) goto done;
 
                 const char *payload = line + 7;
 

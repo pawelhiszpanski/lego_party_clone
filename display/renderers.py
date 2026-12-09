@@ -191,6 +191,13 @@ class PongRenderer:
         spd = float(pg.get('spd', 6.5))
 
         now = pygame.time.get_ticks()
+        if state.get('countdown_ticks', 0) > 0:
+            self._ball_x, self._ball_y = bx, by
+            self._pad0_y, self._pad1_y = py0, py1
+            self._last_ball = None
+            self._direction = 0
+            self._impact = None
+            self._trail.clear()
         if self._last_ball:
             old_x, old_y = self._last_ball
             dx = bx - old_x
