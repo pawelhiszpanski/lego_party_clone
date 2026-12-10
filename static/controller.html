@@ -244,13 +244,14 @@
       border-bottom: .045em solid currentColor; border-radius: 0 0 50% 50%; }
     .avatar[data-face=surprised] i { left: 43%; width: 14%; border-radius: 50%; background: currentColor; }
     #color-dot { font-size: 30px; }
-    .avatar-editor { border: 1px solid #52706e; border-radius: 16px; width: 100%; padding: 10px 12px 12px; }
-    .avatar-editor legend { padding: 0 6px; color: #fff6df; font-weight: 700; }
-    .avatar-controls { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; align-items: end; }
-    #avatar-preview { font-size: 46px; }
-    .avatar-controls label { display: grid; gap: 4px; min-width: 0; color: #b1c9c4; }
-    .avatar-controls select { min-width: 0; color: #fff6df; background: #19353b;
-      padding: 9px 4px; border: 1px solid #597774; border-radius: 8px; font: inherit; }
+    #figurine { margin:auto; width:min(90vw,340px); background:#19353b; color:#fff6df; padding:24px;
+      border:1px solid #597774; border-radius:18px; text-align:center; }
+    #figurine::backdrop { background:#09191bd9; }
+    #avatar-preview { font-size:84px; margin:16px; }
+    .picker { display:grid; grid-template-columns:48px 1fr 48px; align-items:center; margin:10px 0; }
+    .picker button { height:44px; background:#29474c; color:white; border:0; border-radius:10px; font-size:24px; }
+    #btn-start[data-ready="0"] {background:#993e38;color:white}
+    #btn-start[data-ready="1"] {background:#216448;color:white}
     #avatar-status { margin-top: 6px; font-size: .85rem; }
     .vote-btn { aspect-ratio: auto; min-height: 100px; box-shadow: 0 4px #0e2226; }
     .bn-pong { color: #a9cbff; background: #234365; }
@@ -311,19 +312,10 @@
       <div class="pin-hint">Share this with your friends!</div>
     </div>
     <div id="lobby-info" class="dim">Waiting for players…</div>
-    <fieldset class="avatar-editor">
-      <legend>Your figurine</legend>
-      <div class="avatar-controls">
-        <span class="avatar" id="avatar-preview" aria-hidden="true"><i></i></span>
-        <label>Color<select id="avatar-color" onchange="chooseAvatar('COLOR', this.value)"></select></label>
-        <label>Face<select id="avatar-face" onchange="chooseAvatar('FACE', this.value)">
-          <option value="smile">Smile</option>
-          <option value="wink">Wink</option>
-          <option value="surprised">Surprised</option>
-        </select></label>
-      </div>
-      <p class="err" id="avatar-status" role="status" hidden></p>
-    </fieldset>
+<button class="btn btn-secondary" onclick="openAvatar()">Edit figurine</button>
+    <dialog id="figurine" aria-labelledby="figurine-title"><h2 id="figurine-title">Your figurine</h2><span class="avatar" id="avatar-preview"><i></i></span><div class="picker"><button aria-label="Previous color" onclick="stepAvatar('color',-1)">&#8249;</button><span>Color<br><strong id="draft-color"></strong></span><button aria-label="Next color" onclick="stepAvatar('color',1)">&#8250;</button></div><div class="picker"><button aria-label="Previous face" onclick="stepAvatar('face',-1)">&#8249;</button><span>Face<br><strong id="draft-face"></strong></span><button aria-label="Next face" onclick="stepAvatar('face',1)">&#8250;</button></div><p id="avatar-status" role="status" hidden></p>
+      <button class="btn btn-next" onclick="send('AVATAR:'+draft.color+':'+draft.face)">Save</button>
+      <button class="btn btn-secondary" onclick="editor.close()">Cancel</button></dialog>
     <div class="match-length" role="group" aria-label="Match length">
       <button id="rounds-3" type="button" onclick="chooseRounds(3)" aria-pressed="false" disabled>3 rounds</button>
       <button id="rounds-5" type="button" onclick="chooseRounds(5)" aria-pressed="true" disabled>5 rounds</button>
@@ -447,14 +439,9 @@ const REPEAT = 80;
 // Keep this order in sync with COLOR_NAMES in server.c for the reserved-colors mask.
 const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e',
   orange:'#ffa35b',purple:'#c4a4ff',pink:'#ff9fca',cyan:'#64dfdf'};
-const avatarColor = document.getElementById('avatar-color');
-const avatarFace = document.getElementById('avatar-face');
+const editor = document.getElementById('figurine');
 const avatarStatus = document.getElementById('avatar-status');
-let avatarKey = '', confirmedColor = '';
-for (const color of Object.keys(COLOR_CSS)) {
-  const label = color[0].toUpperCase() + color.slice(1);
-  avatarColor.add(new Option(label, color));
-}
+let avatarKey = '', savedAvatar, draft, colorMask = 0;
 const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8};
 const MODE = {PONG:1,BOMB:2,FLOOR:4};
 const ROUND_TABLE_TICK = 100;
@@ -497,6 +484,7 @@ function disconnect(socket) {
   clearTimeout(joinRetry);
   releasePad();
   stopJoystick();
+  if (editor.open) editor.close();
   currentPhase = null;
   avatarKey = '';
   setJoinPending(Boolean(resumeToken));
@@ -523,8 +511,10 @@ function handleMsg(msg) {
     if (myId >= 0 && !joinPending) {
       try { updateUI(JSON.parse(msg.slice(6))); } catch(_){}
     }
+  } else if (msg === 'AVATAR_SAVED') {
+    editor.close();
   } else if (msg.startsWith('AVATAR_ERROR:')) {
-    avatarColor.value = confirmedColor;
+
     avatarStatus.textContent = msg.slice('AVATAR_ERROR:'.length);
     avatarStatus.hidden = false;
   } else if (msg.startsWith('ERROR:')) {
@@ -586,34 +576,42 @@ function showGame() {
 
 
 function sendStart() {
-  if (isHost && currentPhase === PHASE.LOBBY && !document.getElementById('btn-start').disabled) send('START');
+  if (currentPhase === PHASE.LOBBY) send(document.getElementById('btn-start').dataset.ready === '1' ? 'READY:0' : 'READY:1');
 }
 function chooseRounds(rounds) {
   if (isHost && currentPhase === PHASE.LOBBY) send(`ROUNDS:${rounds}`);
 }
-function chooseAvatar(property, value) {
-  if (currentPhase !== PHASE.LOBBY) return;
-  avatarStatus.hidden = true;
-  send(`${property}:${value}`);
+function paintAvatar(element, look) {
+  element.dataset.seat = myId;
+  element.dataset.face = look.face;
+  element.style.background = COLOR_CSS[look.color];
 }
-
+function previewAvatar() {
+  paintAvatar(document.getElementById('avatar-preview'), draft);
+  for (const key of ['color','face']) document.getElementById('draft-'+key).textContent = draft[key];
+}
+function openAvatar() {
+  if (!savedAvatar || currentPhase !== PHASE.LOBBY) return;
+  send('READY:0');
+  draft = {...savedAvatar};
+  avatarStatus.hidden = true;
+  previewAvatar();
+  editor.showModal();
+}
+function stepAvatar(key, direction) {
+  const values = key === 'face' ? ['smile','wink','surprised'] :
+    Object.keys(COLOR_CSS).filter((color,i) => color === savedAvatar.color || !(colorMask & (1 << i)));
+  const index = values.indexOf(draft[key]);
+  draft[key] = values[(index + direction + values.length) % values.length];
+  avatarStatus.hidden = true;
+  previewAvatar();
+}
 function updateAvatar(player, reserved) {
-  const face = player.face ?? 'smile';
-  const key = `${player.id}/${player.color}/${face}/${reserved}`;
-  if (key === avatarKey) return;
+  colorMask = reserved;
+  savedAvatar = {color:player.color, face:player.face};
+  const key = [myId, player.color, player.face].join('/');
+  if (key !== avatarKey) paintAvatar(document.getElementById('color-dot'), savedAvatar);
   avatarKey = key;
-  confirmedColor = player.color;
-  for (const id of ['color-dot', 'avatar-preview']) {
-    const figurine = document.getElementById(id);
-    figurine.dataset.seat = player.id;
-    figurine.dataset.face = face;
-    figurine.style.background = COLOR_CSS[player.color] ?? '#888';
-  }
-  avatarColor.value = player.color;
-  avatarFace.value = face;
-  for (const [index, option] of Array.from(avatarColor.options).entries()) {
-    option.disabled = option.value !== player.color && Boolean(reserved & (1 << index));
-  }
 }
 function returnToLobby() {
   if (isHost && currentPhase === PHASE.PODIUM && !document.getElementById('return-to-lobby').disabled) send('LOBBY');
@@ -868,7 +866,11 @@ function updateUI(state) {
   if (phase === PHASE.ENDED && ticks < ROUND_GAIN_TICK) points -= myStanding?.gained ?? 0;
   round.textContent = phase === PHASE.PODIUM ? `${match.completed} of ${match.total} rounds played`
     : `Round ${match.round}/${match.total} · ${points} pt`;
-  document.getElementById('btn-start').disabled = phase !== PHASE.LOBBY || !isHost || players.length < 2;
+  const readyButton = document.getElementById('btn-start');
+  readyButton.disabled = phase !== PHASE.LOBBY || !me;
+  readyButton.dataset.ready = me?.ready ? '1' : '0';
+  readyButton.textContent = me?.ready ? 'Ready (click to cancel)' : 'Not ready · Click to get ready';
+  if (phase !== PHASE.LOBBY && editor.open) editor.close();
   const back = document.getElementById('return-to-lobby');
   back.hidden = phase !== PHASE.PODIUM || !isHost;
   back.disabled = !match.lobby_ready;

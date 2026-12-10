@@ -78,7 +78,7 @@ typedef struct {
     char   token[TOKEN_BYTES * 2 + 1];
     float  x, y;
     int    score, color, face, team, vote;
-    int    in_match, match_points;
+    int    in_match, match_points, ready;
     time_t last_ping;
     int    client_idx;
 } Player;
@@ -284,10 +284,10 @@ static void build_json(char *buf, int sz) {
         escape_json_name(players[i].name, name);
         p += snprintf(buf+p, sz-p,
             "{\"id\":%d,\"name\":\"%s\",\"x\":%.0f,\"y\":%.0f,"
-            "\"score\":%d,\"color\":\"%s\",\"face\":\"%s\",\"team\":%d}",
+            "\"score\":%d,\"color\":\"%s\",\"face\":\"%s\",\"team\":%d,\"ready\":%d}",
             i, name, players[i].x, players[i].y,
             players[i].score, COLOR_NAMES[players[i].color],
-            FACE_NAMES[players[i].face], players[i].team);
+            FACE_NAMES[players[i].face], players[i].team, players[i].ready);
     }
     p += snprintf(buf+p, sz-p, "],\"coins\":[");
     first = 1;
@@ -571,6 +571,7 @@ static void reset_to_lobby(void) {
     reset_round();
     for (int i = 0; i < MAX_PLAYERS; i++) {
         players[i].in_match = 0;
+        players[i].ready = 0;
         players[i].match_points = 0;
     }
     match = (Match){ .host = match.host, .total = match.total };
@@ -727,6 +728,12 @@ static void *game_loop(void *arg) {
             }
         }
 
+        if (phase == PHASE_LOBBY && active_players() >= 2) {
+            int waiting = 0;
+            for (int i = 0; i < MAX_PLAYERS; i++)
+                if (players[i].active && !players[i].ready) waiting++;
+            if (!waiting) start_match();
+        }
         if (phase == PHASE_PAUSED) {
             if (enough_players_for(match.resume_phase)) {
                 phase = match.resume_phase;
@@ -866,6 +873,7 @@ static void reply_join(int sock, int pid, int reconnect) {
 }
 
 static void attach_player(int ci, int pid, int reconnect) {
+    players[pid].ready = 0;
     players[pid].active = 1;
     players[pid].disconnected = 0;
     players[pid].last_ping = time(NULL);
@@ -1023,11 +1031,23 @@ static void *connection_handler(void *arg) {
                        phase == PHASE_LOBBY && ll == 8) {
                 int rounds = line[7] - '0';
                 if (rounds == 3 || rounds == 5 || rounds == 8) match.total = rounds;
-            } else if (strcmp(line, "START") == 0) {
-                if (pid >= 0 && pid == match.host && phase == PHASE_LOBBY) {
-                    if (active_players() >= 2) start_match();
-                    else send_text(sock, "ERROR:Need at least 2 players\n");
+            } else if (pid >= 0 && phase == PHASE_LOBBY &&
+                       (!strcmp(line, "READY:1") || !strcmp(line, "READY:0"))) {
+                players[pid].ready = line[6] == '1';
+            } else if (pid >= 0 && phase == PHASE_LOBBY && !strncmp(line, "AVATAR:", 7)) {
+                int saved = 0;
+                for (size_t color = 0; color < COLOR_COUNT; color++) {
+                    if (reserved_colors(pid) & (1u << color)) continue;
+                    for (size_t face = 0; face < FACE_COUNT; face++) {
+                        char choice[64];
+                        snprintf(choice, sizeof choice, "%s:%s", COLOR_NAMES[color], FACE_NAMES[face]);
+                        if (strcmp(line + 7, choice)) continue;
+                        players[pid].color = color;
+                        players[pid].face = face;
+                        saved = 1;
+                    }
                 }
+                send_text(sock, saved ? "AVATAR_SAVED\n" : "AVATAR_ERROR:Choose another available color\n");
             } else if (strcmp(line, "LOBBY") == 0 && pid >= 0 && pid == match.host &&
                        phase == PHASE_PODIUM && match.podium_ticks >= PODIUM_READY_TICKS) {
                 reset_to_lobby();
@@ -1036,7 +1056,7 @@ static void *connection_handler(void *arg) {
                        phase == PHASE_PODIUM && match.podium_ticks >= PODIUM_READY_TICKS) {
                 if (active_players() >= 2) {
                     reset_to_lobby();
-                    start_match();
+                    players[pid].ready = 1;
                 }
             } else if (strncmp(line, "VOTE:", 5) == 0) {
                 if (pid >= 0 && phase == PHASE_VOTING && ll == 6) {

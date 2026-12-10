@@ -412,6 +412,8 @@ class LobbyRenderer:
             x = 130 + slot * 180
             p = players.get(slot)
             if p:
+                label('Ready' if p.get('ready') else 'Not ready', self.fonts.xs,
+                      C['green'] if p.get('ready') else C['p_red'], (x, 382))
                 kind = p.get('color')
                 y = 425 + round(3 * math.sin(self._tick / 25 + slot))
                 toy_head(self.screen, x, y, PLAYER_RGB.get(kind, C['white']), slot, 26, p.get('face'))
@@ -428,7 +430,7 @@ class LobbyRenderer:
             angle = self._tick / 26
             pygame.draw.line(self.screen, C['dim'], (x, 510),
                              (x + round(4 * math.cos(angle)), 510 + round(4 * math.sin(angle))), 2)
-        hint = 'Host can start the match' if len(players) >= 2 else 'Waiting for at least 2 players'
+        hint = 'Match starts when everyone is ready' if len(players) >= 2 else 'Waiting for at least 2 players'
         label(hint, self.fonts.sm, C['white'], (400, 555))
 
 

@@ -74,12 +74,12 @@ W WSL 2 z NAT użyj adresu LAN komputera z Windows. Żeby telefon mógł otworzy
 
 ## 🕹️ Mechanika Rozgrywki i Fazy Gry
 
-1. **Lobby.** Każdy gracz może wybrać kolor i minę figurki w sekcji **Your figurine** na kontrolerze. Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5) i startuje, gdy są co najmniej dwie osoby. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
+1. **Lobby.** Każdy gracz może wybrać kolor i minę figurki strzałkami w oknie **Edit figurine** na kontrolerze i zatwierdzić podgląd przyciskiem **Save**. Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5). Mecz zaczyna się automatycznie, gdy co najmniej dwie osoby są połączone i każda potwierdzi gotowość. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
 2. **Głosowanie.** Przed każdą rundą gracze mają 10 sekund na wybór zbierania monet, Ponga, Hot Potato, Znikającej planszy lub losowania.
 3. **Minigra.** Plansza pojawia się przed startem i odlicza 3–2–1. Sterowanie i zegar gry ruszają po odliczeniu. Coins trwa 30 sekund, Pong toczy się do 3 punktów, a w Hot Potato gracze przekazują sobie bombę. W Znikającej planszy pomarańczowe, pękające kafelki odpadają. Wygrywa ostatnia osoba na planszy. Jeśli ostatni gracze spadną w tym samym momencie, remisują. Pary w Pongu zmieniają się w kolejnych rundach.
 4. **Wynik rundy.** Każdy zwycięzca dostaje po jednym punkcie do klasyfikacji sesji. Dotyczy to też remisów, graczy ze zwycięskiej drużyny w Pongu i ocalałych w Hot Potato. Po komunikacie o zwycięzcy tabela pokazuje przyrost punktów i przesuwa wiersze na nowe miejsca. Potem automatycznie rusza kolejne głosowanie lub podium.
 5. **Powrót po rozłączeniu.** Skład sesji jest zamknięty. Telefon może odzyskać swoje miejsce po rozłączeniu lub odświeżeniu tej samej karty. Jeśli brakuje graczy do wznowienia, sesja czeka do 30 sekund i w razie potrzeby kończy się z dotychczasowym wynikiem.
-6. **Podium.** Po ostatniej rundzie ekran odsłania miejsca od trzeciego do pierwszego. Gracze z równą liczbą punktów zajmują wspólne miejsce. Po animacji gospodarz może kliknąć **Play Again**, aby rozpocząć głosowanie do rewanżu z obecną ekipą i tą samą liczbą rund. Może też otworzyć lobby, które w przeciwnym razie otworzy się automatycznie.
+6. **Podium.** Po ostatniej rundzie ekran odsłania miejsca od trzeciego do pierwszego. Gracze z równą liczbą punktów zajmują wspólne miejsce. Po animacji gospodarz może kliknąć **Play Again**, aby wrócić do lobby z tą samą liczbą rund i potwierdzić własną gotowość do rewanżu. Może też otworzyć lobby, które w przeciwnym razie otworzy się automatycznie.
 
 Na ekranie dołączania **Watch** otwiera podgląd rozgrywki po podaniu PIN-u. **Practice** uruchamia lokalny, 30-sekundowy trening zbierania monet na telefonie lub komputerze. Na podium **Download Session Card** zapisuje końcową klasyfikację jako obraz PNG.
 
@@ -93,9 +93,11 @@ Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8
 * `JOIN:<pin>:<name>` – Dołączenie do otwartego lobby. W pokoju jednocześnie może grać tylko jedna osoba o danym nicku. Klient TCP może też wysłać `JOIN:<name>`.
 * `RESUME:<pin>:<token>` – Odzyskanie dotychczasowego miejsca na podstawie prywatnego kodu przekazanego telefonowi przy dołączeniu.
 * `ACTION:<kierunki>` – Przesłanie intencji ruchu (np. `ACTION:U`, `ACTION:RD`). Obsługuje składowe: **L**eft, **R**ight, **U**p, **D**own.
-* `ROUNDS:<3/5/8>` i `START` – Ustawienie długości i rozpoczęcie sesji przez gospodarza.
+* `ROUNDS:<3/5/8>` – Ustawienie długości sesji przez gospodarza.
+* `READY:1` i `READY:0` – Potwierdzenie lub cofnięcie gotowości w lobby.
+* `AVATAR:<kolor>:<mina>` – Zapis obu ustawień figurki w lobby.
 * `LOBBY` – Powrót do lobby z podium na polecenie gospodarza po animacji.
-* `REMATCH` – Rozpoczęcie rewanżu z podium na polecenie gospodarza po animacji, gdy połączeni są co najmniej dwaj gracze.
+* `REMATCH` – Zgłoszenie gotowości gospodarza do rewanżu z podium na polecenie gospodarza po animacji, gdy połączeni są co najmniej dwaj gracze.
 * `VOTE:<A/B/C/D/E>` – Oddanie głosu w fazie wyboru minigry. D oznacza losowanie, a E Znikającą planszę.
 * `PING` – Ramka kontrolna obecności klienta (Heartbeat send co 3s).
 * `DISPLAY` – Rejestracja dedykowanego klienta graficznego (Pygame).
