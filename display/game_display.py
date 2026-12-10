@@ -103,6 +103,16 @@ class GameDisplay:
             countdown_ticks = state.get('countdown_ticks', 0)
             if countdown_ticks > 0:
                 self._draw_countdown(countdown_ticks)
+                rule = state.get('round_rule')
+                if rule:
+                    caption = self._fonts.md.render(rule, True, C['white'])
+                    width = min(caption.get_width(), ARENA_W - 80)
+                    if width < caption.get_width():
+                        height = round(caption.get_height() * width / caption.get_width())
+                        caption = pygame.transform.smoothscale(caption, (width, height))
+                    bounds = caption.get_rect(center=(ARENA_W // 2, ARENA_H - 80))
+                    pygame.draw.rect(self.screen, C['panel'], bounds.inflate(28, 16), border_radius=12)
+                    self.screen.blit(caption, bounds)
 
             qr = self.lobby_r.join_qr(state) if phase != 0 else None
             self.panel_r.draw(state, fps=self.clock.get_fps(), join_qr=qr)

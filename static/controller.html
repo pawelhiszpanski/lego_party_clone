@@ -931,8 +931,8 @@ function updateUI(state) {
   }
 
   const bot = document.getElementById('game-bottom');
-  bot.classList.toggle('is-result', phase === PHASE.ENDED || phase === PHASE.PODIUM);
-  if      (startingIn) bot.textContent = 'Get ready!';
+  bot.classList.toggle('is-result', Boolean(startingIn) || phase === PHASE.ENDED || phase === PHASE.PODIUM);
+  if      (startingIn) bot.textContent = state.round_rule || 'Get ready!';
   else if (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
   else if (phase === PHASE.PONG)  bot.textContent = `Team 0: ${pg.s0??0}  –  Team 1: ${pg.s1??0}  (first to 3)`;
   else if (phase === PHASE.FLOOR) {

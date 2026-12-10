@@ -257,6 +257,12 @@ static void count_votes(int counts[VOTE_COUNT]) {
 }
 
 static void build_json(char *buf, int sz) {
+    static const char *const rules[] = {
+        [PHASE_COINS] = "Collect the most coins before time runs out.",
+        [PHASE_PONG] = "Move your paddle to help your team score three goals.",
+        [PHASE_BOMB] = "Move close to another player to pass the bomb before it explodes.",
+        [PHASE_FLOOR] = "Move off cracked tiles to be the last player standing."
+    };
     int counts[VOTE_COUNT] = {0};
     count_votes(counts);
     int votes_arr[MAX_PLAYERS];
@@ -264,13 +270,14 @@ static void build_json(char *buf, int sz) {
         votes_arr[i] = players[i].active ? players[i].vote : -1;
     int p = snprintf(buf, sz,
         "{\"phase\":%d,\"time_left\":%d,\"vote_left\":%d,"
-        "\"result_seconds\":%d,\"result_ticks\":%d,\"countdown_ticks\":%d,\"reserved_colors\":%u,"
+        "\"result_seconds\":%d,\"result_ticks\":%d,\"countdown_ticks\":%d,\"round_rule\":\"%s\",\"reserved_colors\":%u,"
         "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,\"ve\":%d,"
         "\"votes\":[%d,%d,%d,%d],\"players\":[",
         phase, time_left, vote_left,
         phase == PHASE_ENDED ? (END_TICKS - end_ticks + 59) / 60 : 0,
         phase == PHASE_ENDED ? end_ticks : 0,
         is_game_phase(phase) ? countdown_ticks : 0,
+        countdown_ticks && is_game_phase(phase) ? rules[phase] : "",
         phase == PHASE_LOBBY ? reserved_colors(-1) : 0, last_game,
         counts[0], counts[1], counts[2], counts[3], counts[4],
         votes_arr[0], votes_arr[1], votes_arr[2], votes_arr[3]);
