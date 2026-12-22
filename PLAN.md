@@ -28,7 +28,7 @@ Pozostaje test pełnej sesji trzech rund z fizycznymi telefonami.
 
 ## 4. Pozostałe areny
 
-- Hot Potato wykorzysta ruch z Coins. Przekazanie bomby musi być widoczne na TV i wyczuwalne na telefonie obsługującym wibracje.
+- Hot Potato 3D korzysta ze wspólnej areny i ruchu z Coins. Sprawdzono przekazania, eksplozję i punktację z czterema klientami WebSocket. Wibracje wymagają sprawdzenia na fizycznym telefonie.
 - Falling Floor wymaga widocznego ostrzeżenia przed zniknięciem kafla, eliminacji i przejścia do obserwowania.
 - Pong wymaga czytelnych drużyn, piłki i paletek oraz zgodnego z serwerem wyniku do trzech.
 - Po każdej arenie wykonać test z 2–4 graczami, rozłączeniem i wznowieniem.

@@ -61,8 +61,36 @@ func run():
 	await snap("victory")
 	demo.elapsed = 2.
 	await snap("coin-results")
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
+	key(KEY_C)
+	key(KEY_SPACE)
+	demo.elapsed = 3.
+	await create_timer(.76).timeout
+	await snap("Hot Potato")
+	if not game.potato.lens.current or game.coins.visible: failed = true
+	var first = demo.state.bomb.holder
+	var timeout = 0.
+	while first==demo.state.bomb.holder and timeout<6.:
+		await create_timer(.05).timeout
+		timeout += .05
+	if first==demo.state.bomb.holder or game.potato.flight>=1.: failed = true
+	await create_timer(.08).timeout
+	await snap("transfer")
+	demo.elapsed = 3.+demo.fuse_seconds-.6
+	await create_timer(.12).timeout
+	await snap("danger")
+	await create_timer(.73).timeout
+	await snap("blast")
+	if demo.state.phase!=4 or demo.state.result.winners.size()!=3: failed = true
+	await create_timer(.87).timeout
+	await snap("survivors")
+	await create_timer(.7).timeout
+	await snap("bomb-results")
+	if game.potato.visible: failed = true
 	demo.elapsed = 5.
-	for i in [1,2,4]:
+	for i in [1,4]:
 		demo.state.last_game = i
 		demo.state.phase = game.orbit.PHASE_MODE.find_key(i)
 		await snap(game.orbit.NAMES[i])

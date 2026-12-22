@@ -40,14 +40,14 @@ func card(x,y,w,h,edge=LINE,fill=Color("090f30ef"),radius=22):
 func player_color(p):
 	return Color(Pad.COLORS[p.color]).lightened(.2)
 
-func showing_coins():
-	return (state.phase==2 and state.countdown_ticks<=0) or (
-		state.phase==4 and state.last_game==0 and state.result_ticks<100)
+func showing_arena():
+	return ((state.phase==2 or state.phase==5) and state.countdown_ticks<=0) or (
+		state.phase==4 and (state.last_game==0 or state.last_game==2) and state.result_ticks<100)
 
 func _draw():
 	if not state: return
 	var phase = int(state.phase)
-	if showing_coins(): coin_hud()
+	if showing_arena(): arena_hud()
 	elif phase == 1: vote()
 	elif phase in Map.PHASE_MODE:
 		if state.countdown_ticks>0: countdown()
@@ -111,10 +111,12 @@ func countdown():
 	card(180,706,1240,121,color)
 	text(Map.RULES[mode],800,765,39,Color.WHITE,1180)
 
-func coin_hud():
+func arena_hud():
 	var ended = state.phase==4
-	header("KONIEC RUNDY" if ended else "COINS","%d s"%state.time_left)
-	var fill = clampf(state.time_left/30.,0.,1.)
+	var bomb = state.last_game==2
+	var seconds = state.bomb.time_left if bomb else state.time_left
+	header("KONIEC RUNDY" if ended else Map.NAMES[int(state.last_game)].to_upper(),"%d s"%seconds)
+	var fill = clampf(seconds/30.,0.,1.)
 	draw_line(Vector2(312,108),Vector2(1288,108),LINE,5)
 	draw_line(Vector2(312,108),Vector2(312+976*fill,108),GOLD if fill>.17 else Color.CORAL,5)
 	for p in state.players:
@@ -122,23 +124,28 @@ func coin_hud():
 		var x = 119 if id%2==0 else 1481
 		var y = 225+int(id/2)*243
 		var accent = player_color(p)
-		card(x-103,y,206,194,accent)
+		var danger = bomb and p.id==state.bomb.holder
+		card(x-103,y,206,194,accent,Color("60182e") if danger else Color("090f30ef"))
 		draw_circle(Vector2(x,y),24,accent,true,-1,true)
 		text(id+1,x,y,27,INK)
 		text(p.name,x,y+48,30,accent,188)
-		text(int(p.score),x,y+104,60,GOLD,182,true)
+		if bomb:
+			var action = "PRZEKAŻ!" if danger else "UCIEKAJ"
+			if ended: action = "ODPADA" if danger else "+1 PKT"
+			text(action,x,y+104,31,GOLD if danger else ICE,180,true)
+		else: text(int(p.score),x,y+104,60,GOLD,182,true)
 		for row in state.match.standings:
 			if row.id==p.id: text("Mecz   •   %d pkt"%row.points,x,y+162,21,MUTED)
-	var hint = Map.RULES[0] if selected<0 else "DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby"%(selected+1)
+	var hint = Map.RULES[int(state.last_game)] if selected<0 else "DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby"%(selected+1)
 	if ended:
 		hint = ("Remis   •   " if state.result.winners.size()>1 else "Wygrywa   •   ")+", ".join(state.result.winners)
+		if bomb: hint = "Wybuch!   •   Odpada %s"%state.result.eliminated
 	text(hint,800,866,32 if ended else 26,GOLD if ended else ICE,1440)
 
 func arena():
 	var mode = int(state.last_game)
 	var timer = "%d s"%state.time_left
 	if mode==1: timer = "%d   :   %d"%[state.pong.s0,state.pong.s1]
-	if mode==2: timer = "%d s"%state.bomb.time_left
 	if mode==4: timer = "%d s"%int(state.floor.ticks/60.)
 	header(Map.NAMES[mode].to_upper(),timer)
 	card(388,158,824,624,Color(Map.COLORS[mode]))
@@ -162,8 +169,6 @@ func arena():
 		for p in state.players:
 			if mode==4 and not alive(p): continue
 			var pos = Vector2(p.x,p.y)
-			if mode==2 and p.id==state.bomb.holder:
-				draw_arc(pos,32+4*sin(clock*9),0,TAU,48,Color.CORAL,6,true)
 			draw_circle(pos,21,player_color(p),true,-1,true)
 			draw_circle(pos+Vector2(0,1),16,INK,true,-1,true)
 			draw_arc(pos+Vector2(0,1),16,PI,TAU,32,Color.WHITE,2,true)
@@ -179,7 +184,6 @@ func arena():
 		var y = 230+order*186
 		var detail = ""
 		if mode==1: detail = "Niebiescy" if side==0 else "Czerwoni"
-		if mode==2: detail = "BOMBA!" if p.id==state.bomb.holder else "Bezpiecznie"
 		if mode==4: detail = "W grze" if alive(p) else "Poza grą"
 		card(x-160,y,320,158,player_color(p))
 		text("%d   %s"%[id+1,p.name],x,y+34,30,player_color(p),288)

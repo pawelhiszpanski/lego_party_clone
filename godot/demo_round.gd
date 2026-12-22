@@ -4,6 +4,8 @@ const Map = preload("res://orbit.gd")
 var state
 var elapsed = 0.
 var controlled = -1
+var held = 0.
+var fuse_seconds = 20
 
 func start(crew):
 	if crew.is_empty(): return
@@ -35,6 +37,11 @@ func resolve():
 	var chosen = options.pick_random()
 	if chosen==3: chosen = [0,1,2,4].pick_random()
 	state.last_game = chosen
+	if chosen==2:
+		held = 0.
+		fuse_seconds = randi_range(15,30)
+		state.bomb.holder = state.players.pick_random().id
+		state.bomb.time_left = fuse_seconds
 	state.phase = Map.PHASE_MODE.find_key(chosen)
 	state.countdown_ticks = 180
 	elapsed = 0.
@@ -52,8 +59,11 @@ func advance(dt,selected):
 			if u>0: move_coins(dt,selected)
 			if u>=30.: finish_coins()
 			return
-		state.bomb.time_left = ceili(20.-u)
-		state.bomb.holder = state.players[int(u/2)%state.players.size()].id
+		if state.phase==5:
+			state.bomb.time_left = maxi(0,ceili(fuse_seconds-u))
+			if u>0: move_bomb(dt,selected)
+			if u>=fuse_seconds: finish_bomb()
+			return
 		state.floor.ticks = int(u*60)
 		state.floor.tiles = "x".repeat(int(u))+"ww"+"s".repeat(46-int(u))
 		state.pong.merge({"bx":400+335*sin(u*2),"by":300+180*cos(u*3),
@@ -70,6 +80,7 @@ func advance(dt,selected):
 			elapsed = 0.
 	elif state.phase==4:
 		state.result_ticks = int(elapsed*60)
+		if state.last_game==2: state.bomb.blast_progress = minf(1.,elapsed/.9)
 		state.result_seconds = ceili(5.-elapsed)
 		if elapsed>=5.: state = null
 
@@ -108,4 +119,60 @@ func finish_coins():
 		if row.gained: state.result.winners.append(row.name)
 		row.points = row.gained
 		row.rank = 1 if row.gained else winners+1
+	state.match.standings.sort_custom(func(a,b): return a.rank<b.rank)
+
+func move_bomb(dt,selected):
+	held += dt
+	var direction = Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	if direction: controlled = selected
+	var holder
+	for p in state.players:
+		if p.id==state.bomb.holder: holder = p
+	var origin = Vector2(holder.x,holder.y)
+	var chase = Vector2.ZERO
+	for p in state.players:
+		if p.id==holder.id: continue
+		var delta = Vector2(p.x,p.y)-origin
+		if chase==Vector2.ZERO or delta.length()<chase.length(): chase = delta
+	for p in state.players:
+		var pos = Vector2(p.x,p.y)
+		var away = (pos-origin).normalized()
+		# Patrol the inner deck when safe, steer away from walls while fleeing.
+		var angle = elapsed*.86+p.id*PI*.5
+		var waypoint = Vector2(400+246*cos(angle),300+182*sin(angle))
+		var escape = 1.-smoothstep(100.,310.,pos.distance_to(origin))
+		var velocity = (waypoint-pos).normalized()*142.
+		velocity = velocity.lerp(away*135.+away.orthogonal()*68.,escape)
+		velocity += (pos.clamp(Vector2(105,105),Vector2(695,495))-pos)*2.
+		if p.id==holder.id: velocity = chase.normalized()*224
+		if p.id==controlled: velocity = direction*280
+		pos = (pos+velocity*dt).clamp(Vector2(20,20),Vector2(780,580))
+		p.x = pos.x
+		p.y = pos.y
+	if held<1.5: return
+	var best = 60.
+	for p in state.players:
+		if p.id==holder.id: continue
+		var distance = Vector2(p.x-holder.x,p.y-holder.y).length()
+		if distance<best:
+			best = distance
+			state.bomb.holder = p.id
+			held = 0.
+
+func finish_bomb():
+	state.phase = 4
+	state.result_ticks = 0
+	state.result = {"winners":[]}
+	elapsed = 0.
+	for p in state.players:
+		if p.id==state.bomb.holder:
+			state.result.eliminated = p.name
+			state.bomb.merge({"exploded":1,"blast_progress":0.,"blast_x":p.x,"blast_y":p.y},true)
+		else:
+			p.score = 1
+			state.result.winners.append(p.name)
+	for row in state.match.standings:
+		row.gained = int(row.id!=state.bomb.holder)
+		row.points = row.gained
+		row.rank = 1 if row.gained else state.players.size()
 	state.match.standings.sort_custom(func(a,b): return a.rank<b.rank)

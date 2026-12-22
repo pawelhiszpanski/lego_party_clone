@@ -8,7 +8,8 @@ Po starcie z lobby wybierz planetę na telefonie. Masz 10 sekund na zmianę gło
 Kolejność jest taka sama jak na kontrolerze — A Coins, B Pong, C Hot Potato,
 E Falling Floor i D Random. Remisy i losowanie rozstrzyga serwer C.
 Po zbliżeniu kamery zobaczysz zasady i odliczanie. Coins ma przestrzenną
-arenę z astronautami i obracającymi się monetami. Pozostałe trzy gry
+arenę z astronautami i obracającymi się monetami. W Hot Potato 3D bomba
+przeskakuje między astronautami na pokładzie reaktora. Pozostałe dwie gry
 korzystają z plansz 2D w Godocie, wspólnego interfejsu i klasyfikacji.
 Wersja Pygame nadal działa przez `make run`.
 
@@ -30,7 +31,17 @@ Spacja kończy głosowanie wcześniej. Wybierz **Spacja → A → Spacja**, aby
 rozegrać 30 sekund Coins. Po odliczaniu przejmij strzałkami ostatnio
 wybranego astronautę. Pozostałe postacie same biegną do najbliższej monety.
 Zwycięża gracz z najwyższym wynikiem. Przy remisie każdy ze zwycięzców
-dostaje punkt. Pozostałe gry mają 10-sekundową symulację w demie.
+dostaje punkt.
+
+Wybierz **Spacja → C → Spacja**, żeby zagrać w Hot Potato. Zostaw w lobby
+co najmniej dwie postacie. Po odliczaniu strzałki przejmują wybranego gracza.
+Z bombą podbiegnij do rywala. Pierścień wyznacza zasięg przekazania.
+Po 1,5 sekundy trzymania bomba automatycznie przechodzi do najbliższego
+rywala w zasięgu. Przekazanie nie resetuje zegara. Po 15–30 sekundach
+posiadacz bomby odpada, a pozostali aktywni gracze dostają po punkcie.
+W grze sieciowej steruj joystickiem na telefonie.
+
+Pong i Falling Floor mają 10-sekundową symulację w demie.
 Po wynikach wrócisz do lobby. Esc wraca od razu do lobby.
 F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
 
