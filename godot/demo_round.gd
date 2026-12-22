@@ -7,6 +7,7 @@ var controlled = -1
 var held = 0.
 var fuse_seconds = 20
 var floor_demo
+var pong_demo
 
 func start(crew):
 	if crew.is_empty(): return
@@ -38,6 +39,9 @@ func resolve():
 	var chosen = options.pick_random()
 	if chosen==3: chosen = [0,1,2,4].pick_random()
 	state.last_game = chosen
+	if chosen==1:
+		pong_demo = preload("res://pong_demo.gd").new()
+		pong_demo.start(state)
 	if chosen==4:
 		floor_demo = preload("res://floor_demo.gd").new()
 		floor_demo.start(state)
@@ -72,18 +76,9 @@ func advance(dt,selected):
 			floor_demo.advance(state,u,selected)
 			if state.phase==4: elapsed = 0.
 			return
-		state.pong.merge({"bx":400+335*sin(u*2),"by":300+180*cos(u*3),
-			"py0":300+140*cos(u*3),"py1":300+140*cos(u*3)},true)
-		for p in state.players:
-			p.x = 400+300*cos(u+p.id*1.57)
-			p.y = 300+215*sin(u+p.id*1.57)
-			p.score = int(u*(4-state.players.find(p))*.5)
-		if u>=10.:
-			state.phase = 4
-			state.match.standings[0].points = 1
-			state.match.standings[0].gained = 1
-			for i in range(1,state.match.standings.size()): state.match.standings[i].rank = 2
-			elapsed = 0.
+		if state.phase==3 and u>0:
+			pong_demo.advance(state,minf(dt,u),selected)
+			if state.phase==4: elapsed = 0.
 	elif state.phase==4:
 		state.result_ticks = int(elapsed*60)
 		if state.last_game==2: state.bomb.blast_progress = minf(1.,elapsed/.9)

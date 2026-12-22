@@ -13,7 +13,7 @@ var heavy = FontVariation.new()
 var state
 var selected = -1
 var lost = false
-var clock = 0.
+var court
 
 func setup(base):
 	for f in [font,heavy]:
@@ -42,8 +42,8 @@ func player_color(p):
 	return Color(Pad.COLORS[p.color]).lightened(.2)
 
 func showing_arena():
-	return ((state.phase==2 or state.phase==5 or state.phase==8) and state.countdown_ticks<=0) or (
-		state.phase==4 and (state.last_game==0 or state.last_game==2 or state.last_game==4) and state.result_ticks<100)
+	return ((state.phase==2 or state.phase==3 or state.phase==5 or state.phase==8) and state.countdown_ticks<=0) or (
+		state.phase==4 and (state.last_game==0 or state.last_game==1 or state.last_game==2 or state.last_game==4) and state.result_ticks<100)
 
 func _draw():
 	if not state: return
@@ -52,7 +52,7 @@ func _draw():
 	elif phase == 1: vote()
 	elif phase in Map.PHASE_MODE:
 		if state.countdown_ticks>0: countdown()
-		else: arena()
+
 	else: summary()
 	if lost:
 		draw_rect(Rect2(0,0,1600,900),Color("050820cf"))
@@ -113,6 +113,9 @@ func countdown():
 	text(Map.RULES[mode],800,765,39,Color.WHITE,1180)
 
 func arena_hud():
+	if state.last_game==1:
+		pong_hud()
+		return
 	var ended = state.phase==4
 	var bomb = state.last_game==2
 	var seconds = state.bomb.time_left if bomb else state.time_left
@@ -158,35 +161,31 @@ func arena_hud():
 		if bomb: hint = "Wybuch!   •   Odpada %s"%state.result.eliminated
 	text(hint,800,866,32 if ended else 26,GOLD if ended else ICE,1440)
 
-func arena():
-	var mode = int(state.last_game)
-	var timer = "%d   :   %d"%[state.pong.s0,state.pong.s1]
-	header(Map.NAMES[mode].to_upper(),timer)
-	card(388,158,824,624,Color(Map.COLORS[mode]))
-	draw_set_transform(Vector2(400,170))
-	draw_rect(Rect2(0,0,800,600),Color("101c40"))
-	for i in 9: draw_line(Vector2(i*100,0),Vector2(i*100,600),Color("20315a"),2)
-	for i in 7: draw_line(Vector2(0,i*100),Vector2(800,i*100),Color("20315a"),2)
-	draw_dashed_line(Vector2(400,0),Vector2(400,600),MUTED,3,14)
-	draw_rect(Rect2(14,state.pong.py0-44,14,88),ICE)
-	draw_rect(Rect2(772,state.pong.py1-44,14,88),Color.CORAL)
-	draw_circle(Vector2(state.pong.bx,state.pong.by),10,Color.WHITE,true,-1,true)
-	draw_set_transform(Vector2.ZERO)
-	for p in state.players:
-		var id = int(p.id)
-		var side = int(p.team)
-		var x = 198 if side==0 else 1402
-		var order = 0
-		for other in state.players:
-			if other.id<p.id and other.team==p.team: order+=1
-		var y = 230+order*186
-		var detail = "Niebiescy" if side==0 else "Czerwoni"
-		card(x-160,y,320,158,player_color(p))
-		text("%d   %s"%[id+1,p.name],x,y+34,30,player_color(p),288)
-		text(detail,x,y+81,32,Color.WHITE,290,true)
-		for row in state.match.standings:
-			if row.id==p.id: text("Mecz   •   %d pkt"%row.points,x,y+128,23,MUTED)
-	text(Map.RULES[mode],800,839,30,ICE)
+func pong_hud():
+	var pg = state.pong
+	header("PONG","DO 3 PKT")
+	for team in 2:
+		var x = 145 if team==0 else 1455
+		var accent = court.TEAMS[team]
+		card(x-121,217,242,400,accent)
+		text("NIEBIESCY" if team==0 else "CZERWONI",x,261,31,accent,215,true)
+		var pulse = court.flash if team==court.last_team else 0.
+		text(int(pg.s0 if team==0 else pg.s1),x,355,int(112+24*pulse),accent,205,true)
+		var y = 461
+		for p in state.players:
+			if p.team!=team: continue
+			text(p.name,x,y,27,player_color(p),211)
+			for row in state.match.standings:
+				if row.id==p.id: text("%d pkt"%row.points,x,y+34,20,MUTED)
+			y += 80
+		if pulse>0 or pg.win==team:
+			text("WYGRANA!" if pg.win==team else "GOL!",x,672,40,accent,230,true)
+	var hint = "Przesuń palec lub dotknij miejsca, do którego ma dojechać paletka."
+	if selected>=0:
+		for p in state.players:
+			if p.id==selected:
+				hint = "DEMO   •   Strzałki góra / dół   •   Twoja strona: "+("lewa" if p.team==0 else "prawa")
+	text(hint,800,860,26,ICE)
 
 func alive(p):
 	return bool(int(state.floor.alive)&(1<<int(p.id)))

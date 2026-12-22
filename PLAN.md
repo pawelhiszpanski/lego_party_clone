@@ -30,7 +30,7 @@ Pozostaje test pełnej sesji trzech rund z fizycznymi telefonami.
 
 - Hot Potato 3D korzysta ze wspólnej areny i ruchu z Coins. Sprawdzono przekazania, eksplozję i punktację z czterema klientami WebSocket. Wibracje wymagają sprawdzenia na fizycznym telefonie.
 - Falling Floor 3D ma 48 niezależnych platform, ostrzeżenia i animowane eliminacje. Test z czterema klientami potwierdził przyznanie punktu i przejście do następnej rundy. Test lokalny sprawdza też równoczesny upadek ostatnich graczy.
-- Pong wymaga czytelnych drużyn, piłki i paletek oraz zgodnego z serwerem wyniku do trzech.
+- Pong 3D ma kort z podświetlanymi paletkami, smugę piłki i tablice drużyn. W teście czterech klientów mecz zakończył się wynikiem 3 do 2, obaj zwycięzcy dostali punkt i ruszyła druga runda. W mobilnej emulacji Chrome przejazd paletki przez kort zajął 516–535 ms. Pozostaje ocena wygody na fizycznych telefonach.
 - Po każdej arenie wykonać test z 2–4 graczami, rozłączeniem i wznowieniem.
 
 ## 5. Pełna sesja i wydanie

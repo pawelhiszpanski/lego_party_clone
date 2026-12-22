@@ -13,6 +13,7 @@ var launch = -1.
 var phase = 0
 var orbit = preload("res://orbit.gd").new()
 var coins = preload("res://coins.gd").new()
+var pong = preload("res://pong.gd").new()
 var potato = preload("res://hot_potato.gd").new()
 var platforms = preload("res://falling_floor.gd").new()
 var display
@@ -41,6 +42,9 @@ func _ready():
 	orbit.visible = false
 	add_child(coins)
 	coins.build(sky.albedo_texture,camera.environment)
+	add_child(pong)
+	pong.build(sky.albedo_texture,camera.environment)
+	overlay.court = pong
 	add_child(potato)
 	potato.build(sky.albedo_texture,camera.environment)
 	add_child(platforms)
@@ -234,8 +238,8 @@ func _process(dt):
 	var in_space = phase!=0 and (launch<0 or elapsed>=2.16)
 	var arena = null
 	if in_space and overlay.showing_arena():
-		arena = {0:coins,2:potato,4:platforms}[int(overlay.state.last_game)]
-	for board in [coins,potato,platforms]:
+		arena = {0:coins,1:pong,2:potato,4:platforms}[int(overlay.state.last_game)]
+	for board in [coins,pong,potato,platforms]:
 		if board.visible and board!=arena: board.leave()
 		board.visible = board==arena
 	orbit.visible = in_space and not arena
@@ -247,7 +251,6 @@ func _process(dt):
 	if in_space:
 		if arena: arena.play(overlay.state,dt,t)
 		else: orbit.move(t,overlay.state)
-		overlay.clock = t
 		overlay.queue_redraw()
 	else:
 		for pad in pads: pad.animate(dt,t)

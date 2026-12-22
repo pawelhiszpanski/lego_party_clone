@@ -10,8 +10,9 @@ E Falling Floor i D Random. Remisy i losowanie rozstrzyga serwer C.
 Po zbliżeniu kamery zobaczysz zasady i odliczanie. Coins ma przestrzenną
 arenę z astronautami i obracającymi się monetami. W Hot Potato 3D bomba
 przeskakuje między astronautami na pokładzie reaktora. W Falling Floor 3D
-pęka i spada 48 platform nad kosmiczną przepaścią. Pong korzysta jeszcze
-z planszy 2D. Gry mają wspólny interfejs i klasyfikację.
+pęka i spada 48 platform nad kosmiczną przepaścią. W [Pongu 3D](screenshots/match/pong.png)
+świetlna smuga pokazuje tor piłki, a po obu stronach kortu widać składy
+i wynik drużyn. Gry mają wspólny interfejs i klasyfikację.
 Wersja Pygame nadal działa przez `make run`.
 
 Uruchom w katalogu projektu pod Linuksem lub w Ubuntu w WSL.
@@ -49,7 +50,13 @@ jeśli wejdziesz w powstałą już dziurę. Wygrywa ostatni gracz na platformie.
 Jeżeli ostatni gracze spadną w tym samym kroku symulacji, każdy z nich
 otrzymuje punkt. W trybie sieciowym steruj joystickiem na telefonie.
 
-Pong ma 10-sekundową symulację w demie.
+Wybierz **Spacja → B → Spacja**, żeby zagrać w Ponga do 3 punktów.
+Po odliczaniu przejmij paletkę strzałkami ↑ i ↓. Na [telefonie](screenshots/controller/pong.png)
+dotknij dowolnego miejsca na panelu na wysokości, na którą ma pojechać
+paletka. Przesuwaj kciuk w pionie, żeby śledzić piłkę. Biała kreska wskazuje
+cel, a kolorowa paletka pokazuje pozycję z serwera. Po podniesieniu palca
+paletka dojedzie do celu i tam zostanie.
+
 Po wynikach wrócisz do lobby. Esc wraca od razu do lobby.
 F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
 
@@ -174,6 +181,7 @@ Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8
 * `JOIN:<pin>:<name>` – Dołączenie do otwartego lobby. W pokoju jednocześnie może grać tylko jedna osoba o danym nicku. Klient TCP może też wysłać `JOIN:<name>`.
 * `RESUME:<pin>:<token>` – Odzyskanie dotychczasowego miejsca na podstawie prywatnego kodu przekazanego telefonowi przy dołączeniu.
 * `ACTION:<kierunki>` – Przesłanie intencji ruchu (np. `ACTION:U`, `ACTION:RD`). Obsługuje składowe: **L**eft, **R**ight, **U**p, **D**own.
+* `ACTION:pad=300` – Docelowa wysokość środka paletki Ponga od 44 do 556. Serwer przesuwa paletkę o maksymalnie 18 jednostek na krok symulacji. Wspólną paletką kieruje ostatnie polecenie drużyny.
 * `ROUNDS:<3/5/8>` – Ustawienie długości sesji przez gospodarza.
 * `READY:1` i `READY:0` – Potwierdzenie lub cofnięcie gotowości w lobby.
 * `AVATAR:<kolor>:<mina>` – Zapis obu ustawień figurki w lobby.
@@ -212,7 +220,7 @@ Pole `match` zawiera numer aktualnej rundy, limit rund, identyfikator gospodarza
   "coins": [
     {"x": 421, "y": 210}
   ],
-  "pong": {"bx": 400.0, "by": 300.0, "vx": 6.2, "vy": -2.1, "py0": 300.0, "py1": 300.0, "score0": 0, "score1": 0, "win": -1, "spd": 9.0}
+  "pong": {"bx": 400.0, "by": 300.0, "py0": 300.0, "py1": 300.0, "s0": 0, "s1": 0, "win": -1, "spd": 9.0}
 }
 ```
 

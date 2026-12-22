@@ -104,7 +104,7 @@
   <div id="panel-dpad">
     <div class="pong-score-bar" id="pong-score-bar">
       <div class="team-score" id="pong-my-team">
-        <span class="ts-label">YOUR TEAM</span>
+        <span class="ts-label" id="pong-side">YOUR TEAM</span>
         <span class="ts-num" id="pong-my-score">0</span>
       </div>
       <div style="color:#a1b5df;font-size:1.5rem;align-self:center">VS</div>
@@ -113,17 +113,13 @@
         <span class="ts-num" id="pong-op-score">0</span>
       </div>
     </div>
-    <div class="pong-hint">Move your paddle up or down</div>
-    <div class="dpad-pong">
-      <div class="dpad-row">
-        <div class="db" id="btn-U"
-             onpointerdown="holdPad('U',event)" onpointerup="release('U')"
-             onpointercancel="release('U')" onlostpointercapture="release('U')">▲</div>
-      </div>
-      <div class="dpad-row">
-        <div class="db" id="btn-D"
-             onpointerdown="holdPad('D',event)" onpointerup="release('D')"
-             onpointercancel="release('D')" onlostpointercapture="release('D')">▼</div>
+    <div class="pong-hint">Tap or slide up and down</div>
+    <div id="pong-touch" role="slider" aria-label="Paddle position from top"
+         aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"
+         aria-valuenow="50" tabindex="0">
+      <div class="pad-axis">
+        <span class="pad-target"></span>
+        <span class="pad-handle"></span>
       </div>
     </div>
   </div>
@@ -383,19 +379,60 @@ function press(dir, ev) {
   if (ev) ev.preventDefault();
   if (intervals[dir]) return;
   sendAction(dir);
-  document.getElementById('btn-'+dir)?.classList.add('pressed');
-  intervals[dir] = setInterval(() => sendAction(dir), REPEAT);
+  intervals[dir] = setInterval(() => sendAction(dir), currentPhase === PHASE.PONG ? 32 : REPEAT);
 }
-function holdPad(dir, ev) {
-  if (currentPhase !== PHASE.PONG || ev.button !== 0) return;
-  ev.currentTarget.setPointerCapture(ev.pointerId);
-  press(dir, ev);
+// The full width is active. Beyond either end of the marked track, aim at the rail.
+const paddle = document.getElementById('pong-touch');
+const padAxis = paddle.querySelector('.pad-axis');
+let padPointer = null, padFrame = 0, targetY = 300, lastY = null;
+function flushPaddle() {
+  padFrame = 0;
+  if (currentPhase !== PHASE.PONG || !canMove() || targetY === lastY) return;
+  sendAction('pad=' + targetY);
+  lastY = targetY;
+}
+function aimPaddle(ev) {
+  const box = padAxis.getBoundingClientRect();
+  const fraction = Math.max(0, Math.min(1, (ev.clientY-box.top)/box.height));
+  targetY = Math.round(44 + 512*fraction);
+  paddle.style.setProperty('--target', (fraction*100)+'%');
+}
+function resetPaddle() {
+  cancelAnimationFrame(padFrame);
+  padFrame = 0;
+  lastY = null;
+  padPointer = null;
+  paddle.classList.remove('aiming');
+}
+paddle.addEventListener('pointerdown', ev => {
+  if (padPointer !== null || ev.button !== 0 || currentPhase !== PHASE.PONG) return;
+  ev.preventDefault();
+  padPointer = ev.pointerId;
+  paddle.setPointerCapture(padPointer);
+  paddle.classList.add('aiming');
+  aimPaddle(ev);
+  flushPaddle();
+});
+paddle.addEventListener('pointermove', ev => {
+  if (ev.pointerId !== padPointer) return;
+  aimPaddle(ev);
+  if (!padFrame) padFrame = requestAnimationFrame(flushPaddle);
+});
+paddle.addEventListener('pointerup', ev => {
+  if (ev.pointerId !== padPointer) return;
+  aimPaddle(ev);
+  cancelAnimationFrame(padFrame);
+  flushPaddle();
+  resetPaddle();
+});
+for (const name of ['pointercancel','lostpointercapture']) {
+  paddle.addEventListener(name, ev => { if (ev.pointerId === padPointer) resetPaddle(); });
 }
 function release(dir) {
   clearInterval(intervals[dir]); delete intervals[dir];
-  document.getElementById('btn-'+dir)?.classList.remove('pressed');
 }
 function releasePad() {
+  resetPaddle();
   Object.keys(intervals).forEach(dir => release(dir));
 }
 function sendAction(dir) {
@@ -680,6 +717,15 @@ function updateUI(state) {
     const scores = [pg.s0 ?? 0, pg.s1 ?? 0];
     const myTeam = me?.team;
     const opponent = 1 - myTeam;
+    const side = PONG_TEAMS[myTeam];
+    if (side) {
+      const percent = Math.round(((pg['py'+myTeam] ?? 300)-44)*100/512);
+      paddle.style.setProperty('--position', percent+'%');
+      paddle.style.setProperty('--team', side.color);
+      paddle.setAttribute('aria-valuenow', String(percent));
+      document.getElementById('pong-side').textContent = myTeam ? 'RED · RIGHT' : 'BLUE · LEFT';
+      if (padPointer !== null && !startingIn && lastY === null) flushPaddle();
+    }
     document.getElementById('pong-my-team').style.color = PONG_TEAMS[myTeam]?.color ?? '';
     document.getElementById('pong-op-team').style.color = PONG_TEAMS[opponent]?.color ?? '';
     document.getElementById('pong-my-score').textContent = scores[myTeam] ?? '–';
@@ -688,9 +734,9 @@ function updateUI(state) {
 
   const bot = document.getElementById('game-bottom');
   bot.classList.toggle('is-result', Boolean(startingIn) || phase === PHASE.ENDED || phase === PHASE.PODIUM);
-  if      (startingIn) bot.textContent = state.round_rule || 'Get ready!';
+  if      (phase === PHASE.PONG) bot.textContent = 'First to 3 points';
+  else if (startingIn) bot.textContent = state.round_rule || 'Get ready!';
   else if (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
-  else if (phase === PHASE.PONG)  bot.textContent = `Team 0: ${pg.s0??0}  –  Team 1: ${pg.s1??0}  (first to 3)`;
   else if (phase === PHASE.FLOOR) {
     bot.textContent = floorAlive ? 'Move off tiles that turn orange and crack.' : 'You fell! Watch the remaining players.';
   } else if (phase === PHASE.ENDED) {
