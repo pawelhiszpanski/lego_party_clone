@@ -24,7 +24,10 @@ demo-3d:
 benchmark-3d:
 	"$(GODOT)" --path godot -- --demo --shots
 
+check-match:
+	"$(GODOT)" --path godot --script res://check_match.gd
+
 run-3d: $(TARGET)
 	GODOT="$(GODOT)" "$(PYTHON)" run_game.py --3d
 
-.PHONY: all run clean demo-3d run-3d benchmark-3d
+.PHONY: all run clean demo-3d run-3d benchmark-3d check-match

@@ -11,10 +11,10 @@ var shots = "--shots" in OS.get_cmdline_user_args()
 var t = 0.
 var launch = -1.
 var phase = 0
-var peer = StreamPeerTCP.new()
-var buffer = PackedByteArray()
-var retry = 0.
-var last_state = -5.
+var orbit = preload("res://orbit.gd").new()
+var display
+var overlay = preload("res://match_hud.gd").new()
+var rehearsal = preload("res://demo_round.gd").new()
 var hud = CanvasLayer.new()
 var font = FontFile.new()
 var cards = []
@@ -33,6 +33,10 @@ func _ready():
 	if not shots: Engine.max_fps = 60
 	seed(737)
 	build_deck()
+	add_child(orbit)
+	orbit.build(sky.albedo_texture)
+	orbit.visible = false
+	camera.current = true
 	for i in 4:
 		var pad = Pad.new()
 		add_child(pad)
@@ -40,6 +44,17 @@ func _ready():
 		pad.position.x = (i-1.5)*2.87
 		pads.append(pad)
 	build_hud()
+	var layer = CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(overlay)
+	overlay.setup(font)
+	overlay.visible = false
+	if not demo:
+		display = preload("res://display_client.gd").new()
+		display.snapshot.connect(room)
+		display.offline.connect(disconnected)
+		add_child(display)
+		disconnected()
 	if demo:
 		for i in (1 if shots else 4): toggle(i)
 	refresh()
@@ -129,9 +144,22 @@ func _unhandled_key_input(e):
 	if e.keycode == KEY_F11:
 		get_window().mode = Window.MODE_FULLSCREEN if get_window().mode==Window.MODE_WINDOWED else Window.MODE_WINDOWED
 	if not demo: return
+	if rehearsal.state:
+		if e.keycode==KEY_ESCAPE:
+			rehearsal.state = null
+		elif rehearsal.state.phase==1:
+			var id = e.keycode-KEY_1
+			if crew.has(id): selected = id
+			if e.keycode>=KEY_A and e.keycode<=KEY_E:
+				rehearsal.state.votes[selected] = e.keycode-KEY_A
+			if e.keycode==KEY_SPACE: rehearsal.resolve()
+		return
 	if e.keycode>=KEY_1 and e.keycode<=KEY_4: toggle(e.keycode-KEY_1)
 	if e.keycode==KEY_TAB: selected = (selected+1)%4
-	if e.keycode==KEY_SPACE: launch = t
+	if e.keycode==KEY_SPACE and crew:
+		if not crew.has(selected): selected = crew.keys().min()
+		rehearsal.start(crew)
+		launch = t
 	if crew.has(selected):
 		var p = crew[selected]
 		if e.keycode==KEY_R: p.ready = not p.ready
@@ -144,6 +172,13 @@ func _unhandled_key_input(e):
 	refresh()
 
 func room(state):
+	overlay.lost = false
+	if phase==0 and state.phase==1 and state.vote_left>=9: launch = t
+	state.votes = state.votes.map(func(v): return int(v))
+	phase = int(state.phase)
+	overlay.state = state
+	if phase!=0: return
+	launch = -1.
 	var url = state.controller_url
 	pin.text = "PIN  "+state.pin
 	address.text = url.trim_prefix("http://").trim_suffix("/") if url else "Ustaw CONTROLLER_IP"
@@ -165,51 +200,42 @@ func room(state):
 				for y in rows.size():
 					for x in rows.size(): img.set_pixel(x,y,Color.BLACK if rows[y][x] else Color.WHITE)
 				qr.texture = ImageTexture.create_from_image(img)
-	if phase==0 and state.phase!=0: launch = t
-	phase = state.phase
-	qr.get_parent().visible = phase==0
-	status.text = "Minimum 2 graczy   •   Potwierdź gotowość na telefonie" if phase==0 else "Mecz w toku   •   Ekran 3D obsługuje tylko lobby"
+	qr.get_parent().visible = true
+	status.text = "Minimum 2 graczy   •   Potwierdź gotowość na telefonie"
 	crew.clear()
 	for p in state.players: crew[int(p.id)] = p
 	refresh(int(state.match.host),int(state.match.total))
 
-func network():
-	peer.poll()
-	if t-last_state>3:
-		status.text = "Łączenie z serwerem…"
-		qr.get_parent().visible = false
-		if crew:
-			crew.clear()
-			refresh()
-		if t>=retry:
-			peer.disconnect_from_host()
-			peer = StreamPeerTCP.new()
-			peer.connect_to_host("127.0.0.1",6000)
-			buffer.clear()
-			retry = t+3
-	if peer.get_status()!=StreamPeerTCP.STATUS_CONNECTED: return
-	var n = peer.get_available_bytes()
-	if not n: return
-	var data = peer.get_data(n)
-	if data[0]!=OK: return
-	buffer.append_array(data[1])
-	var end = buffer.rfind(10)
-	if end<0: return
-	var line = buffer.slice(buffer.rfind(10,end-1)+1,end).get_string_from_utf8()
-	buffer = buffer.slice(end+1)
-	if line.begins_with("STATE:"):
-		var state = JSON.parse_string(line.substr(6))
-		if state:
-			last_state = t
-			room(state)
+func disconnected():
+	overlay.lost = true
+	status.text = "Łączenie z serwerem…"
+	qr.get_parent().visible = false
+	crew.clear()
+	refresh()
 
 func _process(dt):
 	t += dt
-	if not demo: network()
-	for pad in pads: pad.animate(dt,t)
-	var elapsed = t-launch if launch>=0 else 0.
-	var warp = smoothstep(0.,2.15,elapsed)*(1-smoothstep(2.16,2.52,elapsed))
-	fly(t,warp)
+	if demo:
+		if rehearsal.state: rehearsal.advance(dt)
+		overlay.state = rehearsal.state
+		phase = rehearsal.state.phase if rehearsal.state else 0
+		overlay.selected = selected
+		if phase==0: launch = -1.
+	var elapsed = (t-launch)*3. if launch>=0 else 0.
+	var in_space = phase!=0 and (launch<0 or elapsed>=2.16)
+	if in_space != orbit.visible:
+		orbit.visible = in_space
+		overlay.visible = in_space
+		hud.visible = not in_space
+		if in_space: orbit.lens.current = true
+		else: camera.current = true
+	if in_space:
+		orbit.move(t,overlay.state)
+		overlay.clock = t
+		overlay.queue_redraw()
+	else:
+		for pad in pads: pad.animate(dt,t)
+		fly(t,smoothstep(0.,2.15,elapsed))
 	if shots and demo and sample==3: camera.fov = 21
 	flash.color.a = smoothstep(1.95,2.15,elapsed)*(1-smoothstep(2.47,3.,elapsed))
 	if shots: capture()
@@ -218,7 +244,7 @@ func capture():
 	frames += 1
 	var now = Time.get_ticks_msec()
 	if now-start_ms<3000 or t<(sample+1)*2.8: return
-	print("sample ",sample," fps ",frames*1000./(now-start_ms)," players ",crew.size()," phase ",phase)
+	print("sample ",sample," fps ",frames*1000./(now-start_ms)," players ",overlay.state.players.size() if phase else crew.size()," phase ",phase)
 	start_ms = now
 	frames = 0
 	sample += 1

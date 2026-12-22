@@ -2,11 +2,14 @@
 
 [Plan kolejnych etapów](PLAN.md) · [Podglądy kontrolera](screenshots/controller)
 
-## Lobby 3D w Godot 4
+## Lobby, głosowanie 3D i ekran rozgrywki w Godot 4
 
-Ten etap obejmuje lobby i animację startu. Po starcie serwer kontynuuje
-sesję. Ekran Godota pokazuje status meczu aż do powrotu do lobby.
-Do pełnej rozgrywki z minigrami użyj osobno `make run` (Pygame).
+Po starcie z lobby wybierz planetę na telefonie. Masz 10 sekund na zmianę głosu.
+Kolejność jest taka sama jak na kontrolerze — A Coins, B Pong, C Hot Potato,
+E Falling Floor i D Random. Remisy i losowanie rozstrzyga serwer C.
+Po zbliżeniu kamery zobaczysz zasady i odliczanie. Wszystkie cztery gry
+mają teraz uproszczone plansze 2D w Godocie, wspólny interfejs i klasyfikację.
+Wersja Pygame nadal działa przez `make run`.
 
 Uruchom w katalogu projektu pod Linuksem lub w Ubuntu w WSL.
 Wersja testowana to Godot 4.5.1 Standard, renderer Compatibility.
@@ -20,7 +23,10 @@ make run-3d
 
 Demo uruchamia cztery postacie bez serwera. Klawisze 1–4 usuwają lub dodają
 postać i wybierają platformę. Tab przełącza wybór (złota ramka).
-R zmienia gotowość, C kolor, F minę, a spacja uruchamia skok.
+R zmienia gotowość, C kolor, F minę, a spacja uruchamia skok i głosowanie.
+Podczas głosowania wybierz gracza klawiszem 1–4, potem zagłosuj literą A–E.
+Spacja kończy głosowanie wcześniej. Demo wyświetla symulację wybranej
+gry przez 10 sekund, wyniki i ponownie lobby. Esc wraca od razu do lobby.
 F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
 
 W trybie sieciowym zeskanuj QR z telefonu w tej samej sieci. Adres można
@@ -43,6 +49,7 @@ z działającym bridge lub ustaw argumenty projektu `--demo`.
 Modele są proceduralne. Krój Exo 2 jest objęty [licencją OFL](godot/OFL.txt).
 Teksturę mgławicy wygenerowano za pomocą ImageGen.
 
+Do testu głosowania i ekranów meczu służy `make check-match`.
 Do pomiaru bez limitu 60 FPS służy `make benchmark-3d`. Wyniki pojawiają
 się w terminalu, a kolejne obrazy w katalogu `captures/` są nadpisywane.
 Pomiar obejmuje rozruch w pierwszej próbce i czas zapisu poprzedniego

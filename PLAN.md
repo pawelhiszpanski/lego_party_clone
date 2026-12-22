@@ -8,6 +8,9 @@
 
 ## 2. Głosowanie i wspólny interfejs rozgrywki
 
+Zrealizowano w Godocie. Plansze 2D służą do gry podczas dalszej migracji.
+Test renderowania uruchamia `make check-match`.
+
 - Wydzielić odbiór STATE z lobby do wspólnego modułu Godota. Utrzymać jedno połączenie przy zmianie scen.
 - Przejść ze skoku w nadprzestrzeń do wyboru celu podróży. Zachować te same litery i kolejność gier na telefonie i telewizorze, pokazać głosy oraz czas z serwera.
 - Przygotować wspólny pasek rundy, wyniku i czasu, odliczanie oraz ekran oczekiwania na powrót gracza.

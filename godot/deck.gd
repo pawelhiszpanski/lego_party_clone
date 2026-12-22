@@ -2,6 +2,7 @@ extends "res://parts.gd"
 
 var camera = Camera3D.new()
 var stars = []
+var sky
 var shuttles = []
 var rotors = []
 var engines = []
@@ -24,7 +25,7 @@ func build_deck():
 		light.rotation_degrees = Vector3(-43,-32 if i==0 else 156,0)
 		light.light_color = Color("fff3dc" if i==0 else "90beff")
 		light.light_energy = .88 if i==0 else 1.53
-	var sky = paint("ffffff",true)
+	sky = paint("ffffff",true)
 	sky.albedo_texture = ImageTexture.create_from_image(Image.load_from_file("res://sky.png"))
 	shape(self,Vector3(0,0,-49),Vector3(85,48,1),sky,"plane")
 	var world = mount(self,Vector3(-1.3,4.2,-19))
