@@ -7,8 +7,9 @@
 Po starcie z lobby wybierz planetę na telefonie. Masz 10 sekund na zmianę głosu.
 Kolejność jest taka sama jak na kontrolerze — A Coins, B Pong, C Hot Potato,
 E Falling Floor i D Random. Remisy i losowanie rozstrzyga serwer C.
-Po zbliżeniu kamery zobaczysz zasady i odliczanie. Wszystkie cztery gry
-mają teraz uproszczone plansze 2D w Godocie, wspólny interfejs i klasyfikację.
+Po zbliżeniu kamery zobaczysz zasady i odliczanie. Coins ma przestrzenną
+arenę z astronautami i obracającymi się monetami. Pozostałe trzy gry
+korzystają z plansz 2D w Godocie, wspólnego interfejsu i klasyfikacji.
 Wersja Pygame nadal działa przez `make run`.
 
 Uruchom w katalogu projektu pod Linuksem lub w Ubuntu w WSL.
@@ -25,8 +26,12 @@ Demo uruchamia cztery postacie bez serwera. Klawisze 1–4 usuwają lub dodają
 postać i wybierają platformę. Tab przełącza wybór (złota ramka).
 R zmienia gotowość, C kolor, F minę, a spacja uruchamia skok i głosowanie.
 Podczas głosowania wybierz gracza klawiszem 1–4, potem zagłosuj literą A–E.
-Spacja kończy głosowanie wcześniej. Demo wyświetla symulację wybranej
-gry przez 10 sekund, wyniki i ponownie lobby. Esc wraca od razu do lobby.
+Spacja kończy głosowanie wcześniej. Wybierz **Spacja → A → Spacja**, aby
+rozegrać 30 sekund Coins. Po odliczaniu przejmij strzałkami ostatnio
+wybranego astronautę. Pozostałe postacie same biegną do najbliższej monety.
+Zwycięża gracz z najwyższym wynikiem. Przy remisie każdy ze zwycięzców
+dostaje punkt. Pozostałe gry mają 10-sekundową symulację w demie.
+Po wynikach wrócisz do lobby. Esc wraca od razu do lobby.
 F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
 
 W trybie sieciowym zeskanuj QR z telefonu w tej samej sieci. Adres można

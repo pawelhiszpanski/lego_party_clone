@@ -41,8 +41,27 @@ func run():
 	key(KEY_SPACE)
 	await create_timer(1.3).timeout
 	await snap("countdown")
-	await create_timer(2.2).timeout
+	await create_timer(2.6).timeout
+	if not game.coins.lens.current or not game.coins.visible: failed = true
+	var actor = game.coins.crew[3]
+	var before = actor.position
+	Input.action_press("ui_right")
+	await create_timer(.21).timeout
+	Input.action_release("ui_right")
+	if actor.position.x<=before.x: failed = true
+	await snap("pickup")
+	await create_timer(2.).timeout
 	await snap("coins")
+	if not demo.state.players.any(func(p): return p.score>0): failed = true
+	demo.elapsed = 32.99
+	await process_frame
+	await process_frame
+	if demo.state.phase!=4 or demo.state.match.standings[0].points!=1: failed = true
+	await create_timer(.32).timeout
+	await snap("victory")
+	demo.elapsed = 2.
+	await snap("coin-results")
+	demo.elapsed = 5.
 	for i in [1,2,4]:
 		demo.state.last_game = i
 		demo.state.phase = game.orbit.PHASE_MODE.find_key(i)

@@ -18,6 +18,10 @@ Test renderowania uruchamia `make check-match`.
 
 ## 3. Pierwsza pełna runda 3D
 
+Coins ma działającą arenę 3D, animacje postaci, zbieranie monet oraz
+obsługę zwycięstw i remisów. W demie można grać strzałkami.
+Pozostaje test pełnej sesji trzech rund z fizycznymi telefonami.
+
 - Zacząć od Coins. Odwzorować współrzędne planszy 800 × 600 na płaszczyznę 3D, zachować logikę ruchu i zbierania na serwerze C.
 - Dodać animacje biegu, zbierania i wygranej. Przygotować wyniki rundy z przyrostem punktów oraz powrót do głosowania.
 - W teście kontrolowanym rozegrać trzy rundy Coins. Porównać wynik i kolejność graczy z danymi serwera. Do czasu migracji innych gier zachować pełny tryb Pygame.
