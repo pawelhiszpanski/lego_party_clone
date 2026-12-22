@@ -1,4 +1,54 @@
-# 🎮 LEGO Party Clone
+# COSMIC PARTY
+
+[Plan kolejnych etapów](PLAN.md) · [Podglądy kontrolera](screenshots/controller)
+
+## Lobby 3D w Godot 4
+
+Ten etap obejmuje lobby i animację startu. Po starcie serwer kontynuuje
+sesję. Ekran Godota pokazuje status meczu aż do powrotu do lobby.
+Do pełnej rozgrywki z minigrami użyj osobno `make run` (Pygame).
+
+Uruchom w katalogu projektu pod Linuksem lub w Ubuntu w WSL.
+Wersja testowana to Godot 4.5.1 Standard, renderer Compatibility.
+Make szuka programu w `~/.local/bin/godot`, następnie w PATH.
+
+```bash
+make demo-3d
+# albo po instalacji zależności opisanych niżej
+make run-3d
+```
+
+Demo uruchamia cztery postacie bez serwera. Klawisze 1–4 usuwają lub dodają
+postać i wybierają platformę. Tab przełącza wybór (złota ramka).
+R zmienia gotowość, C kolor, F minę, a spacja uruchamia skok.
+F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
+
+W trybie sieciowym zeskanuj QR z telefonu w tej samej sieci. Adres można
+ustawić przez `CONTROLLER_IP=192.168.0.113 make run-3d`.
+Porty i wymagania dla NAT opisano niżej. Nie uruchamiaj dwóch serwerów naraz.
+
+Przy wolnym renderowaniu w WSL (llvmpipe) można użyć Godota dla Windows
+z backendem w WSL. Uruchom z projektu na dysku Windows w domyślnej
+dystrybucji WSL. Wskaż ścieżkę do programu przez `GODOT` lub zapisz ją
+w lokalnym, ignorowanym pliku `.cosmic.mk`, np.
+
+```make
+GODOT ?= /mnt/c/Tools/Godot_v4.5.1-stable_win64_console.exe
+```
+
+Godot pobiera ramki STATE z portu 6000. QR generuje interpreter Pythona
+wybrany przez Make (w konfiguracji mieszanej przez wsl.exe).
+Scena powstaje w czasie działania. Otwórz `godot/project.godot` i użyj F5
+z działającym bridge lub ustaw argumenty projektu `--demo`.
+Modele są proceduralne. Krój Exo 2 jest objęty [licencją OFL](godot/OFL.txt).
+Teksturę mgławicy wygenerowano za pomocą ImageGen.
+
+Do pomiaru bez limitu 60 FPS służy `make benchmark-3d`. Wyniki pojawiają
+się w terminalu, a kolejne obrazy w katalogu `captures/` są nadpisywane.
+Pomiar obejmuje rozruch w pierwszej próbce i czas zapisu poprzedniego
+obrazu w następnych próbkach.
+
+## Wersja Pygame
 
 Wieloosobowa, sieciowa gra imprezowa typu arkadowego, zbudowana w architekturze rozproszonej na potrzeby projektu z przedmiotu **Przetwarzanie Współbieżne i Rozproszone**. 
 
@@ -74,7 +124,7 @@ W WSL 2 z NAT użyj adresu LAN komputera z Windows. Żeby telefon mógł otworzy
 
 ## 🕹️ Mechanika Rozgrywki i Fazy Gry
 
-1. **Lobby.** Każdy gracz może wybrać kolor i minę figurki strzałkami w oknie **Edit figurine** na kontrolerze i zatwierdzić podgląd przyciskiem **Save**. Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5). Mecz zaczyna się automatycznie, gdy co najmniej dwie osoby są połączone i każda potwierdzi gotowość. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
+1. **Lobby.** Każdy gracz może wybrać kolor i minę figurki strzałkami w oknie **Edit astronaut** na kontrolerze i zatwierdzić podgląd przyciskiem **Save**. Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5). Mecz zaczyna się automatycznie, gdy co najmniej dwie osoby są połączone i każda potwierdzi gotowość. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
 2. **Głosowanie.** Przed każdą rundą gracze mają 10 sekund na wybór zbierania monet, Ponga, Hot Potato, Znikającej planszy lub losowania.
 3. **Minigra.** Plansza pojawia się przed startem i odlicza 3–2–1. Sterowanie i zegar gry ruszają po odliczeniu. Coins trwa 30 sekund, Pong toczy się do 3 punktów, a w Hot Potato gracze przekazują sobie bombę. W Znikającej planszy pomarańczowe, pękające kafelki odpadają. Wygrywa ostatnia osoba na planszy. Jeśli ostatni gracze spadną w tym samym momencie, remisują. Pary w Pongu zmieniają się w kolejnych rundach.
 4. **Wynik rundy.** Każdy zwycięzca dostaje po jednym punkcie do klasyfikacji sesji. Dotyczy to też remisów, graczy ze zwycięskiej drużyny w Pongu i ocalałych w Hot Potato. Po komunikacie o zwycięzcy tabela pokazuje przyrost punktów i przesuwa wiersze na nowe miejsca. Potem automatycznie rusza kolejne głosowanie lub podium.

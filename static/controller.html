@@ -2,285 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Toy Factory</title>
-  <style>
-    *, *::before, *::after {
-      box-sizing: border-box; margin: 0; padding: 0;
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none; -webkit-user-select: none;
-    }
-    body {
-      background: #10252a; color: #fff;
-      font-family: Arial, sans-serif;
-      min-height: 100dvh;
-      display: flex; flex-direction: column;
-      align-items: center; overflow-x: hidden;
-    }
-
-    .screen {
-      display: none; flex-direction: column;
-      align-items: center; width: 100%; max-width: 440px;
-      min-height: 100dvh; padding: 22px 16px 10px; gap: 14px;
-    }
-    .screen.active { display: flex; }
-
-    .logo  { font-size: 3rem; }
-    .title { font-size: 2rem; font-weight: 900; color: #ffd06a;
-             text-shadow: 0 0 24px rgba(255,215,0,.55); letter-spacing: 2px; }
-    .sub   { color: #b1c9c4; font-size: .95rem; text-align: center; }
-
-    input[type=text], input[type=number] {
-      background: #213e43; border: 2.5px solid #ff8074;
-      color: #fff; padding: 14px 20px; border-radius: 14px;
-      font-size: 1.25rem; width: 100%; max-width: 320px;
-      text-align: center; outline: none;
-    }
-
-    .btn {
-      border: none; border-radius: 14px;
-      font-size: 1.2rem; font-weight: 800; cursor: pointer;
-      padding: 16px 0; width: 100%; max-width: 320px;
-      letter-spacing: 1px; color: #fff;
-      transition: transform .07s, opacity .1s;
-    }
-    .btn:active { transform: scale(.93); opacity: .85; }
-    .btn-next   { background: linear-gradient(135deg,#ff8074,#a14b39); }
-    .btn-create { background: linear-gradient(135deg,#3ccf70,#1a9040);
-                  font-size: 1.3rem; padding: 20px 0; }
-    .btn-join-r { background: linear-gradient(135deg,#79afff,#1a3a90); }
-    .btn-start  { background: linear-gradient(135deg,#3ccf70,#1a9040);
-                  font-size: 1.4rem; padding: 22px 0; }
-    .btn-start:disabled { background: #294046; color: #a2b3b0; cursor: default; }
-
-    #status { font-size: .88rem; text-align: center; }
-    #room-availability, .match-round { color: #b6b6cf; text-align: center; }
-    .match-length { display: flex; justify-content: center; gap: 8px; width: min(100%, 320px); }
-    .match-length button { flex: 1; background: #19353b; border: 2px solid #54746f;
-      border-radius: 12px; color: #eee; padding: 10px 6px; font: inherit; cursor: pointer; }
-    .match-length button[aria-pressed="true"] { background: #225e52; border-color: #75d9ac; }
-    .match-length button:disabled { cursor: default; }
-    #panel-results { display: none; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
-    #match-standings { list-style: none; display: grid; gap: 8px; width: min(100%, 360px); }
-    #match-standings li { background: #213e43; border-radius: 10px; padding: 12px 15px;
-      display: flex; justify-content: space-between; gap: 10px; }
-    .ok  { color: #4cde70; } .err { color: #ff8074; } .dim { color: #b1c9c4; }
-
-    /* room screen */
-    .divider { color: #404060; font-size: .9rem; width: 100%; max-width: 320px;
-               text-align: center; padding: 4px 0; }
-    .join-row { display: flex; gap: 8px; width: 100%; max-width: 320px; }
-    .join-row input { flex: 1; max-width: none; }
-    .join-row .btn  { width: auto; padding: 14px 20px; max-width: none; flex-shrink: 0; font-size:1rem; }
-
-    /* PIN display badge */
-    .pin-badge {
-      background: #213e43; border: 2px solid #ffd06a;
-      border-radius: 16px; padding: 12px 20px;
-      text-align: center; width: 100%;
-    }
-    .pin-badge .pin-label { color: #b1c9c4; font-size: .8rem; letter-spacing: 1px; }
-    .pin-badge .pin-code  { font-size: 2.6rem; font-weight: 900; color: #ffd06a;
-                            letter-spacing: 8px; }
-    .pin-badge .pin-hint  { color: #b1c9c4; font-size: .75rem; }
-
-    /* player bar */
-    .player-bar {
-      display: flex; align-items: center; gap: 10px;
-      background: #213e43; border-radius: 14px;
-      padding: 10px 16px; width: 100%;
-    }
-    .pname { font-size: 1.05rem; font-weight: 700; flex: 1; }
-    .pscore{ font-size: 1.5rem; font-weight: 900; color: #ffd06a; }
-
-    .banner {
-      width: 100%; text-align: center; padding: 10px;
-      border-radius: 12px; font-size: 1rem; font-weight: 700;
-      background: #213e43; letter-spacing: 1px;
-    }
-    .bn-lobby  { color: #ffd06a; }
-    .bn-vote   { color: #f0a020; background: rgba(240,160,30,.12); }
-    .bn-coins  { color: #4cde70; background: rgba(76,222,112,.1); }
-    .bn-pong   { color: #b040de; background: rgba(176,64,222,.12); }
-    .bn-ended  { color: #ff8074; background: rgba(224,64,96,.1); }
-
-    #lobby-info { color: #b1c9c4; font-size: .95rem; text-align: center; }
-
-    .vote-title { font-size: 1.1rem; font-weight: 700; color: #ffd06a; }
-    .vote-timer { font-size: 3rem; font-weight: 900; color: #fff; line-height: 1; }
-    .vote-timer.urgent { color: #ff8074; animation: blink .5s infinite; }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
-    .vote-grid {
-      display: grid; grid-template-columns: repeat(2,1fr);
-      gap: 10px; width: 100%;
-    }
-    .vote-btn {
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 5px;
-      border: none; border-radius: 16px;
-      padding: 16px 6px; cursor: pointer; font-weight: 800;
-      transition: transform .07s; aspect-ratio: 1;
-    }
-    .vote-btn:active { transform: scale(.88); }
-    .vote-btn.selected { outline: 4px solid #fff; transform: scale(.95); }
-    .vletter { font-size: 1.9rem; color: #fff; }
-    .vname   { font-size: .78rem; color: rgba(255,255,255,.85); }
-    .vcnt    { font-size: 1.2rem; font-weight: 900; color: #fff; }
-    .va { background: linear-gradient(135deg,#22746d,#195953); }
-    .vb { background: linear-gradient(135deg,#345e91,#25466e); }
-    .vc { background: linear-gradient(135deg,#a14b39,#853a31); }
-    .vd { background: linear-gradient(135deg,#404060,#252540); }
-    .ve { background: #663578; }
-    .vote-grid .vd { grid-column: 1 / -1; min-height: 60px; flex-direction: row; gap: 12px; }
-    .round-gain { color: #ffd06a; margin-right: .55em; display: inline-block; }
-    .voted-lbl { color: #4cde70; font-size: 1rem; font-weight: 700; }
-
-    #panel-joystick {
-      flex: 1; display: none;
-      flex-direction: column;
-      align-items: center; justify-content: center;
-      width: 100%; gap: 10px;
-    }
-    .joy-label { color: #b1c9c4; font-size: .85rem; letter-spacing: 1px; }
-    #joy-outer {
-      width: min(60vw, 220px); aspect-ratio: 1;
-      border-radius: 50%; background: #19353b;
-      border: 3px solid #416267; position: relative;
-      touch-action: none;
-      box-shadow: 0 0 40px rgba(76,222,112,.08), inset 0 0 30px rgba(0,0,0,.5);
-    }
-    #joy-outer::before, #joy-outer::after {
-      content: ''; position: absolute; top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      background: rgba(255,255,255,.05); border-radius: 50%;
-    }
-    #joy-outer::before { width: 66%; height: 66%; }
-    #joy-outer::after  { width: 33%; height: 33%; }
-
-    #joy-knob {
-      position: absolute; width: 38%; aspect-ratio: 1;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #7adf9a, #2a9a50);
-      border: 3px solid rgba(255,255,255,.35);
-      box-shadow: 0 4px 20px rgba(0,0,0,.5);
-      top: 50%; left: 50%; transform: translate(-50%, -50%);
-      transition: none; pointer-events: none;
-    }
-    #joy-knob.idle { transition: top .15s ease, left .15s ease; }
-    .joy-dir-indicator {
-      width: 60px; height: 60px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.5rem; font-weight: 900; color: #2a9a50;
-      min-height: 60px;
-    }
-
-    #panel-dpad {
-      flex: 1; display: none; flex-direction: column;
-      align-items: center; justify-content: center;
-      width: 100%; gap: 16px;
-    }
-    .pong-hint { color: #b1c9c4; font-size: .9rem; text-align: center; line-height: 1.5; }
-    .dpad-pong { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(88vw, 320px); }
-    .dpad-row  { display: flex; gap: 12px; width: 100%; }
-    .db {
-      flex: 1; background: #213e43;
-      border: 3px solid #416267; border-radius: 20px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 2.4rem; cursor: pointer; padding: 28px 0;
-      touch-action: none;
-      box-shadow: 0 4px 14px rgba(0,0,0,.4);
-      transition: background .07s, transform .05s, border-color .07s;
-    }
-    .db:active, .db.pressed { background: #b040de; border-color: #d060ff; transform: scale(.90); }
-    .pong-score-bar {
-      display: flex; justify-content: space-around;
-      width: 100%; padding: 10px;
-      background: #213e43; border-radius: 14px;
-    }
-    .team-score { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-    .team-score .ts-label { font-size: .75rem; }
-    .team-score .ts-num   { font-size: 2rem; font-weight: 900; }
-
-    .bottom { width: 100%; text-align: center; font-size: .78rem; color: #a2b3b0; padding-bottom: 4px; }
-    .bottom.is-result { font-size: 1rem; color: #e6e6f4; }
-
-    body {
-      background-image: radial-gradient(circle, #254248 1.5px, transparent 2px);
-      background-size: 24px 24px;
-      font-family: "Segoe UI", system-ui, sans-serif;
-    }
-    #screen-join { justify-content: center; padding-block: 34px; }
-    .logo {
-      width: 66px; height: 54px; position: relative; margin-bottom: 4px;
-      background: #ffd06a; border-radius: 12px; box-shadow: 0 6px #b1803c;
-      animation: arrive .32s ease-out;
-    }
-    .logo::before, .logo::after {
-      content: ""; position: absolute; background: #142e34;
-      width: 7px; height: 10px; border-radius: 4px; top: 24px; left: 18px;
-    }
-    .logo::after { left: 41px; }
-    .title { color: #fff6df; letter-spacing: -.04em; font-size: 2.8rem; text-shadow: none; }
-    .sub { max-width: 290px; }
-    .btn-next, .btn-start:enabled {
-      color: #192f32; background: #ffd06a; box-shadow: 0 4px #a37a3f;
-    }
-    input[type=text], input[type=number] { border: 2px solid #597774; }
-    :focus-visible, input:focus-visible { outline: 3px solid #ffd06a; outline-offset: 3px; }
-    .player-bar, .pin-badge, .pong-score-bar { border: 1px solid #52706e; box-shadow: 0 4px #0e2226; }
-    .avatar { position: relative; display: inline-block; flex: none; width: 1em; height: 1em;
-      border-radius: 50%; color: #0d252b; }
-    .avatar[data-seat="1"] { border-radius: 20%; }
-    .avatar[data-seat="2"] { clip-path: polygon(50% 0, 100% 93%, 0 93%); border-radius: 0; }
-    .avatar[data-seat="3"] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); border-radius: 0; }
-    .avatar::before, .avatar::after, .avatar i { content: ""; position: absolute; background: currentColor; }
-    .avatar::before, .avatar::after { top: 44%; width: .12em; height: .12em; border-radius: 50%; }
-    .avatar::before { left: 32%; }
-    .avatar::after { right: 32%; }
-    .avatar[data-face=wink]::after { height: .05em; top: 48%; }
-    .avatar i { top: 60%; left: 38%; width: 24%; height: 16%; background: none;
-      border-bottom: .045em solid currentColor; border-radius: 0 0 50% 50%; }
-    .avatar[data-face=surprised] i { left: 43%; width: 14%; border-radius: 50%; background: currentColor; }
-    #color-dot { font-size: 30px; }
-    #figurine { margin:auto; width:min(90vw,340px); background:#19353b; color:#fff6df; padding:24px;
-      border:1px solid #597774; border-radius:18px; text-align:center; }
-    #figurine::backdrop { background:#09191bd9; }
-    #avatar-preview { font-size:84px; margin:16px; }
-    .picker { display:grid; grid-template-columns:48px 1fr 48px; align-items:center; margin:10px 0; }
-    .picker button { height:44px; background:#29474c; color:white; border:0; border-radius:10px; font-size:24px; }
-    #btn-start[data-ready="0"] {background:#993e38;color:white}
-    #btn-start[data-ready="1"] {background:#216448;color:white}
-    #avatar-status { margin-top: 6px; font-size: .85rem; }
-    .vote-btn { aspect-ratio: auto; min-height: 100px; box-shadow: 0 4px #0e2226; }
-    .bn-pong { color: #a9cbff; background: #234365; }
-    .banner.has-bomb { color: #fff; background: #963f33; }
-    .screen.active, #panel-results { animation: arrive .24s ease-out; }
-    @keyframes arrive { from { opacity: .3; transform: translateY(8px); } }
-    .btn-secondary { background: #29474c; border: 1px solid #597774; color: #fff6df; font-size: 1rem; }
-    .side-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
-    .side-actions .btn { flex: 1 1 130px; }
-    .activity-board { width: 100%; height: auto; border: 2px solid #52706e; border-radius: 16px; }
-    #practice-board { touch-action: none; }
-    .activity-summary { text-align: center; min-height: 1.5em; }
-    #spectator-standings { width: 100%; display: grid; gap: 6px; list-style: none; }
-    #spectator-standings li { background: #213e43; border-radius: 10px; padding: 10px 14px; }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
-    }
-  </style>
+  <title>Cosmic Party</title>
+  <meta name="theme-color" content="#080d29">
+  <link rel="stylesheet" href="/static/controller.css">
 </head>
 <body>
 
 <!-- ── Screen 1: Name + PIN entry ──────────────────────────────────────── -->
 <div id="screen-join" class="screen active">
-  <div class="logo" aria-hidden="true"></div>
-  <div class="title">Toy Factory</div>
-  <div class="sub">Enter your name and the PIN shown on the TV/display</div>
-  <input type="text" id="player-name" placeholder="Your name…"
+  <div class="planet" aria-hidden="true"></div>
+  <h1 class="wordmark">COSMIC <span>PARTY</span></h1>
+  <div class="sub">Enter your name and the PIN on the TV.</div>
+  <input type="text" id="player-name" aria-label="Player name" placeholder="Your name"
          maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false">
-  <input type="text" id="room-pin-input" placeholder="Room PIN (4 digits)…"
+  <input type="text" id="room-pin-input" aria-label="Room PIN" placeholder="4-digit PIN"
          maxlength="4" inputmode="numeric" pattern="[0-9]{4}"
          autocomplete="off" autocorrect="off" spellcheck="false">
   <button class="btn btn-next" id="btn-join" onclick="joinGame()">JOIN GAME</button>
@@ -288,7 +25,7 @@
     <button class="btn btn-secondary" id="btn-watch" type="button" onclick="startWatching()">WATCH</button>
     <button class="btn btn-secondary" id="btn-practice" type="button" onclick="openPractice()">PRACTICE</button>
   </div>
-  <div id="status" class="dim">Connecting to server…</div>
+  <div role="status" id="status" class="dim">Connecting to server…</div>
   <div id="room-availability" hidden></div>
 </div>
 
@@ -304,16 +41,15 @@
   <div class="banner bn-lobby" id="phase-banner">⏳ Lobby…</div>
   <div id="match-round" class="match-round" hidden></div>
 
-  <div id="panel-lobby"
-       style="width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;">
+  <div id="panel-lobby">
     <div class="pin-badge" id="lobby-pin-badge">
       <div class="pin-label">ROOM PIN</div>
       <div class="pin-code" id="lobby-pin-code">----</div>
-      <div class="pin-hint">Share this with your friends!</div>
     </div>
+    <ul id="crew" aria-label="Crew"></ul>
     <div id="lobby-info" class="dim">Waiting for players…</div>
-<button class="btn btn-secondary" onclick="openAvatar()">Edit figurine</button>
-    <dialog id="figurine" aria-labelledby="figurine-title"><h2 id="figurine-title">Your figurine</h2><span class="avatar" id="avatar-preview"><i></i></span><div class="picker"><button aria-label="Previous color" onclick="stepAvatar('color',-1)">&#8249;</button><span>Color<br><strong id="draft-color"></strong></span><button aria-label="Next color" onclick="stepAvatar('color',1)">&#8250;</button></div><div class="picker"><button aria-label="Previous face" onclick="stepAvatar('face',-1)">&#8249;</button><span>Face<br><strong id="draft-face"></strong></span><button aria-label="Next face" onclick="stepAvatar('face',1)">&#8250;</button></div><p id="avatar-status" role="status" hidden></p>
+    <button class="btn btn-secondary" onclick="openAvatar()">Edit astronaut</button>
+    <dialog id="figurine" aria-labelledby="figurine-title"><h2 id="figurine-title">Your astronaut</h2><span class="avatar" id="avatar-preview"><i></i></span><div class="picker"><button aria-label="Previous color" onclick="stepAvatar('color',-1)">&#8249;</button><span>Color<br><strong id="draft-color"></strong></span><button aria-label="Next color" onclick="stepAvatar('color',1)">&#8250;</button></div><div class="picker"><button aria-label="Previous face" onclick="stepAvatar('face',-1)">&#8249;</button><span>Face<br><strong id="draft-face"></strong></span><button aria-label="Next face" onclick="stepAvatar('face',1)">&#8250;</button></div><p id="avatar-status" role="status" hidden></p>
       <button class="btn btn-next" onclick="send('AVATAR:'+draft.color+':'+draft.face)">Save</button>
       <button class="btn btn-secondary" onclick="editor.close()">Cancel</button></dialog>
     <div class="match-length" role="group" aria-label="Match length">
@@ -324,9 +60,8 @@
     <button class="btn btn-start" id="btn-start" onclick="sendStart()" disabled>START MATCH</button>
   </div>
 
-  <div id="panel-vote"
-       style="width:100%;display:none;flex-direction:column;align-items:center;gap:12px;">
-    <div class="vote-title">Vote for a game! (you can change)</div>
+  <div id="panel-vote">
+    <div class="vote-title">Tap a game to vote or change your pick</div>
     <div class="vote-timer" id="vote-timer">10s</div>
     <div class="vote-grid">
       <button class="vote-btn va" id="vbtn-A" onclick="vote('A')">
@@ -359,7 +94,7 @@
   </div>
 
   <div id="panel-joystick">
-    <div class="joy-label">JOYSTICK</div>
+    <div class="joy-label">DRAG TO MOVE</div>
     <div id="joy-outer">
       <div id="joy-knob" class="idle"></div>
     </div>
@@ -372,7 +107,7 @@
         <span class="ts-label">YOUR TEAM</span>
         <span class="ts-num" id="pong-my-score">0</span>
       </div>
-      <div style="color:#404060;font-size:1.5rem;align-self:center">VS</div>
+      <div style="color:#a1b5df;font-size:1.5rem;align-self:center">VS</div>
       <div class="team-score" id="pong-op-team">
         <span class="ts-label">OPPONENT</span>
         <span class="ts-num" id="pong-op-score">0</span>
@@ -448,7 +183,7 @@ const ROUND_TABLE_TICK = 100;
 const ROUND_GAIN_TICK = 128;
 const ROUND_REORDER_TICK = 166;
 const PONG_TEAMS = [
-  {name:'Blue', color:'#3773dc'},
+  {name:'Blue', color:'#83bdff'},
   {name:'Red', color:'#ff8074'},
 ];
 const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong'];
@@ -584,7 +319,7 @@ function chooseRounds(rounds) {
 function paintAvatar(element, look) {
   element.dataset.seat = myId;
   element.dataset.face = look.face;
-  element.style.background = COLOR_CSS[look.color];
+  element.style.setProperty('--suit', COLOR_CSS[look.color]);
 }
 function previewAvatar() {
   paintAvatar(document.getElementById('avatar-preview'), draft);
@@ -727,17 +462,19 @@ const stopJoystick = (function setupJoystick() {
     dirEl.textContent = '●';
   }
 
+  function sendJoystick() {
+    if (active && Math.hypot(curX, curY) > 0.05)
+      sendAction(`x=${curX.toFixed(3)},y=${curY.toFixed(3)}`);
+  }
+
   function startJoy(ev) {
     if (!canMove()) return;
     ev.preventDefault(); active = true;
     const { dx, dy, rad } = getPos(ev);
     applyPos(dx, dy, rad);
     clearInterval(joyTimer);
-    joyTimer = setInterval(() => {
-      if (!active) return;
-      if (Math.hypot(curX, curY) > 0.05)
-        sendAction(`x=${curX.toFixed(3)},y=${curY.toFixed(3)}`);
-    }, 50);
+    sendJoystick();
+    joyTimer = setInterval(sendJoystick, 50);
   }
 
   function moveJoy(ev) {
@@ -823,6 +560,24 @@ function showStandings(standings, ticks) {
   }
 }
 
+let crewKey = '';
+function renderCrew(players, host) {
+  const key = JSON.stringify([host, players.map(p => [p.id, p.name, p.color, p.ready])]);
+  if (key === crewKey) return;
+  crewKey = key;
+  document.getElementById('crew').replaceChildren(...players.map(p => {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    const state = document.createElement('strong');
+    name.textContent = p.name + (p.id === host ? ' ★' : '');
+    state.textContent = p.ready ? '✓ Ready' : 'Waiting';
+    if (p.ready) state.className = 'ok';
+    row.style.setProperty('--suit', COLOR_CSS[p.color]);
+    row.append(name, state);
+    return row;
+  }));
+}
+
 function updateUI(state) {
   const phase   = state.phase   ?? 0;
   const players = state.players ?? [];
@@ -869,7 +624,7 @@ function updateUI(state) {
   const readyButton = document.getElementById('btn-start');
   readyButton.disabled = phase !== PHASE.LOBBY || !me;
   readyButton.dataset.ready = me?.ready ? '1' : '0';
-  readyButton.textContent = me?.ready ? 'Ready (click to cancel)' : 'Not ready · Click to get ready';
+  readyButton.textContent = me?.ready ? '✓ Ready · Tap to cancel' : 'I’m ready';
   if (phase !== PHASE.LOBBY && editor.open) editor.close();
   const back = document.getElementById('return-to-lobby');
   back.hidden = phase !== PHASE.PODIUM || !isHost;
@@ -894,6 +649,7 @@ function updateUI(state) {
 
   if (phase === PHASE.LOBBY) {
     const cnt = players.length;
+    renderCrew(players, match.host);
     document.getElementById('lobby-info').textContent =
       `${cnt}/4 players · ${isHost ? 'You are the host' : 'The host chooses the match length'}`;
     for (const n of [3, 5, 8]) {
@@ -1032,8 +788,9 @@ document.addEventListener('keydown', e => {
   if (d) press(d, e);
 });
 document.addEventListener('keyup', e => { const d = KMAP[e.key]; if (d && !activity) release(d); });
-window.addEventListener('blur', releasePad);
-document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad(); });
+function releaseControls() { releasePad(); stopJoystick(); }
+window.addEventListener('blur', releaseControls);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseControls(); });
 document.getElementById('player-name').addEventListener('keydown', e => {
   if (e.key === 'Enter') joinGame();
 });

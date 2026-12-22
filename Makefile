@@ -15,4 +15,16 @@ run: $(TARGET)
 clean:
 	rm -f $(TARGET)
 
-.PHONY: all run clean
+-include .cosmic.mk
+GODOT ?= $(or $(wildcard $(HOME)/.local/bin/godot),godot)
+
+demo-3d:
+	"$(GODOT)" --path godot -- --demo
+
+benchmark-3d:
+	"$(GODOT)" --path godot -- --demo --shots
+
+run-3d: $(TARGET)
+	GODOT="$(GODOT)" "$(PYTHON)" run_game.py --3d
+
+.PHONY: all run clean demo-3d run-3d benchmark-3d

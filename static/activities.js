@@ -31,11 +31,11 @@ function downloadSessionCard() {
   canvas.width = 900;
   canvas.height = 242 + standings.length * 82;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#11292f';
+  ctx.fillStyle = '#090e2e';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#ffd06a';
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('TOY FACTORY', 55, 62);
+  ctx.fillText('COSMIC PARTY', 55, 62);
   ctx.fillStyle = '#fff6df';
   ctx.font = 'bold 54px sans-serif';
   ctx.fillText('Final standings', 55, 129);
@@ -43,7 +43,7 @@ function downloadSessionCard() {
   ctx.fillText(`${completed} of ${total} rounds played`, 55, 177);
   for (const [index, player] of standings.entries()) {
     const y = 211 + index * 82;
-    ctx.fillStyle = '#213e43';
+    ctx.fillStyle = '#18254b';
     ctx.fillRect(55, y, 790, 66);
     ctx.fillStyle = COLOR_CSS[player.color] ?? '#fff6df';
     ctx.fillRect(55, y, 6, 66);
@@ -55,7 +55,7 @@ function downloadSessionCard() {
     ctx.textAlign = 'left';
   }
   const link = document.createElement('a');
-  link.download = 'toy-factory-results.png';
+  link.download = 'cosmic-party-results.png';
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
@@ -172,7 +172,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
 }
 
 function drawSpectatorArena(canvas, state) {
-  const ctx = arenaBackground(canvas, '#19353b');
+  const ctx = arenaBackground(canvas, '#0e193a');
   const floor = state.floor;
   if (state.phase === PHASE.PONG) {
     const {bx, by, py0, py1} = state.pong;
@@ -189,7 +189,7 @@ function drawSpectatorArena(canvas, state) {
     for (const [i, tile] of Array.from(floor.tiles).entries()) {
       if (tile === 'x') continue;
       const x = i % floor.cols * width, y = Math.floor(i / floor.cols) * height;
-      ctx.fillStyle = tile === 'w' ? '#ad5e31' : '#35696b';
+      ctx.fillStyle = tile === 'w' ? '#ad5e31' : '#394d93';
       ctx.fillRect(x + 2, y + 2, width - 4, height - 4);
       if (tile === 'w') {
         ctx.strokeStyle = '#0d252b';
@@ -223,7 +223,7 @@ const practiceScore = document.getElementById('practice-score');
 
 function openPractice() {
   if (!openActivity('practice')) return;
-  arenaBackground(practiceBoard, '#19353b');
+  arenaBackground(practiceBoard, '#0e193a');
   practiceScore.textContent = 'Collect as many coins as you can in 30 seconds.';
   practiceStart.disabled = false;
   practiceStart.textContent = 'START PRACTICE';
@@ -235,7 +235,7 @@ function beginPractice() {
   const randomCoin = () => ({x: 60 + Math.random() * 680, y: 60 + Math.random() * 480});
   const coins = Array.from({length: 6}, randomCoin);
   const started = performance.now();
-  let previous = started;
+  let previous = started, lastFrame = -1;
   let x = 400, y = 300, score = 0;
   practice.running = true;
   practiceStart.disabled = true;
@@ -245,6 +245,13 @@ function beginPractice() {
 
   function frame(now) {
     if (activity !== practice) return;
+    // Keep simulation time independent of the display refresh rate.
+    const frameIndex = Math.floor((now - started) * 60 / 1000);
+    if (frameIndex <= lastFrame) {
+      practice.frame = requestAnimationFrame(frame);
+      return;
+    }
+    lastFrame = frameIndex;
     const time = Math.max(0, Math.ceil((started + 30000 - now) / 1000));
     const dt = Math.min(0.05, (now - previous) / 1000);
     previous = now;
@@ -267,7 +274,7 @@ function beginPractice() {
         score++;
       }
     }
-    const ctx = arenaBackground(practiceBoard, '#19353b');
+    const ctx = arenaBackground(practiceBoard, '#0e193a');
     drawCoins(ctx, coins);
     arenaDot(ctx, x, y, 22, '#65d69a');
     const label = time ? `${score} coins · ${time}s` : `Time's up! You collected ${score} coins.`;

@@ -1,4 +1,4 @@
-"""Run the bridge and Pygame display together on Linux."""
+"""Run the bridge with the Pygame display or the Godot lobby on Linux."""
 
 import os
 import signal
@@ -18,9 +18,17 @@ def main() -> int:
     signal.signal(signal.SIGTERM, _exit_on_signal)
     processes = []
     try:
-        for script in ('bridge.py', 'game_display.py'):
+        display = [sys.executable, '-u', 'game_display.py']
+        if '--3d' in sys.argv:
+            engine = os.environ.get('GODOT', 'godot')
+            display = [engine, '--path', 'godot', '--', '--python', sys.executable]
+            if engine.lower().endswith('.exe'):
+                display.append('--wsl')
+            if '--shots' in sys.argv:
+                display.append('--shots')
+        for command in ([sys.executable, '-u', 'bridge.py'], display):
             process = subprocess.Popen(
-                [sys.executable, '-u', script], cwd=project_dir, start_new_session=True,
+                command, cwd=project_dir, start_new_session=True,
             )
             processes.append(process)
 

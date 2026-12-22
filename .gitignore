@@ -33,3 +33,6 @@ desktop.ini
 .wslconfig
 *.core
 vgcore.*
+godot/.godot/
+.cosmic.mk
+/captures/

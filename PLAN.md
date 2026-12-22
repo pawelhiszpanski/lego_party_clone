@@ -1,0 +1,33 @@
+# COSMIC PARTY — dalsze etapy
+
+## 1. Kontroler i płynność
+
+- Utrzymać limit 60 FPS w normalnej grze. Pomiar bez limitu wykonywać tylko w benchmarku.
+- Przed kolejnym etapem sprawdzić na fizycznych urządzeniach Android i iOS dołączenie przez QR, anulowanie gotowości, reakcję na krótki dotyk, zmianę orientacji i powrót z tła.
+- Sprawdzić na Intel UHD 720p i 1080p z czterema graczami. Poza średnią mierzyć czas klatek podczas teleportacji i przejść między ekranami. Budżet klatki przy 60 FPS wynosi około 16,7 ms.
+
+## 2. Głosowanie i wspólny interfejs rozgrywki
+
+- Wydzielić odbiór STATE z lobby do wspólnego modułu Godota. Utrzymać jedno połączenie przy zmianie scen.
+- Przejść ze skoku w nadprzestrzeń do wyboru celu podróży. Zachować te same litery i kolejność gier na telefonie i telewizorze, pokazać głosy oraz czas z serwera.
+- Przygotować wspólny pasek rundy, wyniku i czasu, odliczanie oraz ekran oczekiwania na powrót gracza.
+- Sprawdzić zmianę głosu i powrót do trwającej sesji po restarcie ekranu.
+
+## 3. Pierwsza pełna runda 3D
+
+- Zacząć od Coins. Odwzorować współrzędne planszy 800 × 600 na płaszczyznę 3D, zachować logikę ruchu i zbierania na serwerze C.
+- Dodać animacje biegu, zbierania i wygranej. Przygotować wyniki rundy z przyrostem punktów oraz powrót do głosowania.
+- W teście kontrolowanym rozegrać trzy rundy Coins. Porównać wynik i kolejność graczy z danymi serwera. Do czasu migracji innych gier zachować pełny tryb Pygame.
+
+## 4. Pozostałe areny
+
+- Hot Potato wykorzysta ruch z Coins. Przekazanie bomby musi być widoczne na TV i wyczuwalne na telefonie obsługującym wibracje.
+- Falling Floor wymaga widocznego ostrzeżenia przed zniknięciem kafla, eliminacji i przejścia do obserwowania.
+- Pong wymaga czytelnych drużyn, piłki i paletek oraz zgodnego z serwerem wyniku do trzech.
+- Po każdej arenie wykonać test z 2–4 graczami, rozłączeniem i wznowieniem.
+
+## 5. Pełna sesja i wydanie
+
+- Zbudować podium, rewanż i powrót do lobby. Sprawdzić remisy, zmianę gospodarza, kartę wyników oraz widza.
+- Przejść sesje po 3, 5 i 8 rund na Windows z WSL oraz na natywnym Linuksie. Porównać czasy klatek z pomiarami pierwszego etapu.
+- Dopiero po akceptacji pełnej sesji zdecydować o zmianie domyślnego ekranu w make run.
