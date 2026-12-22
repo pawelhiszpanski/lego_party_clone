@@ -23,6 +23,15 @@ func build(texture,environment):
 	var sky = paint("8b77c0",true)
 	sky.albedo_texture = texture
 	shape(lens,Vector3(0,0,-46),Vector3(29,16.5,1),sky,"plane")
+	build_surface()
+	for i in 4:
+		var actor = Runner.new()
+		add_child(actor)
+		crew.append(actor)
+		actor.visible = false
+	visible = false
+
+func build_surface():
 	deck_mesh = shape(self,Vector3.ZERO,Vector3(16,12,1),shader_mat(preload("res://mint.gdshader")),"plane")
 	deck_mesh.rotation.x = -PI/2
 	box(self,Vector3(0,-.52,0),Vector3(16.7,.98,12.7),"171935")
@@ -38,12 +47,6 @@ func build(texture,environment):
 			halo(tower,.46,.39,.04,ice)
 			disc(tower,.47,.59,.08,steel)
 			beacons.append(box(tower,Vector3.UP*.55,Vector3(.51,.08,.102),shine))
-	for i in 4:
-		var actor = Runner.new()
-		add_child(actor)
-		crew.append(actor)
-		actor.visible = false
-	visible = false
 
 func rail(count,side,vertical):
 	var frame = mount(self,Vector3.ZERO)
@@ -66,6 +69,7 @@ func play(state,dt,t):
 		var id = int(p.id)
 		present |= 1<<id
 		var actor = crew[id]
+		if animate_fall(state,p,actor): continue
 		var target = place(p)
 		if not actor.visible: actor.enter(p,target)
 		# Separate labels only. The server permits overlapping player positions.
@@ -80,6 +84,9 @@ func play(state,dt,t):
 	for i in crew.size():
 		if not (present & (1<<i)): crew[i].visible = false
 	for beacon in beacons: beacon.rotation.y = t*2.7
+
+func animate_fall(_state,_player,_actor):
+	return false
 
 func leave():
 	visible = false

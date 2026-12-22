@@ -1,6 +1,7 @@
 extends Node2D
 
 const Map = preload("res://orbit.gd")
+const Tiles = preload("res://falling_floor.gd")
 const Pad = preload("res://pad.gd")
 const ICE = Color("86efff")
 const GOLD = Color("ffcb60")
@@ -41,8 +42,8 @@ func player_color(p):
 	return Color(Pad.COLORS[p.color]).lightened(.2)
 
 func showing_arena():
-	return ((state.phase==2 or state.phase==5) and state.countdown_ticks<=0) or (
-		state.phase==4 and (state.last_game==0 or state.last_game==2) and state.result_ticks<100)
+	return ((state.phase==2 or state.phase==5 or state.phase==8) and state.countdown_ticks<=0) or (
+		state.phase==4 and (state.last_game==0 or state.last_game==2 or state.last_game==4) and state.result_ticks<100)
 
 func _draw():
 	if not state: return
@@ -115,21 +116,34 @@ func arena_hud():
 	var ended = state.phase==4
 	var bomb = state.last_game==2
 	var seconds = state.bomb.time_left if bomb else state.time_left
-	header("KONIEC RUNDY" if ended else Map.NAMES[int(state.last_game)].to_upper(),"%d s"%seconds)
+	var tiles = state.last_game==4
+	var timer = "%d s"%seconds
 	var fill = clampf(seconds/30.,0.,1.)
+	if tiles:
+		var remaining = Tiles.until_drop(state.floor.ticks)
+		var count = state.floor.tiles.count("s")+state.floor.tiles.count("w")
+		timer = "POLA   %d / 48"%count
+		fill = remaining/float(Tiles.WARNING) if state.floor.tiles.contains("w") else 1.
+	header("KONIEC RUNDY" if ended else Map.NAMES[int(state.last_game)].to_upper(),timer)
 	draw_line(Vector2(312,108),Vector2(1288,108),LINE,5)
-	draw_line(Vector2(312,108),Vector2(312+976*fill,108),GOLD if fill>.17 else Color.CORAL,5)
+	draw_line(Vector2(312,108),Vector2(312+976*fill,108),Color.CORAL if fill<=.17 or (tiles and fill<1.) else GOLD,5)
 	for p in state.players:
 		var id = int(p.id)
 		var x = 119 if id%2==0 else 1481
 		var y = 225+int(id/2)*243
 		var accent = player_color(p)
 		var danger = bomb and p.id==state.bomb.holder
+		if tiles: danger = alive(p) and state.floor.tiles[Tiles.index_at(p.x,p.y)]=="w"
 		card(x-103,y,206,194,accent,Color("60182e") if danger else Color("090f30ef"))
 		draw_circle(Vector2(x,y),24,accent,true,-1,true)
 		text(id+1,x,y,27,INK)
 		text(p.name,x,y+48,30,accent,188)
-		if bomb:
+		if tiles:
+			var status = "UCIEKAJ!" if danger else "W GRZE"
+			if not alive(p): status = "ODPADA"
+			if ended and p.name in state.result.winners: status = "+1 PKT"
+			text(status,x,y+104,30,GOLD if danger else ICE,180,true)
+		elif bomb:
 			var action = "PRZEKAŻ!" if danger else "UCIEKAJ"
 			if ended: action = "ODPADA" if danger else "+1 PKT"
 			text(action,x,y+104,31,GOLD if danger else ICE,180,true)
@@ -137,6 +151,8 @@ func arena_hud():
 		for row in state.match.standings:
 			if row.id==p.id: text("Mecz   •   %d pkt"%row.points,x,y+162,21,MUTED)
 	var hint = Map.RULES[int(state.last_game)] if selected<0 else "DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby"%(selected+1)
+	if tiles and state.floor.tiles.contains("w"):
+		hint = "Zejdź z pękających pól!   •   %.1f s"%(Tiles.until_drop(state.floor.ticks)/60.)
 	if ended:
 		hint = ("Remis   •   " if state.result.winners.size()>1 else "Wygrywa   •   ")+", ".join(state.result.winners)
 		if bomb: hint = "Wybuch!   •   Odpada %s"%state.result.eliminated
@@ -144,47 +160,27 @@ func arena_hud():
 
 func arena():
 	var mode = int(state.last_game)
-	var timer = "%d s"%state.time_left
-	if mode==1: timer = "%d   :   %d"%[state.pong.s0,state.pong.s1]
-	if mode==4: timer = "%d s"%int(state.floor.ticks/60.)
+	var timer = "%d   :   %d"%[state.pong.s0,state.pong.s1]
 	header(Map.NAMES[mode].to_upper(),timer)
 	card(388,158,824,624,Color(Map.COLORS[mode]))
 	draw_set_transform(Vector2(400,170))
 	draw_rect(Rect2(0,0,800,600),Color("101c40"))
 	for i in 9: draw_line(Vector2(i*100,0),Vector2(i*100,600),Color("20315a"),2)
 	for i in 7: draw_line(Vector2(0,i*100),Vector2(800,i*100),Color("20315a"),2)
-	if mode==1:
-		draw_dashed_line(Vector2(400,0),Vector2(400,600),MUTED,3,14)
-		draw_rect(Rect2(14,state.pong.py0-44,14,88),ICE)
-		draw_rect(Rect2(772,state.pong.py1-44,14,88),Color.CORAL)
-		draw_circle(Vector2(state.pong.bx,state.pong.by),10,Color.WHITE,true,-1,true)
-	else:
-		if mode==4:
-			for i in state.floor.tiles.length():
-				var tile = state.floor.tiles[i]
-				var col = Color("354f89")
-				if tile=="w": col = Color("ff712c").lightened(.21+.2*sin(clock*14))
-				if tile=="x": col = Color("040822")
-				draw_rect(Rect2(i%8*100+2,int(i/8)*100+2,96,96),col)
-		for p in state.players:
-			if mode==4 and not alive(p): continue
-			var pos = Vector2(p.x,p.y)
-			draw_circle(pos,21,player_color(p),true,-1,true)
-			draw_circle(pos+Vector2(0,1),16,INK,true,-1,true)
-			draw_arc(pos+Vector2(0,1),16,PI,TAU,32,Color.WHITE,2,true)
-			text(int(p.id)+1,pos.x,pos.y+1,21)
+	draw_dashed_line(Vector2(400,0),Vector2(400,600),MUTED,3,14)
+	draw_rect(Rect2(14,state.pong.py0-44,14,88),ICE)
+	draw_rect(Rect2(772,state.pong.py1-44,14,88),Color.CORAL)
+	draw_circle(Vector2(state.pong.bx,state.pong.by),10,Color.WHITE,true,-1,true)
 	draw_set_transform(Vector2.ZERO)
 	for p in state.players:
 		var id = int(p.id)
-		var side = int(p.team) if mode==1 else id%2
+		var side = int(p.team)
 		var x = 198 if side==0 else 1402
 		var order = 0
 		for other in state.players:
-			if other.id<p.id and (other.team==p.team if mode==1 else int(other.id)%2==side): order+=1
+			if other.id<p.id and other.team==p.team: order+=1
 		var y = 230+order*186
-		var detail = ""
-		if mode==1: detail = "Niebiescy" if side==0 else "Czerwoni"
-		if mode==4: detail = "W grze" if alive(p) else "Poza grą"
+		var detail = "Niebiescy" if side==0 else "Czerwoni"
 		card(x-160,y,320,158,player_color(p))
 		text("%d   %s"%[id+1,p.name],x,y+34,30,player_color(p),288)
 		text(detail,x,y+81,32,Color.WHITE,290,true)

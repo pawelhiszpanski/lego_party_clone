@@ -89,11 +89,41 @@ func run():
 	await create_timer(.7).timeout
 	await snap("bomb-results")
 	if game.potato.visible: failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
+	key(KEY_E)
+	key(KEY_SPACE)
+	demo.elapsed = 3.
+	Input.action_press("ui_left")
+	await create_timer(.17).timeout
+	Input.action_release("ui_left")
+	if demo.state.players[3].x>=750: failed = true
+	demo.controlled = -1
+	await create_timer(2.25).timeout
+	await snap("Falling Floor")
+	if not game.platforms.lens.current or demo.state.floor.tiles.count("w")!=17: failed = true
+	await create_timer(.89).timeout
+	await snap("collapse")
+	if demo.state.floor.tiles.count("x")!=17: failed = true
+	await create_timer(1.38).timeout
+	await snap("island")
+	# Force a simultaneous fall on the same tick, then verify the tie.
+	for p in demo.state.players:
+		p.x = 50
+		p.y = 50
+	demo.state.floor.tiles[0] = "x"
+	demo.state.floor.alive = 15
+	await create_timer(.23).timeout
+	await snap("fall")
+	if demo.state.phase!=4 or demo.state.result.winners.size()!=4: failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
+	key(KEY_B)
+	key(KEY_SPACE)
 	demo.elapsed = 5.
-	for i in [1,4]:
-		demo.state.last_game = i
-		demo.state.phase = game.orbit.PHASE_MODE.find_key(i)
-		await snap(game.orbit.NAMES[i])
+	await snap("Pong")
 	demo.state.phase = 7
 	demo.state.match.standings[1].active = false
 	await snap("offline")

@@ -6,6 +6,7 @@ var elapsed = 0.
 var controlled = -1
 var held = 0.
 var fuse_seconds = 20
+var floor_demo
 
 func start(crew):
 	if crew.is_empty(): return
@@ -37,6 +38,9 @@ func resolve():
 	var chosen = options.pick_random()
 	if chosen==3: chosen = [0,1,2,4].pick_random()
 	state.last_game = chosen
+	if chosen==4:
+		floor_demo = preload("res://floor_demo.gd").new()
+		floor_demo.start(state)
 	if chosen==2:
 		held = 0.
 		fuse_seconds = randi_range(15,30)
@@ -64,8 +68,10 @@ func advance(dt,selected):
 			if u>0: move_bomb(dt,selected)
 			if u>=fuse_seconds: finish_bomb()
 			return
-		state.floor.ticks = int(u*60)
-		state.floor.tiles = "x".repeat(int(u))+"ww"+"s".repeat(46-int(u))
+		if state.phase==8:
+			floor_demo.advance(state,u,selected)
+			if state.phase==4: elapsed = 0.
+			return
 		state.pong.merge({"bx":400+335*sin(u*2),"by":300+180*cos(u*3),
 			"py0":300+140*cos(u*3),"py1":300+140*cos(u*3)},true)
 		for p in state.players:

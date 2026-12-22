@@ -9,8 +9,9 @@ Kolejność jest taka sama jak na kontrolerze — A Coins, B Pong, C Hot Potato,
 E Falling Floor i D Random. Remisy i losowanie rozstrzyga serwer C.
 Po zbliżeniu kamery zobaczysz zasady i odliczanie. Coins ma przestrzenną
 arenę z astronautami i obracającymi się monetami. W Hot Potato 3D bomba
-przeskakuje między astronautami na pokładzie reaktora. Pozostałe dwie gry
-korzystają z plansz 2D w Godocie, wspólnego interfejsu i klasyfikacji.
+przeskakuje między astronautami na pokładzie reaktora. W Falling Floor 3D
+pęka i spada 48 platform nad kosmiczną przepaścią. Pong korzysta jeszcze
+z planszy 2D. Gry mają wspólny interfejs i klasyfikację.
 Wersja Pygame nadal działa przez `make run`.
 
 Uruchom w katalogu projektu pod Linuksem lub w Ubuntu w WSL.
@@ -41,7 +42,14 @@ rywala w zasięgu. Przekazanie nie resetuje zegara. Po 15–30 sekundach
 posiadacz bomby odpada, a pozostali aktywni gracze dostają po punkcie.
 W grze sieciowej steruj joystickiem na telefonie.
 
-Pong i Falling Floor mają 10-sekundową symulację w demie.
+Wybierz **Spacja → E → Spacja**, żeby zagrać w Falling Floor. Po odliczaniu
+przejmij wybranego astronautę strzałkami. Zejdź z pomarańczowych pól w ciągu
+1,5 sekundy. Każda kolejna fala zostawia mniej miejsca. Przegrywasz też,
+jeśli wejdziesz w powstałą już dziurę. Wygrywa ostatni gracz na platformie.
+Jeżeli ostatni gracze spadną w tym samym kroku symulacji, każdy z nich
+otrzymuje punkt. W trybie sieciowym steruj joystickiem na telefonie.
+
+Pong ma 10-sekundową symulację w demie.
 Po wynikach wrócisz do lobby. Esc wraca od razu do lobby.
 F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
 

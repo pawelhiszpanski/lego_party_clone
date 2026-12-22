@@ -29,7 +29,7 @@ Pozostaje test pełnej sesji trzech rund z fizycznymi telefonami.
 ## 4. Pozostałe areny
 
 - Hot Potato 3D korzysta ze wspólnej areny i ruchu z Coins. Sprawdzono przekazania, eksplozję i punktację z czterema klientami WebSocket. Wibracje wymagają sprawdzenia na fizycznym telefonie.
-- Falling Floor wymaga widocznego ostrzeżenia przed zniknięciem kafla, eliminacji i przejścia do obserwowania.
+- Falling Floor 3D ma 48 niezależnych platform, ostrzeżenia i animowane eliminacje. Test z czterema klientami potwierdził przyznanie punktu i przejście do następnej rundy. Test lokalny sprawdza też równoczesny upadek ostatnich graczy.
 - Pong wymaga czytelnych drużyn, piłki i paletek oraz zgodnego z serwerem wyniku do trzech.
 - Po każdej arenie wykonać test z 2–4 graczami, rozłączeniem i wznowieniem.
 
