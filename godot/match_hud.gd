@@ -1,0 +1,256 @@
+extends Node2D
+
+const Map = preload("res://orbit.gd")
+const Tiles = preload("res://falling_floor.gd")
+const Pad = preload("res://pad.gd")
+const ICE = Color("86efff")
+const GOLD = Color("ffcb60")
+const MUTED = Color("b6c4ee")
+const INK = Color("080f2b")
+const LINE = Color("52669e")
+var font = FontVariation.new()
+var heavy = FontVariation.new()
+var state
+var selected = -1
+var lost = false
+var court
+var podium
+
+func showing_podium():
+	return state.phase==6 and state.match.completed>0 and not state.match.standings.is_empty()
+
+func setup(base):
+	for f in [font,heavy]:
+		f.base_font = base
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"):900 if f==heavy else 660}
+	heavy.variation_transform = Transform2D(Vector2.RIGHT,Vector2(-.15,1),Vector2.ZERO)
+
+func text(value,x,y,size,color=Color.WHITE,width=1500,bold=false):
+	var f = heavy if bold else font
+	var s = str(value)
+	var extent = f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+	if extent>width: size = int(size*width/extent)
+	var pos = Vector2(x-width*.5,y+size*.34)
+	draw_string(f,pos+Vector2(0,3),s,HORIZONTAL_ALIGNMENT_CENTER,width,size,Color("060b2077"))
+	draw_string(f,pos,s,HORIZONTAL_ALIGNMENT_CENTER,width,size,color)
+
+func card(x,y,w,h,edge=LINE,fill=Color("090f30ef"),radius=22):
+	var style = StyleBoxFlat.new()
+	style.bg_color = fill
+	style.set_corner_radius_all(radius)
+	style.border_color = edge
+	style.set_border_width_all(2)
+	draw_style_box(style,Rect2(x,y,w,h))
+
+func player_color(p):
+	return Color(Pad.COLORS[p.color]).lightened(.2)
+
+func showing_arena():
+	return ((state.phase==2 or state.phase==3 or state.phase==5 or state.phase==8) and state.countdown_ticks<=0) or (
+		state.phase==4 and (state.last_game==0 or state.last_game==1 or state.last_game==2 or state.last_game==4) and state.result_ticks<100)
+
+func _draw():
+	if not state: return
+	var phase = int(state.phase)
+	if showing_arena(): arena_hud()
+	elif showing_podium(): ceremony()
+	elif phase == 1: vote()
+	elif phase in Map.PHASE_MODE:
+		if state.countdown_ticks>0: countdown()
+
+	else: summary()
+	if lost:
+		draw_rect(Rect2(0,0,1600,900),Color("050820cf"))
+		text("Przywracanie połączenia…",800,450,54,ICE)
+
+func header(title,timer):
+	card(46,45,272,74)
+	text("RUNDA   %d / %d"%[state.match.round,state.match.total],182,81,31,ICE)
+	text(title,800,78,62,Color.WHITE,920,true)
+	card(1282,45,272,74)
+	text(timer,1418,81,35,GOLD,250,true)
+
+func vote():
+	header("WYBIERZ PLANETĘ","%d s"%state.vote_left)
+	var left = clampf(state.vote_left/10.,0.,1.)
+	draw_line(Vector2(50,149),Vector2(1550,149),LINE,6)
+	draw_line(Vector2(50,149),Vector2(50+1500*left,149),ICE if left>.3 else Color.CORAL,6)
+	for i in 5:
+		var mode = Map.ORDER[i]
+		var accent = Color(Map.COLORS[mode])
+		var x = 180+310*i
+		var n = state.votes.count(mode)
+		card(x-142,539,284,117,accent if n else LINE)
+		draw_circle(Vector2(x,539),28,accent,true,-1,true)
+		text("ABCDE"[mode],x,538,32,INK)
+		text(Map.NAMES[mode],x,590,34,Color.WHITE,264,true)
+		for j in 4:
+			var dot = Vector2(x+21*(j-1.5),632)
+			draw_circle(dot,6,accent if j<n else LINE,true,-1,true)
+		if n:
+			draw_circle(Vector2(x+94,275),30,INK,true,-1,true)
+			draw_arc(Vector2(x+94,275),29,0,TAU,48,accent,3,true)
+			text(n,x+94,274,31,accent)
+	var count = state.players.size()
+	for i in count:
+		var p = state.players[i]
+		var x = 800+(i-(count-1)*.5)*374
+		var choice = int(state.votes[int(p.id)])
+		card(x-177,705,354,100,GOLD if selected==int(p.id) else LINE)
+		text(p.name,x,735,30,player_color(p),325)
+		if choice>=0:
+			text("ABCDE"[choice]+"   •   "+Map.NAMES[choice],x,776,24,Color(Map.COLORS[choice]))
+		else: text("Wybiera…",x,776,24,MUTED)
+	var hint = "Wybierz grę na telefonie. Możesz zmienić głos do końca odliczania."
+	if selected>=0: hint = "DEMO     1–4   gracz      A–E   głos      Spacja   wynik      Esc   lobby"
+	text(hint,800,851,26,ICE)
+
+func countdown():
+	var mode = int(state.last_game)
+	var color = Color(Map.COLORS[mode])
+	header(Map.NAMES[mode].to_upper(),"START")
+	var number = ceili(state.countdown_ticks/60.)
+	var pulse = (int(state.countdown_ticks-1)%60+1)/60.
+	draw_circle(Vector2(800,431),117,Color("070c28c9"),true,-1,true)
+	draw_arc(Vector2(800,431),117,-PI/2,-PI/2+TAU*pulse,96,color,9,true)
+	text(number,800,420,145,Color.WHITE,420,true)
+	card(180,706,1240,121,color)
+	text(Map.RULES[mode],800,765,39,Color.WHITE,1180)
+
+func arena_hud():
+	if state.last_game==1:
+		pong_hud()
+		return
+	var ended = state.phase==4
+	var bomb = state.last_game==2
+	var seconds = state.bomb.time_left if bomb else state.time_left
+	var tiles = state.last_game==4
+	var timer = "%d s"%seconds
+	var fill = clampf(seconds/30.,0.,1.)
+	if tiles:
+		var remaining = Tiles.until_drop(state.floor.ticks)
+		var count = state.floor.tiles.count("s")+state.floor.tiles.count("w")
+		timer = "POLA   %d / 48"%count
+		fill = remaining/float(Tiles.WARNING) if state.floor.tiles.contains("w") else 1.
+	header("KONIEC RUNDY" if ended else Map.NAMES[int(state.last_game)].to_upper(),timer)
+	draw_line(Vector2(312,108),Vector2(1288,108),LINE,5)
+	draw_line(Vector2(312,108),Vector2(312+976*fill,108),Color.CORAL if fill<=.17 or (tiles and fill<1.) else GOLD,5)
+	for p in state.players:
+		var id = int(p.id)
+		var x = 119 if id%2==0 else 1481
+		var y = 225+int(id/2)*243
+		var accent = player_color(p)
+		var danger = bomb and p.id==state.bomb.holder
+		if tiles: danger = alive(p) and state.floor.tiles[Tiles.index_at(p.x,p.y)]=="w"
+		card(x-103,y,206,194,accent,Color("60182e") if danger else Color("090f30ef"))
+		draw_circle(Vector2(x,y),24,accent,true,-1,true)
+		text(id+1,x,y,27,INK)
+		text(p.name,x,y+48,30,accent,188)
+		if tiles:
+			var status = "UCIEKAJ!" if danger else "W GRZE"
+			if not alive(p): status = "ODPADA"
+			if ended and p.name in state.result.winners: status = "+1 PKT"
+			text(status,x,y+104,30,GOLD if danger else ICE,180,true)
+		elif bomb:
+			var action = "PRZEKAŻ!" if danger else "UCIEKAJ"
+			if ended: action = "ODPADA" if danger else "+1 PKT"
+			text(action,x,y+104,31,GOLD if danger else ICE,180,true)
+		else: text(int(p.score),x,y+104,60,GOLD,182,true)
+		for row in state.match.standings:
+			if row.id==p.id: text("Mecz   •   %d pkt"%row.points,x,y+162,21,MUTED)
+	var hint = Map.RULES[int(state.last_game)] if selected<0 else "DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby"%(selected+1)
+	if tiles and state.floor.tiles.contains("w"):
+		hint = "Zejdź z pękających pól!   •   %.1f s"%(Tiles.until_drop(state.floor.ticks)/60.)
+	if ended:
+		hint = ("Remis   •   " if state.result.winners.size()>1 else "Wygrywa   •   ")+", ".join(state.result.winners)
+		if bomb: hint = "Wybuch!   •   Odpada %s"%state.result.eliminated
+	text(hint,800,866,32 if ended else 26,GOLD if ended else ICE,1440)
+
+func pong_hud():
+	var pg = state.pong
+	header("PONG","DO 3 PKT")
+	for team in 2:
+		var x = 145 if team==0 else 1455
+		var accent = court.TEAMS[team]
+		card(x-121,217,242,400,accent)
+		text("NIEBIESCY" if team==0 else "CZERWONI",x,261,31,accent,215,true)
+		var pulse = court.flash if team==court.last_team else 0.
+		text(int(pg.s0 if team==0 else pg.s1),x,355,int(112+24*pulse),accent,205,true)
+		var y = 461
+		for p in state.players:
+			if p.team!=team: continue
+			text(p.name,x,y,27,player_color(p),211)
+			for row in state.match.standings:
+				if row.id==p.id: text("%d pkt"%row.points,x,y+34,20,MUTED)
+			y += 80
+		if pulse>0 or pg.win==team:
+			text("WYGRANA!" if pg.win==team else "GOL!",x,672,40,accent,230,true)
+	var hint = "Przesuń palec lub dotknij miejsca, do którego ma dojechać paletka."
+	if selected>=0:
+		for p in state.players:
+			if p.id==selected:
+				hint = "DEMO   •   Strzałki góra / dół   •   Twoja strona: "+("lewa" if p.team==0 else "prawa")
+	text(hint,800,860,26,ICE)
+
+func alive(p):
+	return bool(int(state.floor.alive)&(1<<int(p.id)))
+
+func ceremony():
+	var m = state.match
+	var winners = m.standings.filter(func(p): return p.rank==1)
+	var title = "FINAŁ"
+	if podium.time>=2.83: title = "ZWYCIĘSTWO!" if winners.size()==1 else "WSPÓLNE ZWYCIĘSTWO!"
+	text(title,800,65,68,GOLD,1240,true)
+	for s in podium.stands:
+		if podium.time<(3-s.rank)*1.04+.76: continue
+		var p = m.standings.filter(func(row): return row.id==s.id).front()
+		var x = 800+s.stage.position.x*90
+		var y = 450+(3.5-s.stage.position.y)*89+s.diameter*6.3
+		var accent = Color(podium.MEDALS[s.rank-1])
+		var w = s.diameter*77
+		draw_circle(Vector2(x,y+47),32,accent)
+		text(s.rank,x,y+45,42,INK,60,true)
+		text(p.name,x,y+107,40,Color.WHITE,w,true)
+		text("%d pkt"%p.points,x,y+150,30,accent,w)
+	if podium.time>=3.:
+		for p in m.standings:
+			if p.rank>3:
+				card(510,763,580,52)
+				text("4.   %s     %d pkt"%[p.name,p.points],800,788,28,player_color(p),540)
+	var hint = "Rozegrane rundy  ·  %d"%m.completed
+	if m.lobby_ready:
+		if selected>=0: hint = "Spacja   rewanż       Esc   lobby"
+		elif state.players.size()<2: hint = "Rewanż wymaga dwóch graczy"
+		else: hint = "Gospodarz wybiera na telefonie    ·    Rewanż lub lobby"
+		hint += "     ·     Lobby za %d s"%maxi(0,ceili(15.-m.podium_ticks/60.))
+	card(220,830,1160,58)
+	text(hint,800,858,27,ICE,1100)
+
+func summary():
+	var m = state.match
+	var title = "WYNIKI RUNDY"
+	var hint = "Kolejny ekran za %d s"%state.result_seconds
+	if state.phase==6:
+		title = "MECZ PRZERWANY"
+		hint = "Gospodarz może wybrać rewanż lub lobby." if m.lobby_ready else "Za chwilę będzie można wybrać rewanż."
+	if state.phase==7:
+		title = "CZEKAMY NA ZAŁOGĘ"
+		hint = "Wróć na telefonie do otwartej karty kontrolera. Pozostało %d s."%m.wait_left
+	var badge = "KLASYFIKACJA"
+	if state.phase==7: badge = "%d s"%m.wait_left
+	if state.phase==4: badge = Map.NAMES[int(state.last_game)]
+	header(title,badge)
+	if state.phase==6:
+		text("Nie ukończono żadnej rundy",800,440,48)
+		text(hint,800,808,30,ICE)
+		return
+	for i in m.standings.size():
+		var p = m.standings[i]
+		var y = 199+i*132
+		card(290,y,1020,108,player_color(p))
+		text(int(p.rank),355,y+52,46,GOLD)
+		text(p.name,665,y+52,37,player_color(p),470)
+		if not p.active: text("Offline",1000,y+52,28,MUTED)
+		elif p.gained: text("+1",1000,y+52,35,ICE)
+		text("%d pkt"%p.points,1195,y+52,36)
+	text(hint,800,808,30,ICE)

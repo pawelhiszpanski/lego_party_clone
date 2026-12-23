@@ -1,0 +1,298 @@
+extends "res://deck.gd"
+
+const Pad = preload("res://pad.gd")
+const AQUA = Color("79f6ff")
+const GOLD = Color("ffbf54")
+var pads = []
+var crew = {}
+var selected = 0
+var demo = "--demo" in OS.get_cmdline_user_args()
+var shots = "--shots" in OS.get_cmdline_user_args()
+var t = 0.
+var launch = -1.
+var phase = 0
+var orbit = preload("res://orbit.gd").new()
+var coins = preload("res://coins.gd").new()
+var pong = preload("res://pong.gd").new()
+var potato = preload("res://hot_potato.gd").new()
+var platforms = preload("res://falling_floor.gd").new()
+var podium = preload("res://podium.gd").new()
+var display
+var overlay = preload("res://match_hud.gd").new()
+var rehearsal = preload("res://demo_round.gd").new()
+var hud = CanvasLayer.new()
+var font = FontFile.new()
+var cards = []
+var info
+var pin
+var address
+var qr
+var flash
+var status
+var join_url = ""
+var sample = 0
+var frames = 0
+var start_ms = 0
+
+func _ready():
+	if not shots: Engine.max_fps = 60
+	seed(737)
+	build_deck()
+	add_child(orbit)
+	orbit.build(sky.albedo_texture)
+	orbit.visible = false
+	add_child(coins)
+	coins.build(sky.albedo_texture,camera.environment)
+	add_child(pong)
+	pong.build(sky.albedo_texture,camera.environment)
+	overlay.court = pong
+	add_child(potato)
+	potato.build(sky.albedo_texture,camera.environment)
+	add_child(platforms)
+	platforms.build(sky.albedo_texture,camera.environment)
+	add_child(podium)
+	podium.build(sky.albedo_texture,camera.environment)
+	overlay.podium = podium
+	camera.current = true
+	for i in 4:
+		var pad = Pad.new()
+		add_child(pad)
+		pad.offset = i*2.35
+		pad.position.x = (i-1.5)*2.87
+		pads.append(pad)
+	build_hud()
+	var layer = CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(overlay)
+	overlay.setup(font)
+	overlay.visible = false
+	if not demo:
+		display = preload("res://display_client.gd").new()
+		display.snapshot.connect(room)
+		display.offline.connect(disconnected)
+		add_child(display)
+		disconnected()
+	if demo:
+		for i in (1 if shots else 4): toggle(i)
+	refresh()
+	start_ms = Time.get_ticks_msec()
+
+func panel(x,y,w,h):
+	var p = Panel.new()
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color("090e2ee9")
+	style.border_color = Color("698cff84")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(23)
+	p.add_theme_stylebox_override("panel",style)
+	hud.add_child(p)
+	p.position = Vector2(x,y)
+	p.size = Vector2(w,h)
+	return p
+
+func label(parent,x,y,w,sz,caption="",color=Color.WHITE,slant=false):
+	var l = Label.new()
+	var f = FontVariation.new()
+	f.base_font = font
+	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"):900 if slant else 680}
+	if slant: f.variation_transform = Transform2D(Vector2.RIGHT,Vector2(-.21,1),Vector2.ZERO)
+	l.add_theme_font_override("font",f)
+	l.add_theme_font_size_override("font_size",sz)
+	l.add_theme_color_override("font_shadow_color",Color("101136"))
+	l.add_theme_constant_override("shadow_offset_y",5 if slant else 2)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.clip_text = true
+	l.position = Vector2(x,y)
+	l.size.x = w
+	l.modulate = color
+	l.text = caption
+	parent.add_child(l)
+	return l
+
+func build_hud():
+	font.load_dynamic_font("res://Exo.ttf")
+	add_child(hud)
+	label(hud,30,17,376,78,"COSMIC",Color.WHITE,true)
+	label(hud,58,87,348,82,"PARTY",GOLD,true)
+	info = label(panel(49,205,365,57),0,10,365,25,"",AQUA)
+	for i in 4:
+		var p = panel(92+i*359,705,339,110)
+		cards.append([p,label(p,10,6,319,35),label(p,3,61,333,23)])
+	if not demo:
+		var p = panel(1003,32,552,239)
+		label(p,0,15,316,24,"ZESKANUJ I DOŁĄCZ",AQUA)
+		pin = label(p,0,59,316,53,"PIN  —",GOLD)
+		address = label(p,0,155,316,24)
+		qr = TextureRect.new()
+		p.add_child(qr)
+		qr.position = Vector2(319,12)
+		qr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		qr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		qr.size = Vector2(215,215)
+	status = label(panel(241,838,1118,49),0,7,1118,23,"",AQUA)
+	flash = ColorRect.new()
+	hud.add_child(flash)
+	flash.size = Vector2(1600,900)
+	flash.color.a = 0
+
+func refresh(host=-1,rounds=5):
+	if demo and crew.size(): host = crew.keys().min()
+	info.text = "ZAŁOGA   %d / 4     •     RUNDY   %d" % [crew.size(),rounds]
+	for i in 4:
+		var p = crew.get(i,{})
+		pads[i].update_player(p)
+		var c = cards[i]
+		c[1].text = p.get("name","Miejsce %d"%(i+1))
+		c[1].add_theme_font_size_override("font_size",min(35, int(505./c[1].text.length())))
+		var ready_now = p.get("ready",false)
+		c[2].text = ("HOST   •   " if i==host else "")+("GOTOWY" if ready_now else ("WOLNE" if not p else "W LOBBY"))
+		c[2].modulate = Color("69ffae") if ready_now else AQUA
+		c[0].get_theme_stylebox("panel").border_color = GOLD if demo and selected==i else (pads[i].tint if p else Color("476096"))
+	if demo:
+		status.text = "DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   P podium   Spacja start"
+
+func toggle(i):
+	selected = i
+	if crew.has(i): crew.erase(i)
+	else: crew[i] = {"name":["Nova","Orion","Luna","Atlas"][i],"color":Pad.COLORS.keys()[[0,7,5,3][i]],"face":["smile","wink","surprised","smile"][i],"ready":false}
+
+func _unhandled_key_input(e):
+	if not e.pressed or e.echo: return
+	if e.keycode == KEY_F11:
+		get_window().mode = Window.MODE_FULLSCREEN if get_window().mode==Window.MODE_WINDOWED else Window.MODE_WINDOWED
+	if not demo: return
+	if rehearsal.state:
+		if e.keycode==KEY_ESCAPE:
+			rehearsal.state = null
+		elif rehearsal.state.phase==6 and rehearsal.state.match.lobby_ready and e.keycode==KEY_SPACE:
+			rehearsal.start(crew)
+		elif rehearsal.state.phase==1:
+			var id = e.keycode-KEY_1
+			if crew.has(id): selected = id
+			if e.keycode>=KEY_A and e.keycode<=KEY_E:
+				rehearsal.state.votes[selected] = e.keycode-KEY_A
+			if e.keycode==KEY_SPACE: rehearsal.resolve()
+		return
+	if e.keycode>=KEY_1 and e.keycode<=KEY_4: toggle(e.keycode-KEY_1)
+	if e.keycode==KEY_TAB: selected = (selected+1)%4
+	if e.keycode==KEY_P and crew:
+		rehearsal.start(crew)
+		rehearsal.finale(true)
+		return
+	if e.keycode==KEY_SPACE and crew:
+		if not crew.has(selected): selected = crew.keys().min()
+		rehearsal.start(crew)
+		launch = t
+	if crew.has(selected):
+		var p = crew[selected]
+		if e.keycode==KEY_R: p.ready = not p.ready
+		if e.keycode==KEY_C:
+			var colors = Pad.COLORS.keys()
+			p.color = colors[(colors.find(p.color)+1)%8]
+		if e.keycode==KEY_F:
+			var faces = ["smile","wink","surprised"]
+			p.face = faces[(faces.find(p.face)+1)%3]
+	refresh()
+
+func room(state):
+	overlay.lost = false
+	if phase==0 and state.phase==1 and state.vote_left>=9: launch = t
+	state.votes = state.votes.map(func(v): return int(v))
+	phase = int(state.phase)
+	overlay.state = state
+	if phase!=0: return
+	launch = -1.
+	var url = state.controller_url
+	pin.text = "PIN  "+state.pin
+	address.text = url.trim_prefix("http://").trim_suffix("/") if url else "Ustaw CONTROLLER_IP"
+	var link = url+"?pin="+state.pin if url else ""
+	if link!=join_url:
+		join_url = link
+		qr.texture = null
+		if link:
+			var out = []
+			var args = OS.get_cmdline_user_args()
+			var python = args[args.find("--python")+1] if "--python" in args else "python3"
+			var code = "import qrcode,sys,json; q=qrcode.QRCode(); q.add_data(sys.argv[1]); print(json.dumps(q.get_matrix()))"
+			var command = [python,"-c",code,link]
+			if "--wsl" in args: command = ["wsl.exe","--exec"]+command
+			var executable = command.pop_front()
+			if OS.execute(executable,command,out)==0:
+				var rows = JSON.parse_string(out[0])
+				var img = Image.create(rows.size(),rows.size(),false,Image.FORMAT_RGB8)
+				for y in rows.size():
+					for x in rows.size(): img.set_pixel(x,y,Color.BLACK if rows[y][x] else Color.WHITE)
+				qr.texture = ImageTexture.create_from_image(img)
+	qr.get_parent().visible = true
+	status.text = "Minimum 2 graczy   •   Potwierdź gotowość na telefonie"
+	crew.clear()
+	for p in state.players: crew[int(p.id)] = p
+	refresh(int(state.match.host),int(state.match.total))
+
+func disconnected():
+	overlay.lost = true
+	status.text = "Łączenie z serwerem…"
+	qr.get_parent().visible = false
+	crew.clear()
+	refresh()
+
+func _process(dt):
+	t += dt
+	if demo:
+		if rehearsal.state: rehearsal.advance(dt,selected)
+		overlay.state = rehearsal.state
+		phase = rehearsal.state.phase if rehearsal.state else 0
+		overlay.selected = selected
+		if phase==0: launch = -1.
+	var elapsed = (t-launch)*3. if launch>=0 else 0.
+	var in_space = phase!=0 and (launch<0 or elapsed>=2.16)
+	var arena = null
+	if in_space and overlay.showing_arena():
+		arena = {0:coins,1:pong,2:potato,4:platforms}[int(overlay.state.last_game)]
+	if in_space and overlay.showing_podium(): arena = podium
+	for board in [coins,pong,potato,platforms,podium]:
+		if board.visible and board!=arena: board.leave()
+		board.visible = board==arena
+	orbit.visible = in_space and not arena
+	var view = arena.lens if arena else (orbit.lens if in_space else camera)
+	if not view.current: view.current = true
+	if in_space != overlay.visible:
+		overlay.visible = in_space
+		hud.visible = not in_space
+	if in_space:
+		if arena: arena.play(overlay.state,dt,t)
+		else: orbit.move(t,overlay.state)
+		overlay.queue_redraw()
+	else:
+		for pad in pads: pad.animate(dt,t)
+		fly(t,smoothstep(0.,2.15,elapsed))
+	if shots and demo and sample==3: camera.fov = 21
+	flash.color.a = smoothstep(1.95,2.15,elapsed)*(1-smoothstep(2.47,3.,elapsed))
+	if shots: capture()
+
+func capture():
+	frames += 1
+	var now = Time.get_ticks_msec()
+	if now-start_ms<3000 or t<(sample+1)*2.8: return
+	print("sample ",sample," fps ",frames*1000./(now-start_ms)," players ",overlay.state.players.size() if phase else crew.size()," phase ",phase)
+	start_ms = now
+	frames = 0
+	sample += 1
+	await RenderingServer.frame_post_draw
+	var folder = ProjectSettings.globalize_path("res://../captures/")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var file = folder.path_join("%s%d.png"%["demo" if demo else "live",sample])
+	if get_viewport().get_texture().get_image().save_png(file)!=OK:
+		push_error("Cannot save "+file)
+	if demo:
+		if sample==1:
+			for i in range(1,4): toggle(i)
+			crew[1].ready = true
+			refresh()
+		if sample==3:
+			camera.position.x = -4.25
+			camera.position.y = 2.45
+			camera.rotation.x = -.07
+			hud.visible = false
+		if sample==4: get_tree().quit()
+	elif sample==5: get_tree().quit()

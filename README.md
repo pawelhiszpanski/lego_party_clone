@@ -1,4 +1,104 @@
-# 🎮 LEGO Party Clone
+# COSMIC PARTY
+
+[Plan kolejnych etapów](PLAN.md) · [Podglądy kontrolera](screenshots/controller)
+
+## Lobby, głosowanie 3D i ekran rozgrywki w Godot 4
+
+Po starcie z lobby wybierz planetę na telefonie. Masz 10 sekund na zmianę głosu.
+Kolejność jest taka sama jak na kontrolerze — A Coins, B Pong, C Hot Potato,
+E Falling Floor i D Random. Remisy i losowanie rozstrzyga serwer C.
+Po zbliżeniu kamery zobaczysz zasady i odliczanie. Coins ma przestrzenną
+arenę z astronautami i obracającymi się monetami. W Hot Potato 3D bomba
+przeskakuje między astronautami na pokładzie reaktora. W Falling Floor 3D
+pęka i spada 48 platform nad kosmiczną przepaścią. W [Pongu 3D](screenshots/match/pong.png)
+świetlna smuga pokazuje tor piłki, a po obu stronach kortu widać składy
+i wynik drużyn. Gry mają wspólny interfejs i klasyfikację.
+Wersja Pygame nadal działa przez `make run`.
+
+Uruchom w katalogu projektu pod Linuksem lub w Ubuntu w WSL.
+Wersja testowana to Godot 4.5.1 Standard, renderer Compatibility.
+Make szuka programu w `~/.local/bin/godot`, następnie w PATH.
+
+```bash
+make demo-3d
+# albo po instalacji zależności opisanych niżej
+make run-3d
+```
+
+Demo uruchamia cztery postacie bez serwera. Klawisze 1–4 usuwają lub dodają
+postać i wybierają platformę. Tab przełącza wybór (złota ramka).
+R zmienia gotowość, C kolor, F minę, a spacja uruchamia skok i głosowanie.
+Podczas głosowania wybierz gracza klawiszem 1–4, potem zagłosuj literą A–E.
+Spacja kończy głosowanie wcześniej. Wybierz **Spacja → A → Spacja**, aby
+rozegrać 30 sekund Coins. Po odliczaniu przejmij strzałkami ostatnio
+wybranego astronautę. Pozostałe postacie same biegną do najbliższej monety.
+Zwycięża gracz z najwyższym wynikiem. Przy remisie każdy ze zwycięzców
+dostaje punkt.
+
+Wybierz **Spacja → C → Spacja**, żeby zagrać w Hot Potato. Zostaw w lobby
+co najmniej dwie postacie. Po odliczaniu strzałki przejmują wybranego gracza.
+Z bombą podbiegnij do rywala. Pierścień wyznacza zasięg przekazania.
+Po 1,5 sekundy trzymania bomba automatycznie przechodzi do najbliższego
+rywala w zasięgu. Przekazanie nie resetuje zegara. Po 15–30 sekundach
+posiadacz bomby odpada, a pozostali aktywni gracze dostają po punkcie.
+W grze sieciowej steruj joystickiem na telefonie.
+
+Wybierz **Spacja → E → Spacja**, żeby zagrać w Falling Floor. Po odliczaniu
+przejmij wybranego astronautę strzałkami. Zejdź z pomarańczowych pól w ciągu
+1,5 sekundy. Każda kolejna fala zostawia mniej miejsca. Przegrywasz też,
+jeśli wejdziesz w powstałą już dziurę. Wygrywa ostatni gracz na platformie.
+Jeżeli ostatni gracze spadną w tym samym kroku symulacji, każdy z nich
+otrzymuje punkt. W trybie sieciowym steruj joystickiem na telefonie.
+
+Wybierz **Spacja → B → Spacja**, żeby zagrać w Ponga do 3 punktów.
+Po odliczaniu przejmij paletkę strzałkami ↑ i ↓. Na [telefonie](screenshots/controller/pong.png)
+dotknij dowolnego miejsca na panelu na wysokości, na którą ma pojechać
+paletka. Przesuwaj kciuk w pionie, żeby śledzić piłkę. Biała kreska wskazuje
+cel, a kolorowa paletka pokazuje pozycję z serwera. Po podniesieniu palca
+paletka dojedzie do celu i tam zostanie.
+
+### Podium 3D i rewanż
+
+W demie po jednej rundzie zobaczysz [podium](screenshots/match/podium.png)
+z wynikami tej rundy. Skrót **P** w lobby pokazuje ceremonię z przykładową
+klasyfikacją. Po 4 sekundach **Spacja** rozpoczyna nowe głosowanie z tą
+samą załogą i zerowym wynikiem. **Esc** wraca od razu do lobby.
+
+W grze sieciowej podium pojawia się po zakończeniu meczu. Przy
+[remisie](screenshots/match/podium-tie.png) wszyscy liderzy dostają korony.
+Po 4 sekundach gospodarz może wybrać na telefonie **Play Again**.
+Wracacie do lobby z tą samą liczbą rund i gotowym gospodarzem. Gdy
+pozostali potwierdzą gotowość, rozpoczyna się głosowanie. **Back to Lobby**
+lub upływ 15 sekund od początku ceremonii przywraca lobby bez gotowości.
+F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
+
+W trybie sieciowym zeskanuj QR z telefonu w tej samej sieci. Adres można
+ustawić przez `CONTROLLER_IP=192.168.0.113 make run-3d`.
+Porty i wymagania dla NAT opisano niżej. Nie uruchamiaj dwóch serwerów naraz.
+
+Przy wolnym renderowaniu w WSL (llvmpipe) można użyć Godota dla Windows
+z backendem w WSL. Uruchom z projektu na dysku Windows w domyślnej
+dystrybucji WSL. Wskaż ścieżkę do programu przez `GODOT` lub zapisz ją
+w lokalnym, ignorowanym pliku `.cosmic.mk`, np.
+
+```make
+GODOT ?= /mnt/c/Tools/Godot_v4.5.1-stable_win64_console.exe
+```
+
+Godot pobiera ramki STATE z portu 6000. QR generuje interpreter Pythona
+wybrany przez Make (w konfiguracji mieszanej przez wsl.exe).
+Scena powstaje w czasie działania. Otwórz `godot/project.godot` i użyj F5
+z działającym bridge lub ustaw argumenty projektu `--demo`.
+Modele są proceduralne. Krój Exo 2 jest objęty [licencją OFL](godot/OFL.txt).
+Teksturę mgławicy wygenerowano za pomocą ImageGen.
+
+Do testu głosowania i ekranów meczu służy `make check-match`.
+Do pomiaru bez limitu 60 FPS służy `make benchmark-3d`. Wyniki pojawiają
+się w terminalu, a kolejne obrazy w katalogu `captures/` są nadpisywane.
+Pomiar obejmuje rozruch w pierwszej próbce i czas zapisu poprzedniego
+obrazu w następnych próbkach.
+
+## Wersja Pygame
 
 Wieloosobowa, sieciowa gra imprezowa typu arkadowego, zbudowana w architekturze rozproszonej na potrzeby projektu z przedmiotu **Przetwarzanie Współbieżne i Rozproszone**. 
 
@@ -74,7 +174,7 @@ W WSL 2 z NAT użyj adresu LAN komputera z Windows. Żeby telefon mógł otworzy
 
 ## 🕹️ Mechanika Rozgrywki i Fazy Gry
 
-1. **Lobby.** Każdy gracz może wybrać kolor i minę figurki strzałkami w oknie **Edit figurine** na kontrolerze i zatwierdzić podgląd przyciskiem **Save**. Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5). Mecz zaczyna się automatycznie, gdy co najmniej dwie osoby są połączone i każda potwierdzi gotowość. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
+1. **Lobby.** Każdy gracz może wybrać kolor i minę figurki strzałkami w oknie **Edit astronaut** na kontrolerze i zatwierdzić podgląd przyciskiem **Save**. Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5). Mecz zaczyna się automatycznie, gdy co najmniej dwie osoby są połączone i każda potwierdzi gotowość. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
 2. **Głosowanie.** Przed każdą rundą gracze mają 10 sekund na wybór zbierania monet, Ponga, Hot Potato, Znikającej planszy lub losowania.
 3. **Minigra.** Plansza pojawia się przed startem i odlicza 3–2–1. Sterowanie i zegar gry ruszają po odliczeniu. Coins trwa 30 sekund, Pong toczy się do 3 punktów, a w Hot Potato gracze przekazują sobie bombę. W Znikającej planszy pomarańczowe, pękające kafelki odpadają. Wygrywa ostatnia osoba na planszy. Jeśli ostatni gracze spadną w tym samym momencie, remisują. Pary w Pongu zmieniają się w kolejnych rundach.
 4. **Wynik rundy.** Każdy zwycięzca dostaje po jednym punkcie do klasyfikacji sesji. Dotyczy to też remisów, graczy ze zwycięskiej drużyny w Pongu i ocalałych w Hot Potato. Po komunikacie o zwycięzcy tabela pokazuje przyrost punktów i przesuwa wiersze na nowe miejsca. Potem automatycznie rusza kolejne głosowanie lub podium.
@@ -93,6 +193,7 @@ Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8
 * `JOIN:<pin>:<name>` – Dołączenie do otwartego lobby. W pokoju jednocześnie może grać tylko jedna osoba o danym nicku. Klient TCP może też wysłać `JOIN:<name>`.
 * `RESUME:<pin>:<token>` – Odzyskanie dotychczasowego miejsca na podstawie prywatnego kodu przekazanego telefonowi przy dołączeniu.
 * `ACTION:<kierunki>` – Przesłanie intencji ruchu (np. `ACTION:U`, `ACTION:RD`). Obsługuje składowe: **L**eft, **R**ight, **U**p, **D**own.
+* `ACTION:pad=300` – Docelowa wysokość środka paletki Ponga od 44 do 556. Serwer przesuwa paletkę o maksymalnie 18 jednostek na krok symulacji. Wspólną paletką kieruje ostatnie polecenie drużyny.
 * `ROUNDS:<3/5/8>` – Ustawienie długości sesji przez gospodarza.
 * `READY:1` i `READY:0` – Potwierdzenie lub cofnięcie gotowości w lobby.
 * `AVATAR:<kolor>:<mina>` – Zapis obu ustawień figurki w lobby.
@@ -131,7 +232,7 @@ Pole `match` zawiera numer aktualnej rundy, limit rund, identyfikator gospodarza
   "coins": [
     {"x": 421, "y": 210}
   ],
-  "pong": {"bx": 400.0, "by": 300.0, "vx": 6.2, "vy": -2.1, "py0": 300.0, "py1": 300.0, "score0": 0, "score1": 0, "win": -1, "spd": 9.0}
+  "pong": {"bx": 400.0, "by": 300.0, "py0": 300.0, "py1": 300.0, "s0": 0, "s1": 0, "win": -1, "spd": 9.0}
 }
 ```
 

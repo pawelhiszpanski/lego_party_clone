@@ -1,0 +1,48 @@
+shader_type spatial;
+render_mode unshaded;
+uniform int mode;
+uniform vec3 tint : source_color;
+varying vec3 local;
+void vertex(){ local = VERTEX * 2.; }
+
+float hash(vec3 p){
+	p = fract(p*.1031);
+	p += dot(p,p.yzx+33.33);
+	return fract((p.x+p.y)*p.z);
+}
+float noise3(vec3 p){
+	vec3 i = floor(p), f = fract(p);
+	f = f*f*(3.-2.*f);
+	vec2 z = vec2(0.,1.);
+	return mix(mix(mix(hash(i),hash(i+z.yxx),f.x),mix(hash(i+z.xyx),hash(i+z.yyx),f.x),f.y),
+		mix(mix(hash(i+z.xxy),hash(i+z.yxy),f.x),mix(hash(i+z.xyy),hash(i+1.),f.x),f.y),f.z);
+}
+void fragment(){
+	vec3 p = normalize(local);
+	float h = noise3(p*3.)*.57+noise3(p*7.)*.28+noise3(p*19.)*.1+noise3(p*44.)*.05;
+	float bands = .5+.5*sin(29.*p.y+11.*h);
+	vec3 col = tint;
+	vec3 lava = vec3(0.);
+	if(mode==0){
+		col = mix(vec3(.82,.24,.055),vec3(1.,.93,.44),h*.6+bands*.4);
+		col += .14*smoothstep(.92,1.,bands);
+	}else if(mode==1){
+		col = mix(vec3(.04,.19,.68),vec3(.04,.88,.97),h);
+		col = mix(col,vec3(.84,.99,1.),smoothstep(.515,.56,h+.17*p.y*p.y));
+	}else if(mode==2){
+		float heat = 1.-smoothstep(.0,.064,abs(h-.5));
+		col = mix(vec3(.12,.035,.16),vec3(.84,.16,.09),heat+bands*.16);
+		lava = vec3(1.,.33,.012)*heat*heat;
+	}else if(mode==4){
+		vec2 cell = UV*vec2(24.,12.);
+		float tile = hash(vec3(floor(cell),.5));
+		vec2 edge = abs(fract(cell)-.5);
+		col = mix(vec3(.22,.08,.51),vec3(1.,.58,1.),tile);
+		lava = vec3(.32,.23,.7)*smoothstep(.44,.49,max(edge.x,edge.y));
+	}else{
+		col = mix(vec3(.04,.28,.61),vec3(.29,1.,.62),h*.7+.3*bands);
+	}
+	float light = smoothstep(-.55,.9,dot(NORMAL,normalize(vec3(-.6,.7,.42))));
+	float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
+	ALBEDO = mix(vec3(.045,.033,.15)+col*.15,col,light)+lava+(tint+.48)*rim;
+}

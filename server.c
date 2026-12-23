@@ -45,6 +45,7 @@
 #define PONG_PAD_H         88
 #define PONG_BALL_R        10
 #define PONG_PAD_SPEED     28
+#define PONG_TRACK_STEP    18.0f  /* units per simulation tick, independent of input rate */
 #define PONG_BALL_INIT     6.5f
 #define PONG_BALL_MAX      28.0f
 #define PONG_ACCEL         1.055f
@@ -88,6 +89,7 @@ typedef struct { float x, y; int active; } Coin;
 typedef struct {
     float bx, by, vx, vy;
     float py0, py1;
+    float target[2];
     int   score0, score1, winner;
     float speed;
 } PongState;
@@ -351,6 +353,8 @@ static void pong_reset_ball(int dir) {
 
 static void pong_init(void) {
     pong.py0 = pong.py1 = PONG_H / 2.0f;
+    pong.target[0] = pong.py0;
+    pong.target[1] = pong.py1;
     pong.score0 = pong.score1 = 0;
     pong.winner = -1;
     pong_reset_ball(1);
@@ -377,6 +381,10 @@ static void pong_bounce(float old_x, float old_y, float dy, float face,
 
 static void pong_tick(void) {
     if (pong.winner >= 0) return;
+    for (int team = 0; team < 2; team++) {
+        float *y = team ? &pong.py1 : &pong.py0;
+        *y += fmaxf(-PONG_TRACK_STEP, fminf(PONG_TRACK_STEP, pong.target[team] - *y));
+    }
 
     float old_x = pong.bx, old_y = pong.by, dy = pong.vy;
     pong.bx += pong.vx;
@@ -1097,10 +1105,19 @@ static void *connection_handler(void *arg) {
                     int team  = players[pid].team;
                     float *py = (team == 0) ? &pong.py0 : &pong.py1;
                     float half = PONG_PAD_H / 2.0f;
+                    if (team < 0 || team > 1) goto done;
+                    if (strncmp(payload, "pad=", 4) == 0) {
+                        char *end;
+                        float y = strtof(payload + 4, &end);
+                        if (end != payload + 4 && !*end && isfinite(y))
+                            pong.target[team] = fmaxf(half, fminf(PONG_H - half, y));
+                        goto done;
+                    }
                     if (strchr(payload,'U')) *py -= PONG_PAD_SPEED;
                     if (strchr(payload,'D')) *py += PONG_PAD_SPEED;
                     if (*py - half < 0)      *py = half;
                     if (*py + half > PONG_H) *py = PONG_H - half;
+                    pong.target[team] = *py;
                 }
 
             } else if (strcmp(line, "PING") == 0) {

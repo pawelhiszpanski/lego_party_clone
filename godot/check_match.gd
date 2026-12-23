@@ -1,0 +1,223 @@
+extends SceneTree
+
+var game
+var failed = false
+var images = {}
+
+func _initialize():
+	game = preload("res://lobby.gd").new()
+	game.demo = true
+	root.add_child(game)
+	run.call_deferred()
+
+func snap(title):
+	await process_frame
+	await RenderingServer.frame_post_draw
+	images[title] = root.get_texture().get_image()
+	print(title," phase ",game.phase," fps ",Engine.get_frames_per_second())
+
+func key(code):
+	var event = InputEventKey.new()
+	event.pressed = true
+	event.keycode = code
+	game._unhandled_key_input(event)
+
+func run():
+	await create_timer(.8).timeout
+	key(KEY_SPACE)
+	var demo = game.rehearsal
+	key(KEY_1)
+	key(KEY_E)
+	key(KEY_A)
+	key(KEY_2)
+	key(KEY_B)
+	key(KEY_3)
+	key(KEY_C)
+	key(KEY_4)
+	key(KEY_A)
+	await create_timer(2.).timeout
+	await snap("vote")
+	if demo.state.votes!=[0,1,2,0]:
+		push_error("Check failed: demo.state.votes!=[0,1,2,0]")
+		failed = true
+	key(KEY_SPACE)
+	await create_timer(1.3).timeout
+	await snap("countdown")
+	await create_timer(2.6).timeout
+	if not game.coins.lens.current or not game.coins.visible:
+		push_error("Check failed: not game.coins.lens.current or not game.coins.visible")
+		failed = true
+	var actor = game.coins.crew[3]
+	var before = actor.position
+	Input.action_press("ui_right")
+	await create_timer(.21).timeout
+	Input.action_release("ui_right")
+	if actor.position.x<=before.x:
+		push_error("Check failed: actor.position.x<=before.x")
+		failed = true
+	await snap("pickup")
+	await create_timer(2.).timeout
+	await snap("coins")
+	if not demo.state.players.any(func(p): return p.score>0):
+		push_error("Check failed: not demo.state.players.any(func(p): return p.score>0)")
+		failed = true
+	demo.elapsed = 32.99
+	await process_frame
+	await process_frame
+	if demo.state.phase!=4 or demo.state.match.standings[0].points!=1:
+		push_error("Check failed: demo.state.phase!=4 or demo.state.match.standings[0].points!=1")
+		failed = true
+	await create_timer(.32).timeout
+	await snap("victory")
+	demo.elapsed = 2.
+	await snap("coin-results")
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
+	key(KEY_C)
+	key(KEY_SPACE)
+	demo.elapsed = 3.
+	await create_timer(.76).timeout
+	await snap("Hot Potato")
+	if not game.potato.lens.current or game.coins.visible:
+		push_error("Check failed: not game.potato.lens.current or game.coins.visible")
+		failed = true
+	var first = demo.state.bomb.holder
+	var timeout = 0.
+	while first==demo.state.bomb.holder and timeout<6.:
+		await create_timer(.05).timeout
+		timeout += .05
+	if first==demo.state.bomb.holder or game.potato.flight>=1.:
+		push_error("Check failed: first==demo.state.bomb.holder or game.potato.flight>=1.")
+		failed = true
+	await create_timer(.08).timeout
+	await snap("transfer")
+	demo.elapsed = 3.+demo.fuse_seconds-.6
+	await create_timer(.12).timeout
+	await snap("danger")
+	await create_timer(.73).timeout
+	await snap("blast")
+	if demo.state.phase!=4 or demo.state.result.winners.size()!=3:
+		push_error("Check failed: demo.state.phase!=4 or demo.state.result.winners.size()!=3")
+		failed = true
+	await create_timer(.87).timeout
+	await snap("survivors")
+	await create_timer(.7).timeout
+	await snap("bomb-results")
+	if game.potato.visible:
+		push_error("Check failed: game.potato.visible")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
+	key(KEY_E)
+	key(KEY_SPACE)
+	demo.elapsed = 3.
+	Input.action_press("ui_left")
+	await create_timer(.17).timeout
+	Input.action_release("ui_left")
+	if demo.state.players[3].x>=750:
+		push_error("Check failed: demo.state.players[3].x>=750")
+		failed = true
+	demo.controlled = -1
+	await create_timer(2.25).timeout
+	await snap("Falling Floor")
+	if not game.platforms.lens.current or demo.state.floor.tiles.count("w")!=17:
+		push_error("Check failed: not game.platforms.lens.current or demo.state.floor.tiles.count(\"w\")!=17")
+		failed = true
+	await create_timer(.89).timeout
+	await snap("collapse")
+	if demo.state.floor.tiles.count("x")!=17:
+		push_error("Check failed: demo.state.floor.tiles.count(\"x\")!=17")
+		failed = true
+	await create_timer(1.38).timeout
+	await snap("island")
+	# Force a simultaneous fall on the same tick, then verify the tie.
+	for p in demo.state.players:
+		p.x = 50
+		p.y = 50
+	demo.state.floor.tiles[0] = "x"
+	demo.state.floor.alive = 15
+	await create_timer(.23).timeout
+	await snap("fall")
+	if demo.state.phase!=4 or demo.state.result.winners.size()!=4:
+		push_error("Check failed: demo.state.phase!=4 or demo.state.result.winners.size()!=4")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
+	key(KEY_B)
+	key(KEY_SPACE)
+	await create_timer(1.1).timeout
+	demo.elapsed = 3.
+	Input.action_press("ui_up")
+	await create_timer(.24).timeout
+	Input.action_release("ui_up")
+	if not game.pong.lens.current or demo.state.pong.py1>=300:
+		push_error("Check failed: not game.pong.lens.current or demo.state.pong.py1>=300")
+		failed = true
+	await create_timer(.67).timeout
+	await snap("Pong")
+	var pg = demo.state.pong
+	pg.bx = 759.
+	pg.by = pg.py1
+	demo.pong_demo.velocity = Vector2(8,0)
+	await create_timer(.07).timeout
+	if demo.pong_demo.velocity.x>=0:
+		push_error("Check failed: demo.pong_demo.velocity.x>=0")
+		failed = true
+	pg.s0 = 2
+	pg.bx = 781.
+	pg.by = 510.
+	demo.pong_demo.velocity = Vector2(8,0)
+	await create_timer(.19).timeout
+	await snap("goal")
+	if demo.state.phase!=4 or pg.win!=0 or pg.s0!=3:
+		push_error("Check failed: demo.state.phase!=4 or pg.win!=0 or pg.s0!=3")
+		failed = true
+	demo.state.phase = 7
+	demo.state.match.standings[1].active = false
+	await snap("offline")
+	demo.state.match.standings[1].active = true
+	demo.state.phase = 4
+	demo.elapsed = 0.
+	await snap("results")
+	demo.elapsed = 5.
+	await create_timer(.14).timeout
+	demo.elapsed = 4.3
+	await snap("podium-tie")
+	if not game.podium.lens.current or game.podium.stands.size()!=4 or not demo.state.match.lobby_ready:
+		push_error("Shared podium failed")
+		failed = true
+	key(KEY_SPACE)
+	await process_frame
+	if demo.state.phase!=1 or demo.state.match.standings[0].points!=0:
+		push_error("Rematch failed")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_P)
+	key(KEY_SPACE)
+	if demo.state.phase!=6:
+		push_error("Skipped ceremony before rematch unlock")
+		failed = true
+	await create_timer(1.95).timeout
+	await snap("reveal")
+	await create_timer(2.6).timeout
+	await snap("podium")
+	if game.podium.stands.size()!=3 or game.podium.stands[1].rank!=1:
+		push_error("Podium order failed")
+		failed = true
+	demo.elapsed = 15.
+	await snap("return")
+	if game.phase!=0 or not game.camera.current:
+		push_error("Check failed: game.phase!=0 or not game.camera.current")
+		failed = true
+	# Save after the simulation so PNG compression cannot stall the countdown.
+	var folder = ProjectSettings.globalize_path("res://../captures/")
+	DirAccess.make_dir_recursive_absolute(folder)
+	for title in images:
+		if images[title].save_png(folder.path_join(title+".png"))!=OK:
+			push_error("Check failed: images[title].save_png(folder.path_join(title+\".png\"))!=OK")
+			failed = true
+	quit(1 if failed else 0)

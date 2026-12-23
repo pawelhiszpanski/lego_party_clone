@@ -311,6 +311,11 @@ def index():
     return send_from_directory(STATIC_DIR, 'controller.html')
 
 
+@app.get('/fonts/exo.ttf')
+def controller_font():
+    return send_from_directory(os.path.join(app.root_path, 'godot'), 'Exo.ttf')
+
+
 @app.route('/room-status')
 def room_status():
     snapshot = _latest_display_state

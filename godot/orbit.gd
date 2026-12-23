@@ -1,0 +1,96 @@
+extends "res://parts.gd"
+
+# Display order follows the phone. The server indexes Random before Floor.
+const ORDER = [0,1,2,4,3]
+const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff"]
+const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor"]
+const PHASE_MODE = {2:0,3:1,5:2,8:4}
+const RULES = [
+	"Zbierz najwięcej monet w 30 sekund.",
+	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.",
+	"Dotknij rywala, żeby przekazać bombę przed wybuchem.",
+	"",
+	"Uciekaj z pomarańczowych pól. Przetrwaj do końca."
+]
+var lens = Camera3D.new()
+var worlds = {}
+var orbits = {}
+var balls = {}
+var sky
+var backdrop
+
+func build(texture):
+	position.x = 100
+	add_child(lens)
+	lens.fov = rad_to_deg(2*atan(.45))
+	lens.position.z = 10
+	sky = paint("8786b6",true)
+	sky.albedo_texture = texture
+	backdrop = shape(self,Vector3(0,0,-12),Vector3(38,21.4,1),sky,"plane")
+	for i in ORDER.size():
+		var mode = ORDER[i]
+		var color = Color(COLORS[mode])
+		var pivot = mount(self,Vector3((i-2)*3.02,.69,0))
+		worlds[mode] = pivot
+		var glow = shader_mat(preload("res://bloom.gdshader"))
+		glow.set_shader_parameter("tint",Color(color,.66))
+		shape(pivot,Vector3(0,0,-.8),Vector3(4.3,4.3,1),glow,"plane")
+		var mat = shader_mat(preload("res://world.gdshader"))
+		mat.set_shader_parameter("mode",mode)
+		mat.set_shader_parameter("tint",color)
+		var ball = shape(pivot,Vector3.ZERO,Vector3.ONE*2.08,mat,"shell")
+		ball.rotation.z = .24 if i%2 else -.32
+		balls[mode] = ball
+		var axis = mount(pivot,Vector3.ZERO)
+		axis.rotation = Vector3(.26,0,ball.rotation.z)
+		halo(axis,0,1.37,.009,paint(Color(color,.65),true))
+		var orbit = mount(axis,Vector3.ZERO)
+		orbits[mode] = orbit
+		var bright = paint(color,true)
+		match mode:
+			0:
+				for j in 7:
+					var spin = mount(orbit,Vector3.ZERO)
+					spin.rotation.y = TAU*j/7
+					var coin = mount(spin,Vector3(0,0,1.37))
+					coin.rotation.x = 1.15
+					disc(coin,0,.25,.07,bright)
+					halo(coin,.04,.09,.014,paint("fff9ad",true))
+			1:
+				for side in [-1,1]:
+					box(pivot,Vector3(1.19*side,side*.26,0),Vector3(.095,.58,.13),bright)
+				shape(orbit,Vector3(0,0,1.37),Vector3.ONE*.2,paint("ffffff",true))
+			2,4:
+				for j in 13:
+					var a = j*TAU/13
+					var debris = box(orbit,Vector3(sin(a)*1.37,0,cos(a)*1.37),Vector3.ONE*(.06+j%4*.035),bright if j%3 else "704380")
+					debris.rotation = Vector3(a,a*.45,a)
+			3:
+				halo(axis,0,1.25,.025,bright)
+				var mark = Label3D.new()
+				mark.text = "?"
+				mark.font_size = 180
+				mark.pixel_size = .008
+				mark.outline_size = 14
+				mark.outline_modulate = Color("143466")
+				pivot.add_child(mark)
+				mark.position = Vector3(-.69,-.075,1.10)
+	lens.current = false
+
+func move(t,state):
+	var focus = int(state.last_game)
+	var zoom = 0.
+	if state.phase != 1 and state.countdown_ticks > 0:
+		zoom = smoothstep(0.,1.,(180.-state.countdown_ticks)/53.)
+	var voting = state.phase == 1
+	for mode in ORDER:
+		var w = worlds[mode]
+		w.visible = voting or (mode==focus and state.countdown_ticks>0)
+		w.position.y = .69+.065*sin(t*1.6+mode)
+		w.scale = Vector3.ONE*(.93+.022*state.votes.count(mode) if voting else 1.)
+		balls[mode].rotation.y = t*.21+mode
+		orbits[mode].rotation.y = t*.65+mode
+	var target = worlds.get(focus,worlds[0]).position
+	lens.position = Vector3(target.x*zoom,target.y*zoom,10.-6.15*zoom)
+	backdrop.position.x = lens.position.x
+	sky.albedo_color = Color("8989bd") if voting else Color("626197")
