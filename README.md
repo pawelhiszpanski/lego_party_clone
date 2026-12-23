@@ -1,264 +1,233 @@
-# COSMIC PARTY
+# Cosmic Party
 
-[Plan kolejnych etapów](PLAN.md) · [Podglądy kontrolera](screenshots/controller)
+A local multiplayer party game for **2–4 players**. Put the game on a TV or monitor, scan the lobby QR code, and use your phone as a controller. Everyone plays on the same screen. No mobile app is required.
 
-## Lobby, głosowanie 3D i ekran rozgrywki w Godot 4
+[Quick start](#quick-start) · [Play over Wi-Fi](#play-over-wi-fi) · [Minigames](#minigames) · [Architecture](#architecture) · [Protocol](#protocol) · [Testing](#testing-and-performance)
 
-Po starcie z lobby wybierz planetę na telefonie. Masz 10 sekund na zmianę głosu.
-Kolejność jest taka sama jak na kontrolerze — A Coins, B Pong, C Hot Potato,
-E Falling Floor i D Random. Remisy i losowanie rozstrzyga serwer C.
-Po zbliżeniu kamery zobaczysz zasady i odliczanie. Coins ma przestrzenną
-arenę z astronautami i obracającymi się monetami. W Hot Potato 3D bomba
-przeskakuje między astronautami na pokładzie reaktora. W Falling Floor 3D
-pęka i spada 48 platform nad kosmiczną przepaścią. W [Pongu 3D](screenshots/match/pong.png)
-świetlna smuga pokazuje tor piłki, a po obu stronach kortu widać składy
-i wynik drużyn. Gry mają wspólny interfejs i klasyfikację.
-Wersja Pygame nadal działa przez `make run`.
+![Four players voting for a minigame in the Godot display](screenshots/match/vote.png)
 
-Uruchom w katalogu projektu pod Linuksem lub w Ubuntu w WSL.
-Wersja testowana to Godot 4.5.1 Standard, renderer Compatibility.
-Make szuka programu w `~/.local/bin/godot`, następnie w PATH.
+Cosmic Party was built for a **Concurrent and Distributed Processing** course. The Godot 4 display and the original Pygame display share the same C game server, Python bridge, and [browser controllers](screenshots/controller/). The Godot display uses Polish text and the phone interface is in English.
+
+## Quick start
+
+Run commands from the repository root on Linux or Ubuntu under WSL. For the offline demo, you only need Make and Godot. The project was tested with **Godot 4.5.1 Standard** using the Compatibility renderer.
 
 ```bash
 make demo-3d
-# albo po instalacji zależności opisanych niżej
-make run-3d
 ```
 
-Demo uruchamia cztery postacie bez serwera. Klawisze 1–4 usuwają lub dodają
-postać i wybierają platformę. Tab przełącza wybór (złota ramka).
-R zmienia gotowość, C kolor, F minę, a spacja uruchamia skok i głosowanie.
-Podczas głosowania wybierz gracza klawiszem 1–4, potem zagłosuj literą A–E.
-Spacja kończy głosowanie wcześniej. Wybierz **Spacja → A → Spacja**, aby
-rozegrać 30 sekund Coins. Po odliczaniu przejmij strzałkami ostatnio
-wybranego astronautę. Pozostałe postacie same biegną do najbliższej monety.
-Zwycięża gracz z najwyższym wynikiem. Przy remisie każdy ze zwycięzców
-dostaje punkt.
+Press **Space → A → Space** to start Coins. After the countdown, use the arrow keys to take control of the selected astronaut. The others chase the nearest coins. To preview the victory ceremony immediately, press **P** in the lobby.
 
-Wybierz **Spacja → C → Spacja**, żeby zagrać w Hot Potato. Zostaw w lobby
-co najmniej dwie postacie. Po odliczaniu strzałki przejmują wybranego gracza.
-Z bombą podbiegnij do rywala. Pierścień wyznacza zasięg przekazania.
-Po 1,5 sekundy trzymania bomba automatycznie przechodzi do najbliższego
-rywala w zasięgu. Przekazanie nie resetuje zegara. Po 15–30 sekundach
-posiadacz bomby odpada, a pozostali aktywni gracze dostają po punkcie.
-W grze sieciowej steruj joystickiem na telefonie.
+| Where | Keys | Action |
+| --- | --- | --- |
+| Lobby | **1–4** | Add or remove an astronaut and select that platform. The demo starts with four astronauts. |
+| Lobby | **Tab** | Move the gold selection frame. |
+| Lobby | **R**, **C**, **F** | Toggle readiness, cycle suit colors, or change facial expression, respectively. |
+| Lobby | **Space** | Launch the crew and open voting. |
+| Voting | **1–4**, then **A–E** | Choose a player and cast their vote. Press **Space** to finish voting early. |
+| Arena | **Arrow keys** | Move the last selected player. Use **↑** and **↓** for Pong. |
+| Podium | **Space** | After four seconds, start a new vote with the same crew and reset scores. |
+| Any demo scene | **Esc** | Return to the lobby. |
 
-Wybierz **Spacja → E → Spacja**, żeby zagrać w Falling Floor. Po odliczaniu
-przejmij wybranego astronautę strzałkami. Zejdź z pomarańczowych pól w ciągu
-1,5 sekundy. Każda kolejna fala zostawia mniej miejsca. Przegrywasz też,
-jeśli wejdziesz w powstałą już dziurę. Wygrywa ostatni gracz na platformie.
-Jeżeli ostatni gracze spadną w tym samym kroku symulacji, każdy z nich
-otrzymuje punkt. W trybie sieciowym steruj joystickiem na telefonie.
+The demo runs one round before showing the podium. Keep at least two astronauts in the lobby for Hot Potato. In either Godot mode, **F11** toggles fullscreen. Close the window to quit.
 
-Wybierz **Spacja → B → Spacja**, żeby zagrać w Ponga do 3 punktów.
-Po odliczaniu przejmij paletkę strzałkami ↑ i ↓. Na [telefonie](screenshots/controller/pong.png)
-dotknij dowolnego miejsca na panelu na wysokości, na którą ma pojechać
-paletka. Przesuwaj kciuk w pionie, żeby śledzić piłkę. Biała kreska wskazuje
-cel, a kolorowa paletka pokazuje pozycję z serwera. Po podniesieniu palca
-paletka dojedzie do celu i tam zostanie.
+Make looks for Godot at `~/.local/bin/godot`, then on `PATH`. To use another executable, run `make demo-3d GODOT=/path/to/godot`. For Windows rendering with a WSL backend, see [Windows and WSL](#windows-and-wsl).
 
-### Podium 3D i rewanż
+## Play over Wi-Fi
 
-W demie po jednej rundzie zobaczysz [podium](screenshots/match/podium.png)
-z wynikami tej rundy. Skrót **P** w lobby pokazuje ceremonię z przykładową
-klasyfikacją. Po 4 sekundach **Spacja** rozpoczyna nowe głosowanie z tą
-samą załogą i zerowym wynikiem. **Esc** wraca od razu do lobby.
+### Install the backend
 
-W grze sieciowej podium pojawia się po zakończeniu meczu. Przy
-[remisie](screenshots/match/podium-tie.png) wszyscy liderzy dostają korony.
-Po 4 sekundach gospodarz może wybrać na telefonie **Play Again**.
-Wracacie do lobby z tą samą liczbą rund i gotowym gospodarzem. Gdy
-pozostali potwierdzą gotowość, rozpoczyna się głosowanie. **Back to Lobby**
-lub upływ 15 sekund od początku ceremonii przywraca lobby bez gotowości.
-F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
+You need Make, GCC with POSIX threads (`pthread`) and the math library (`-lm`), and Python 3.10 or later. Try Python 3.12 if a Pygame wheel is unavailable for your Python version.
 
-W trybie sieciowym zeskanuj QR z telefonu w tej samej sieci. Adres można
-ustawić przez `CONTROLLER_IP=192.168.0.113 make run-3d`.
-Porty i wymagania dla NAT opisano niżej. Nie uruchamiaj dwóch serwerów naraz.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
 
-Przy wolnym renderowaniu w WSL (llvmpipe) można użyć Godota dla Windows
-z backendem w WSL. Uruchom z projektu na dysku Windows w domyślnej
-dystrybucji WSL. Wskaż ścieżkę do programu przez `GODOT` lub zapisz ją
-w lokalnym, ignorowanym pliku `.cosmic.mk`, np.
+### Start one display
+
+| Command | What it starts |
+| --- | --- |
+| `make run-3d` | C server, Python bridge, and the Godot 3D display |
+| `make run` | The same backend with the Pygame display |
+| `make` | Builds the C server only |
+
+Both launchers build the server if needed. Run only one launcher at a time. Close the display window or press **Ctrl+C** in the terminal to stop the session.
+
+Make checks the active virtual environment, `./.venv`, `./venv`, and `~/.venvs/lego-party` in that order, then falls back to `python3`. Override the interpreter with `make run-3d PYTHON=/path/to/venv/bin/python`.
+
+To run the components separately, build with `make`, then run `python3 bridge.py` and `python3 game_display.py` in separate terminals with the virtual environment active. The bridge starts the C server. For Godot, open [godot/project.godot](godot/project.godot) and press **F5** with the bridge running, or pass `--demo` as a user argument for offline play. The scenes are built at runtime.
+
+### Join a room
+
+1. Connect the phones to the same local network as the host computer.
+2. Scan the lobby QR code to fill in the room PIN automatically. Alternatively, open the controller URL shown in the lobby or terminal and enter the PIN.
+3. Pick a unique name and tap **Join Game**. Use **Edit astronaut** to choose a suit color and facial expression, then tap **Save**.
+4. The first player is the host and chooses **3, 5, or 8 rounds**. The default is 5. The match starts when at least two players are connected and everyone is ready.
+
+On the join screen, **Watch** opens a spectator view with the room PIN. **Practice** starts a local 30-second coin challenge on a phone or computer.
+
+### If the phone cannot connect
+
+The bridge normally picks the IPv4 address associated with the default route. If it picks a VPN or WSL address, or there is no default route, supply the computer's LAN address. Replace the example address with one reachable from the phones.
+
+```bash
+CONTROLLER_IP=192.168.0.113 make run-3d
+# For Pygame, use this instead
+CONTROLLER_IP=192.168.0.113 make run
+```
+
+### Windows and WSL
+
+- With WSL 2 in NAT mode, use the Windows host's LAN address for `CONTROLLER_IP`. Forward TCP port **8080** from Windows to WSL and allow inbound connections on that port from the local network. Setting the advertised address alone does not forward traffic.
+- If WSL uses software rendering (`llvmpipe`), run the Windows Godot executable with the backend in WSL. Keep the project on a Windows drive and run Make from your default WSL distribution.
+- Set `GODOT` on the command line or add the following line to the local, Git-ignored `.cosmic.mk`. Adjust the path to your installation.
 
 ```make
 GODOT ?= /mnt/c/Tools/Godot_v4.5.1-stable_win64_console.exe
 ```
 
-Godot pobiera ramki STATE z portu 6000. QR generuje interpreter Pythona
-wybrany przez Make (w konfiguracji mieszanej przez wsl.exe).
-Scena powstaje w czasie działania. Otwórz `godot/project.godot` i użyj F5
-z działającym bridge lub ustaw argumenty projektu `--demo`.
-Modele są proceduralne. Krój Exo 2 jest objęty [licencją OFL](godot/OFL.txt).
-Teksturę mgławicy wygenerowano za pomocą ImageGen.
+The launcher passes the selected Python interpreter to Godot for QR code generation. When running the Windows executable from WSL, Godot invokes that interpreter through `wsl.exe`.
 
-Do testu głosowania i ekranów meczu służy `make check-match`.
-Do pomiaru bez limitu 60 FPS służy `make benchmark-3d`. Wyniki pojawiają
-się w terminalu, a kolejne obrazy w katalogu `captures/` są nadpisywane.
-Pomiar obejmuje rozruch w pierwszej próbce i czas zapisu poprzedniego
-obrazu w następnych próbkach.
+## Minigames
 
-## Wersja Pygame
+Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera zooms in, the rules appear, and the **3–2–1** countdown runs before the controls and game clock start.
 
-Wieloosobowa, sieciowa gra imprezowa typu arkadowego, zbudowana w architekturze rozproszonej na potrzeby projektu z przedmiotu **Przetwarzanie Współbieżne i Rozproszone**. 
+The table follows the order on the phone. To try any option in the demo, press **Space**, its letter, then **Space** again.
 
-Rozgrywka opiera się na koncepcji wspólnego ekranu (np. telewizor/monitor z uruchomionym modułem graficznym), gdzie sterowanie postaciami odbywa się asynchronicznie za pomocą smartfonów połączonych z lokalną siecią bez konieczności instalowania zewnętrznych aplikacji.
+| Vote | Game | How to play |
+| --- | --- | --- |
+| **A** | [Coins](screenshots/match/coins.png) | Steer with the joystick and collect as many spinning coins as possible in **30 seconds**. The highest score wins. |
+| **B** | [Pong](screenshots/match/pong.png) | Follow the ball's light trail and defend your side. The first team to **3 goals** wins. Team lineups and scores flank the court. Pairings rotate across Pong rounds. |
+| **C** | [Hot Potato](screenshots/match/Hot%20Potato.png) | Chase another player with the joystick. After **1.5 seconds** of holding the bomb, you automatically pass it to the nearest opponent inside the ring. Passing leaves the **15–30 second** fuse running. The holder is eliminated when it explodes. |
+| **E** | [Falling Floor](screenshots/match/Falling%20Floor.png) | Use the joystick to stay on an **8 × 6** platform grid. You have **1.5 seconds** to leave orange, cracking tiles. More tiles fall each wave. Stepping into an existing hole also eliminates you. The last player standing wins. |
+| **D** | Random | The server picks one of the four games. |
 
----
+**[Pong touch controls](screenshots/controller/pong.png)** let you tap anywhere across the panel at the height you want, or slide vertically to track the ball. The white line marks your target. The colored paddle shows the server position. Lift your finger and the paddle finishes moving to its target, then stays there. Teammates share a paddle, so the latest command determines its target.
 
-## 📐 Architektura Systemu
+### Scoring and reconnecting
 
-System działa w architekturze hybrydowej, łącząc wysokowydajny serwer dedykowany (C), warstwę translacji protokołów (Python WebSockets) oraz klientów renderujących.
+Each round winner earns **one match point**. This includes all tied leaders in Coins, all members of the winning Pong team, and every Hot Potato survivor. If the last players in Falling Floor fall on the same simulation tick, they share the win. The [round results](screenshots/match/results.png) show the points gained and the updated standings before the next vote or podium.
+
+Once a match starts, the roster is locked. Reopen or refresh the same browser tab to reclaim a disconnected player's spot. If the host leaves, another connected player takes over. If there are too few players to continue, the server waits up to **30 seconds** for players to return, then ends the match using the results so far.
+
+### Podium and rematches
+
+![Victory ceremony with three astronauts and the final standings](screenshots/match/podium.png)
+
+The podium rises from third place to first. Players with equal scores share a rank, and [every tied champion gets a crown](screenshots/match/podium-tie.png). **Download Session Card** saves the final standings as a PNG.
+
+After **4 seconds**, the host can choose [Play Again](screenshots/controller/rematch.png) if at least two players are connected. This keeps the match length, resets scores, and marks the host ready in the lobby. The next vote starts once everyone else confirms. **Back to Lobby** clears everyone's ready status. The lobby also reopens automatically **15 seconds** after the ceremony starts.
+
+## Architecture
 
 ```text
-Telefony ─── HTTP / WebSocket (8080) ──► bridge.py ── TCP (15001) ──► server.c
-                                             ▲
-                                             │ TCP (6000)
-                                       game_display.py
+Phone browsers   <── HTTP / WebSocket :8080 ──> bridge.py <── TCP :15001 ──> server.c
+                                                   │
+                                             TCP :6000
+                                                   │
+                                     Godot 4 or Pygame display
 ```
 
-### Komponenty Systemu
+| Component | Responsibility |
+| --- | --- |
+| [server.c](server.c) | Multithreaded C server. Owns the match state machine, timers, movement, collisions, teams, and scoring. |
+| [bridge.py](bridge.py) | Python, Flask, and Flask-Sock. Launches the server, serves the controller, relays WebSocket messages to TCP, and adds `controller_url` to display snapshots. |
+| [godot/](godot/) | Godot 4 scenes, procedural models, shaders, match HUD, offline demo, and display client. |
+| [game_display.py](game_display.py) and [display/](display/) | Pygame entry point, network client, and 2D renderers. |
+| [static/](static/) | [Controller](static/controller.html), [styles](static/controller.css), and [practice and spectator modes](static/activities.js). |
+| [Makefile](Makefile), [run_game.py](run_game.py), [requirements.txt](requirements.txt) | Build targets, process management, and Python dependencies. |
+| [.gitignore](.gitignore) | Keeps local environments, build artifacts, machine-specific settings, and test captures out of Git. |
 
-|            Komponent          |   Język  |                                     Rola w architekturze                                                 |
-| ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| **`server.c`**                | C        | Autorytarny serwer gry. Zarządza maszyną stanów, współbieżną obsługą klientów, fizyką i synchronizacją.  |
-| **`bridge.py`**               | Python   | Serwer HTTP oraz asynchroniczny translator protokołów (Full-Duplex Relay: WebSockets ↔ TCP).             |
-| **`game_display.py`**         | Python   | Klient renderujący. Pobiera stan gry i wyświetla główną planszę (Pygame, ~60 FPS).                       |
-| **`static/controller.html`**  | HTML/JS  | Lekki interfejs kontrolera uruchamiany w przeglądarce mobilnej (Web-based D-pad).                        |
+### Concurrency and networking
 
----
+- **Shared state.** The server uses a POSIX mutex to coordinate the simulation loop and client threads when reading or changing shared game data.
+- **Input and authority.** Phones send movement commands and paddle targets. The server computes positions and awards points. Clients receive state snapshots that include player and coin coordinates.
+- **Rendering.** The server targets 60 simulation ticks per second. The displays render independently. Pygame smooths Pong ball and paddle positions between updates. Godot retains the most recent complete frame when several arrive together.
+- **Connection loss.** The controller sends a heartbeat every 3 seconds. The server marks a player inactive after more than 8 seconds without a `PING` or `ACTION`. A private token lets the player reclaim their seat during a match.
+- **Network scope.** Phones use port 8080. The display relay listens on `127.0.0.1:6000`. The bridge connects to the game server locally on port 15001, but the C server binds to all IPv4 interfaces. Keep that port off public networks. Direct TCP clients can join without a PIN.
 
-## ⚙️ Wymagania systemowe
+## Protocol
 
-* **Kompilator:** GCC z pełną obsługą wątków POSIX (`pthread`) oraz biblioteki matematycznej (`-lm`).
-* **Środowisko:** Python 3.10 lub nowszy. Jeśli dla wersji systemowej brakuje gotowej paczki Pygame, użyj Pythona 3.12.
+TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends each command as a WebSocket message to `/ws`, and the bridge adds the TCP newline. The port numbers above apply when starting the game through the bridge.
 
-Instalacja pakietów w środowisku wirtualnym:
-```bash
-python3 -m venv venv
-source venv/bin/activate
-python3 -m pip install -r requirements.txt
-```
+### Client to server
 
----
+| Message | Meaning |
+| --- | --- |
+| `JOIN:<pin>:<name>` | Join an open lobby with a unique name. The C server also accepts `JOIN:<name>`. |
+| `RESUME:<pin>:<token>` | Recover a player session using its private return token. |
+| `ROUNDS:3`, `ROUNDS:5`, `ROUNDS:8` | Set the match length in the lobby. Host only. |
+| `READY:1`, `READY:0` | Set or cancel readiness. |
+| `AVATAR:<color>:<face>` | Save both astronaut settings in the lobby. Individual `COLOR:<color>` and `FACE:<face>` commands are also supported. |
+| `VOTE:<letter>` | Cast or change a vote. A = Coins, B = Pong, C = Hot Potato, D = Random, E = Falling Floor. |
+| `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, or Falling Floor. |
+| `ACTION:<directions>` | Send directional input using L, R, U, or D, for example `ACTION:U` or `ACTION:RD`. |
+| `ACTION:pad=300` | Target the center of the Pong paddle. The server clamps the vertical target to 44–556 and moves up to 18 units per tick toward it. |
+| `REMATCH` | Return to the lobby with the host ready. Requires the host, at least two connected players, and four seconds on the podium. |
+| `LOBBY` | Return everyone to the lobby without marking anyone ready. Host only, after the same four-second delay. |
+| `PING` | Send a heartbeat. |
+| `DISPLAY` | Register a display with the C server. The bridge handles this for connections to port 6000. |
 
-## 🚀 Instalacja i Uruchomienie
+### Server to client
 
-### Uruchomienie gry w Linuksie lub WSL
+| Message | Meaning |
+| --- | --- |
+| `TOKEN:<token>` | Private return token sent before the join or reconnect confirmation. |
+| `WELCOME:<id>` | Assigned player ID, from 0 to 3. |
+| `RECONNECT:<id>` | Confirmation that the player has reclaimed their seat. |
+| `AVATAR_SAVED`, `AVATAR_ERROR:<message>` | Result of an avatar update. |
+| `DISPLAY_OK` | Display registration confirmed. |
+| `PONG` | Heartbeat reply. |
+| `ERROR:<message>` | Request failed, for example because the room is full. |
+| `STATE:<json>` | Game snapshot broadcast each simulation tick, roughly every 16.7 ms. |
 
-Po zainstalowaniu zależności, w głównym katalogu projektu wpisz:
+The bridge also sends `ROOM:<pin>` to the phone before forwarding `WELCOME` or `RECONNECT`.
 
-```bash
-make run
-```
+### Reading a state snapshot
 
-Polecenie w razie potrzeby skompiluje serwer C, uruchomi bridge i otworzy okno Pygame. Adres kontrolera pojawi się w terminalu oraz w lobby. Zamknij okno lub naciśnij `Ctrl+C`, żeby zatrzymać grę.
+`phase` identifies the current screen or game. The vote codes inside `votes` and the game IDs in `last_game` use a separate numbering scheme.
 
-`make run` używa aktywnego środowiska wirtualnego, `./.venv`, `./venv` albo `~/.venvs/lego-party`, jeśli któreś z nich jest dostępne. W pozostałych przypadkach używa `python3`. Gdy środowisko jest w innym miejscu, możesz wskazać interpreter poleceniem `make run PYTHON=/ścieżka/do/venv/bin/python`.
+| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor |
 
-Do samej kompilacji użyj `make`. Jeśli potrzebujesz uruchomić komponenty osobno, po kompilacji uruchom `python3 bridge.py` i `python3 game_display.py` w osobnych terminalach z aktywnym środowiskiem.
+- `votes` has one entry per player slot. A–E map to 0–4, and `-1` means no vote. `va` through `ve` are vote totals. Random resolves to a playable game before `last_game` is set.
+- `match` holds the host ID, current round, round limit, completed rounds, and standings. Use `match.standings[].points` for match points and `players[].score` for the individual round score.
+- `result.winners` lists the round winners by name. `result.eliminated` names the player holding the bomb when it exploded, or is `null`. `pong.win` identifies the winning team, or `-1` while the outcome is undecided.
 
-### Dołączanie do rozgrywki
+Example of a **partial** JSON payload during voting, with the `STATE:` prefix and unrelated fields omitted.
 
-Podłącz telefon do tej samej sieci lokalnej co komputer i zeskanuj kod QR widoczny w lobby. Kontroler uzupełni PIN automatycznie. Jeśli wpisujesz adres w przeglądarce ręcznie, użyj adresu i PIN-u widocznych w lobby.
-
-Bridge domyślnie wybiera adres IPv4 interfejsu używanego przez trasę domyślną. Jeśli wybrał adres VPN lub wirtualnego interfejsu WSL albo sieć nie ma trasy domyślnej, podaj adres osiągalny z telefonu:
-
-```bash
-CONTROLLER_IP=192.168.0.113 make run
-```
-
-W WSL 2 z NAT użyj adresu LAN komputera z Windows. Żeby telefon mógł otworzyć kontroler, przekieruj port TCP 8080 z Windows do WSL i dopuść połączenia przychodzące na ten port w zaporze Windows.
-
----
-
-## 🕹️ Mechanika Rozgrywki i Fazy Gry
-
-1. **Lobby.** Każdy gracz może wybrać kolor i minę figurki strzałkami w oknie **Edit astronaut** na kontrolerze i zatwierdzić podgląd przyciskiem **Save**. Pierwszy gracz zostaje gospodarzem. Wybiera 3, 5 lub 8 rund (domyślnie 5). Mecz zaczyna się automatycznie, gdy co najmniej dwie osoby są połączone i każda potwierdzi gotowość. Jeśli się rozłączy, rolę przejmuje jeden z obecnych graczy.
-2. **Głosowanie.** Przed każdą rundą gracze mają 10 sekund na wybór zbierania monet, Ponga, Hot Potato, Znikającej planszy lub losowania.
-3. **Minigra.** Plansza pojawia się przed startem i odlicza 3–2–1. Sterowanie i zegar gry ruszają po odliczeniu. Coins trwa 30 sekund, Pong toczy się do 3 punktów, a w Hot Potato gracze przekazują sobie bombę. W Znikającej planszy pomarańczowe, pękające kafelki odpadają. Wygrywa ostatnia osoba na planszy. Jeśli ostatni gracze spadną w tym samym momencie, remisują. Pary w Pongu zmieniają się w kolejnych rundach.
-4. **Wynik rundy.** Każdy zwycięzca dostaje po jednym punkcie do klasyfikacji sesji. Dotyczy to też remisów, graczy ze zwycięskiej drużyny w Pongu i ocalałych w Hot Potato. Po komunikacie o zwycięzcy tabela pokazuje przyrost punktów i przesuwa wiersze na nowe miejsca. Potem automatycznie rusza kolejne głosowanie lub podium.
-5. **Powrót po rozłączeniu.** Skład sesji jest zamknięty. Telefon może odzyskać swoje miejsce po rozłączeniu lub odświeżeniu tej samej karty. Jeśli brakuje graczy do wznowienia, sesja czeka do 30 sekund i w razie potrzeby kończy się z dotychczasowym wynikiem.
-6. **Podium.** Po ostatniej rundzie ekran odsłania miejsca od trzeciego do pierwszego. Gracze z równą liczbą punktów zajmują wspólne miejsce. Po animacji gospodarz może kliknąć **Play Again**, aby wrócić do lobby z tą samą liczbą rund i potwierdzić własną gotowość do rewanżu. Może też otworzyć lobby, które w przeciwnym razie otworzy się automatycznie.
-
-Na ekranie dołączania **Watch** otwiera podgląd rozgrywki po podaniu PIN-u. **Practice** uruchamia lokalny, 30-sekundowy trening zbierania monet na telefonie lub komputerze. Na podium **Download Session Card** zapisuje końcową klasyfikację jako obraz PNG.
-
----
-
-## 🛰️ Protokół Komunikacyjny (TCP, port 15001 przy uruchomieniu przez bridge)
-
-Wszystkie wiadomości przesyłane są asynchronicznie jako ciągi tekstowe UTF-8 zakończone znakiem nowej linii (`\n`).
-
-### Klient → Serwer
-* `JOIN:<pin>:<name>` – Dołączenie do otwartego lobby. W pokoju jednocześnie może grać tylko jedna osoba o danym nicku. Klient TCP może też wysłać `JOIN:<name>`.
-* `RESUME:<pin>:<token>` – Odzyskanie dotychczasowego miejsca na podstawie prywatnego kodu przekazanego telefonowi przy dołączeniu.
-* `ACTION:<kierunki>` – Przesłanie intencji ruchu (np. `ACTION:U`, `ACTION:RD`). Obsługuje składowe: **L**eft, **R**ight, **U**p, **D**own.
-* `ACTION:pad=300` – Docelowa wysokość środka paletki Ponga od 44 do 556. Serwer przesuwa paletkę o maksymalnie 18 jednostek na krok symulacji. Wspólną paletką kieruje ostatnie polecenie drużyny.
-* `ROUNDS:<3/5/8>` – Ustawienie długości sesji przez gospodarza.
-* `READY:1` i `READY:0` – Potwierdzenie lub cofnięcie gotowości w lobby.
-* `AVATAR:<kolor>:<mina>` – Zapis obu ustawień figurki w lobby.
-* `LOBBY` – Powrót do lobby z podium na polecenie gospodarza po animacji.
-* `REMATCH` – Zgłoszenie gotowości gospodarza do rewanżu z podium na polecenie gospodarza po animacji, gdy połączeni są co najmniej dwaj gracze.
-* `VOTE:<A/B/C/D/E>` – Oddanie głosu w fazie wyboru minigry. D oznacza losowanie, a E Znikającą planszę.
-* `PING` – Ramka kontrolna obecności klienta (Heartbeat send co 3s).
-* `DISPLAY` – Rejestracja dedykowanego klienta graficznego (Pygame).
-
-### Serwer → Klient
-* `WELCOME:<id>` – Potwierdzenie rejestracji w strukturach serwera, zwraca przydzielony ID (0-3).
-* `TOKEN:<token>` – Prywatny kod powrotu, wysyłany przed potwierdzeniem dołączenia.
-* `RECONNECT:<id>` – Potwierdzenie odzyskania miejsca, wyniku i drużyny w trwającej grze.
-* `DISPLAY_OK` – Potwierdzenie autoryzacji ekranu głównego.
-* `PONG` – Odpowiedź na ramkę żywotności.
-* `ERROR:<msg>` – Komunikat błędu (np. pełny serwer, gra w toku).
-* `STATE:<json_string>` – Pełny zrzut stanu gry wysyłany w pętli co ~16.6 ms (~60 TPS).
-
-Po zakończeniu rundy pole `result.winners` zawiera nicki wszystkich zwycięzców. `result.eliminated` zawiera nick gracza, na którym wybuchła bomba, albo `null`. Zwycięską drużynę Ponga wskazuje `pong.win`.
-
-Pole `match` zawiera numer aktualnej rundy, limit rund, identyfikator gospodarza i klasyfikację sesji. Dodatkowe fazy `6` i `7` oznaczają odpowiednio podium i oczekiwanie na powrót graczy.
-
-### Format ramki stanowej JSON (Przykład)
 ```json
 {
   "phase": 1,
   "time_left": 30,
-  "vote_left": 10,
+  "vote_left": 8,
   "last_game": 0,
+  "match": {"host": 0, "round": 1, "total": 5, "completed": 0},
   "result": {"winners": [], "eliminated": null},
-  "va": 1, "vb": 0, "vc": 1,
-  "votes": [0, -1, 2, -1],
+  "va": 1, "vb": 0, "vc": 1, "vd": 0, "ve": 0,
+  "votes": [0, 2, -1, -1],
   "players": [
-    {"id": 0, "name": "Pawel", "x": 80, "y": 100, "score": 0, "color": "red", "team": 0}
+    {"id": 0, "name": "Pawel", "x": 80, "y": 100, "score": 0, "color": "red", "face": "smile"},
+    {"id": 1, "name": "Nova", "x": 720, "y": 100, "score": 0, "color": "blue", "face": "wink"}
   ],
-  "coins": [
-    {"x": 421, "y": 210}
-  ],
-  "pong": {"bx": 400.0, "by": 300.0, "py0": 300.0, "py1": 300.0, "s0": 0, "s1": 0, "win": -1, "spd": 9.0}
+  "coins": []
 }
 ```
 
----
+During Coins, each active coin has an `x` and `y` position. During Pong, the `pong` object contains ball coordinates (`bx`, `by`), paddle centers (`py0`, `py1`), scores (`s0`, `s1`), speed (`spd`), and the winner (`win`).
 
-## 🔒 Rozwiązania Współbieżności i Problemów Sieciowych
+## Testing and performance
 
-| Zagrożenie / Problem | Zastosowane rozwiązanie |
-| :--- | :--- |
-| **Wyścigi (Race Conditions)** | Dostęp do krytycznych struktur danych (`players`, `coins`, `pong`) po stronie C jest w pełni izolowany za pomocą struktur blokad `pthread_mutex_t`. |
-| **Opóźnienia (Network Latency)** | Model **sztywnego autorytarnego serwera** (Server-Authoritative). Klienci mobilni przesyłają jedynie intencje wejściowe (`ACTION`), cała fizyka i detekcja kolizji obliczana jest centralnie na serwerze. |
-| **Zjawisko Jitteru** | Niezależny mechanizm taktowania pętli renderowania Pygame (~60 FPS) stosuje ciągłą interpolację liniową dla pozycji piłki i graczy, eliminując rwanie obrazu przy wahaniach pakietów. |
-| **Nagłe rozłączenia (Drop-out)** | Mechanizm Heartbeatu. Brak ramki `PING` od klienta przez ponad 8 sekund (`HEARTBEAT_TIMEOUT`) skutkuje automatycznym wyczyszczeniem slotu gracza i zwolnieniem zasobów. |
-| **Oszustwa (Cheating)** | Całkowity brak zaufania do klienta. Telefon nie zna pozycji monet ani innych graczy i nie decyduje o zmianie współrzędnych – serwer odrzuca niepoprawne pakiety. |
+| Command | Purpose |
+| --- | --- |
+| `make check-match` | Run the Godot demo checks for voting, all four arenas, results, shared podiums, rematches, and the return to the lobby. |
+| `make benchmark-3d` | Run the lobby demo without the normal 60 FPS cap and print frame rate samples to the terminal. |
 
----
+Both commands write screenshots to `captures/` and overwrite earlier files with the same names. The first benchmark sample includes startup. Later samples include the time taken to save the preceding screenshot.
 
-## 📁 Struktura Projektu
+## Assets
 
-```text
-lego_party/
-├── server.c            # Wielowątkowy rdzeń serwera gry (C)
-├── bridge.py           # Translator WebSocket ↔ TCP (Flask-Sock)
-├── game_display.py     # Silnik renderowania i wizualizacji (Pygame)
-├── Makefile            # Skrypt automatyzujący budowanie projektu
-├── .gitignore          # Filtrowanie plików środowiska i binariów
-└── static/
-    └── controller.html # Responsywny kontroler mobilny (HTML5/JS)
-```
+Godot builds the 3D models procedurally. The Exo 2 typeface is distributed under the [SIL Open Font License](godot/OFL.txt). The nebula texture was generated with ImageGen.
