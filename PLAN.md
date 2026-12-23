@@ -35,6 +35,6 @@ Pozostaje test pełnej sesji trzech rund z fizycznymi telefonami.
 
 ## 5. Pełna sesja i wydanie
 
-- Zbudować podium, rewanż i powrót do lobby. Sprawdzić remisy, zmianę gospodarza, kartę wyników oraz widza.
+- Podium 3D odsłania miejsca od trzeciego do pierwszego i honoruje wszystkich zwycięzców przy remisie. Test Godota obejmuje ceremonię, rewanż i powrót do lobby. Do sprawdzenia pozostają zmiana gospodarza podczas ceremonii, karta wyników oraz widz.
 - Przejść sesje po 3, 5 i 8 rund na Windows z WSL oraz na natywnym Linuksie. Porównać czasy klatek z pomiarami pierwszego etapu.
 - Dopiero po akceptacji pełnej sesji zdecydować o zmianie domyślnego ekranu w make run.

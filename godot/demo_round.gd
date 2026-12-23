@@ -17,7 +17,7 @@ func start(crew):
 		var p = crew[id].duplicate()
 		p.merge({"id":id,"x":80+640*(id%2),"y":100+400*int(id/2),"score":0,"team":id%2})
 		players.append(p)
-		rows.append({"id":id,"name":p.name,"color":p.color,"points":0,"rank":1,"active":true,"gained":0})
+		rows.append({"id":id,"name":p.name,"color":p.color,"face":p.face,"points":0,"rank":1,"active":true,"gained":0})
 	state = {"players":players,"phase":1,"votes":[-1,-1,-1,-1],"vote_left":10,"last_game":0,
 		"match":{"round":1,"total":5,"standings":rows,"wait_left":30},
 		"time_left":30,"countdown_ticks":0,"result_seconds":5,
@@ -83,7 +83,23 @@ func advance(dt,selected):
 		state.result_ticks = int(elapsed*60)
 		if state.last_game==2: state.bomb.blast_progress = minf(1.,elapsed/.9)
 		state.result_seconds = ceili(5.-elapsed)
-		if elapsed>=5.: state = null
+		if elapsed>=5.: finale()
+	elif state.phase==6:
+		state.match.podium_ticks = int(elapsed*60)
+		state.match.lobby_ready = elapsed>=4.
+		if elapsed>=15.: state = null
+
+func finale(preview=false):
+	elapsed = 0.
+	state.phase = 6
+	var m = state.match
+	m.podium_ticks = 0
+	m.lobby_ready = false
+	m.completed = m.total if preview else 1
+	if preview:
+		for i in m.standings.size():
+			m.standings[i].rank = i+1
+			m.standings[i].points = 5-i
 
 # Local rehearsal only. Network games always receive positions and scores from C.
 func move_coins(dt,selected):

@@ -572,6 +572,7 @@ function showStandings(standings, ticks) {
   for (const player of rows) {
     const row = document.createElement('li');
     row.dataset.player = player.id;
+    row.dataset.rank = player.rank;
     const name = document.createElement('span');
     name.textContent = `${player.rank}. ${player.name}`;
     name.style.color = COLOR_CSS[player.color] ?? '';
@@ -667,8 +668,14 @@ function updateUI(state) {
   back.hidden = phase !== PHASE.PODIUM || !isHost;
   back.disabled = !match.lobby_ready;
   const rematch = document.getElementById('btn-rematch');
+  document.getElementById('panel-results').classList.toggle('final', phase === PHASE.PODIUM);
   rematch.hidden = back.hidden;
   rematch.disabled = !match.lobby_ready || players.length < 2;
+  if (!rematch.hidden) {
+    const label = match.lobby_ready ? `PLAY AGAIN · ${match.total} ROUNDS`
+      : `PLAY AGAIN IN ${Math.ceil((240-match.podium_ticks)/60)}s`;
+    if (rematch.textContent !== label) rematch.textContent = label;
+  }
   if (phase === PHASE.PODIUM) rememberSession(match);
   document.getElementById('player-card').hidden = !sessionCard || ![PHASE.PODIUM, PHASE.LOBBY].includes(phase);
   if (phase === PHASE.ENDED) {
@@ -757,7 +764,10 @@ function updateUI(state) {
   } else if (phase === PHASE.PAUSED) {
     bot.textContent = `Waiting for players to return · ${match.wait_left}s`;
   } else if (phase === PHASE.PODIUM) {
-    bot.textContent = match.completed ? 'The lobby opens after the podium.' : 'The match ended before a round was completed.';
+    const seconds = Math.max(0, Math.ceil(15-match.podium_ticks/60));
+    const action = !match.completed ? 'No completed rounds' : players.length < 2 ? 'Need 2 players for a rematch'
+      : isHost ? 'Play again marks you ready' : 'Host chooses the rematch';
+    bot.textContent = `${action} · Lobby in ${seconds}s`;
   } else bot.textContent = '';
 
   // ── haptic vibration ────────────────────────────────────────────────────

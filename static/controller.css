@@ -135,6 +135,14 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 .joy-dir-indicator { color:var(--ice); font-size:1.6rem }
 .pong-score-bar { justify-content:space-around }
 .team-score,#match-standings,#spectator-standings { display:grid; gap:8px }
+#panel-results.final #match-standings li[data-rank="1"] {
+  border-color:var(--gold); background:linear-gradient(110deg,#473058,#202144);
+  color:var(--gold);
+}
+#match-standings li span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#match-standings li strong { flex:none }
+#panel-results.final { gap:8px }
+#panel-results.final #match-standings li { padding:6px 12px }
 .ts-num { font-size:2rem; font-weight:900 }
 #panel-dpad { max-height:540px }
 #pong-touch {

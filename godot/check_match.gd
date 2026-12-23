@@ -182,7 +182,33 @@ func run():
 	demo.state.phase = 4
 	demo.elapsed = 0.
 	await snap("results")
+	demo.elapsed = 5.
+	await create_timer(.14).timeout
+	demo.elapsed = 4.3
+	await snap("podium-tie")
+	if not game.podium.lens.current or game.podium.stands.size()!=4 or not demo.state.match.lobby_ready:
+		push_error("Shared podium failed")
+		failed = true
+	key(KEY_SPACE)
+	await process_frame
+	if demo.state.phase!=1 or demo.state.match.standings[0].points!=0:
+		push_error("Rematch failed")
+		failed = true
 	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_P)
+	key(KEY_SPACE)
+	if demo.state.phase!=6:
+		push_error("Skipped ceremony before rematch unlock")
+		failed = true
+	await create_timer(1.95).timeout
+	await snap("reveal")
+	await create_timer(2.6).timeout
+	await snap("podium")
+	if game.podium.stands.size()!=3 or game.podium.stands[1].rank!=1:
+		push_error("Podium order failed")
+		failed = true
+	demo.elapsed = 15.
 	await snap("return")
 	if game.phase!=0 or not game.camera.current:
 		push_error("Check failed: game.phase!=0 or not game.camera.current")

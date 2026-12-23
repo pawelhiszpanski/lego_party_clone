@@ -57,7 +57,19 @@ paletka. Przesuwaj kciuk w pionie, żeby śledzić piłkę. Biała kreska wskazu
 cel, a kolorowa paletka pokazuje pozycję z serwera. Po podniesieniu palca
 paletka dojedzie do celu i tam zostanie.
 
-Po wynikach wrócisz do lobby. Esc wraca od razu do lobby.
+### Podium 3D i rewanż
+
+W demie po jednej rundzie zobaczysz [podium](screenshots/match/podium.png)
+z wynikami tej rundy. Skrót **P** w lobby pokazuje ceremonię z przykładową
+klasyfikacją. Po 4 sekundach **Spacja** rozpoczyna nowe głosowanie z tą
+samą załogą i zerowym wynikiem. **Esc** wraca od razu do lobby.
+
+W grze sieciowej podium pojawia się po zakończeniu meczu. Przy
+[remisie](screenshots/match/podium-tie.png) wszyscy liderzy dostają korony.
+Po 4 sekundach gospodarz może wybrać na telefonie **Play Again**.
+Wracacie do lobby z tą samą liczbą rund i gotowym gospodarzem. Gdy
+pozostali potwierdzą gotowość, rozpoczyna się głosowanie. **Back to Lobby**
+lub upływ 15 sekund od początku ceremonii przywraca lobby bez gotowości.
 F11 przełącza pełny ekran w obu trybach. Zamknij okno, by zakończyć.
 
 W trybie sieciowym zeskanuj QR z telefonu w tej samej sieci. Adres można

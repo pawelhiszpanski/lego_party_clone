@@ -14,6 +14,10 @@ var state
 var selected = -1
 var lost = false
 var court
+var podium
+
+func showing_podium():
+	return state.phase==6 and state.match.completed>0 and not state.match.standings.is_empty()
 
 func setup(base):
 	for f in [font,heavy]:
@@ -49,6 +53,7 @@ func _draw():
 	if not state: return
 	var phase = int(state.phase)
 	if showing_arena(): arena_hud()
+	elif showing_podium(): ceremony()
 	elif phase == 1: vote()
 	elif phase in Map.PHASE_MODE:
 		if state.countdown_ticks>0: countdown()
@@ -190,12 +195,43 @@ func pong_hud():
 func alive(p):
 	return bool(int(state.floor.alive)&(1<<int(p.id)))
 
+func ceremony():
+	var m = state.match
+	var winners = m.standings.filter(func(p): return p.rank==1)
+	var title = "FINAŁ"
+	if podium.time>=2.83: title = "ZWYCIĘSTWO!" if winners.size()==1 else "WSPÓLNE ZWYCIĘSTWO!"
+	text(title,800,65,68,GOLD,1240,true)
+	for s in podium.stands:
+		if podium.time<(3-s.rank)*1.04+.76: continue
+		var p = m.standings.filter(func(row): return row.id==s.id).front()
+		var x = 800+s.stage.position.x*90
+		var y = 450+(3.5-s.stage.position.y)*89+s.diameter*6.3
+		var accent = Color(podium.MEDALS[s.rank-1])
+		var w = s.diameter*77
+		draw_circle(Vector2(x,y+47),32,accent)
+		text(s.rank,x,y+45,42,INK,60,true)
+		text(p.name,x,y+107,40,Color.WHITE,w,true)
+		text("%d pkt"%p.points,x,y+150,30,accent,w)
+	if podium.time>=3.:
+		for p in m.standings:
+			if p.rank>3:
+				card(510,763,580,52)
+				text("4.   %s     %d pkt"%[p.name,p.points],800,788,28,player_color(p),540)
+	var hint = "Rozegrane rundy  ·  %d"%m.completed
+	if m.lobby_ready:
+		if selected>=0: hint = "Spacja   rewanż       Esc   lobby"
+		elif state.players.size()<2: hint = "Rewanż wymaga dwóch graczy"
+		else: hint = "Gospodarz wybiera na telefonie    ·    Rewanż lub lobby"
+		hint += "     ·     Lobby za %d s"%maxi(0,ceili(15.-m.podium_ticks/60.))
+	card(220,830,1160,58)
+	text(hint,800,858,27,ICE,1100)
+
 func summary():
 	var m = state.match
 	var title = "WYNIKI RUNDY"
 	var hint = "Kolejny ekran za %d s"%state.result_seconds
 	if state.phase==6:
-		title = "WYNIKI MECZU"
+		title = "MECZ PRZERWANY"
 		hint = "Gospodarz może wybrać rewanż lub lobby." if m.lobby_ready else "Za chwilę będzie można wybrać rewanż."
 	if state.phase==7:
 		title = "CZEKAMY NA ZAŁOGĘ"
@@ -204,6 +240,10 @@ func summary():
 	if state.phase==7: badge = "%d s"%m.wait_left
 	if state.phase==4: badge = Map.NAMES[int(state.last_game)]
 	header(title,badge)
+	if state.phase==6:
+		text("Nie ukończono żadnej rundy",800,440,48)
+		text(hint,800,808,30,ICE)
+		return
 	for i in m.standings.size():
 		var p = m.standings[i]
 		var y = 199+i*132

@@ -16,6 +16,7 @@ var coins = preload("res://coins.gd").new()
 var pong = preload("res://pong.gd").new()
 var potato = preload("res://hot_potato.gd").new()
 var platforms = preload("res://falling_floor.gd").new()
+var podium = preload("res://podium.gd").new()
 var display
 var overlay = preload("res://match_hud.gd").new()
 var rehearsal = preload("res://demo_round.gd").new()
@@ -49,6 +50,9 @@ func _ready():
 	potato.build(sky.albedo_texture,camera.environment)
 	add_child(platforms)
 	platforms.build(sky.albedo_texture,camera.environment)
+	add_child(podium)
+	podium.build(sky.albedo_texture,camera.environment)
+	overlay.podium = podium
 	camera.current = true
 	for i in 4:
 		var pad = Pad.new()
@@ -145,7 +149,7 @@ func refresh(host=-1,rounds=5):
 		c[2].modulate = Color("69ffae") if ready_now else AQUA
 		c[0].get_theme_stylebox("panel").border_color = GOLD if demo and selected==i else (pads[i].tint if p else Color("476096"))
 	if demo:
-		status.text = "DEMO     1–4   załoga      Tab   wybór      R   gotowość      C   kolor      F   mina      Spacja   start"
+		status.text = "DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   P podium   Spacja start"
 
 func toggle(i):
 	selected = i
@@ -160,6 +164,8 @@ func _unhandled_key_input(e):
 	if rehearsal.state:
 		if e.keycode==KEY_ESCAPE:
 			rehearsal.state = null
+		elif rehearsal.state.phase==6 and rehearsal.state.match.lobby_ready and e.keycode==KEY_SPACE:
+			rehearsal.start(crew)
 		elif rehearsal.state.phase==1:
 			var id = e.keycode-KEY_1
 			if crew.has(id): selected = id
@@ -169,6 +175,10 @@ func _unhandled_key_input(e):
 		return
 	if e.keycode>=KEY_1 and e.keycode<=KEY_4: toggle(e.keycode-KEY_1)
 	if e.keycode==KEY_TAB: selected = (selected+1)%4
+	if e.keycode==KEY_P and crew:
+		rehearsal.start(crew)
+		rehearsal.finale(true)
+		return
 	if e.keycode==KEY_SPACE and crew:
 		if not crew.has(selected): selected = crew.keys().min()
 		rehearsal.start(crew)
@@ -239,7 +249,8 @@ func _process(dt):
 	var arena = null
 	if in_space and overlay.showing_arena():
 		arena = {0:coins,1:pong,2:potato,4:platforms}[int(overlay.state.last_game)]
-	for board in [coins,pong,potato,platforms]:
+	if in_space and overlay.showing_podium(): arena = podium
+	for board in [coins,pong,potato,platforms,podium]:
 		if board.visible and board!=arena: board.leave()
 		board.visible = board==arena
 	orbit.visible = in_space and not arena
