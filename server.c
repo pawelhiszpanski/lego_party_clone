@@ -88,9 +88,18 @@ typedef struct {
 typedef struct { float x, y; int active; } Coin;
 
 typedef struct {
+    int id, lives;
+    float x, y, ex, ey, length, tx, ty, nx, ny, pad;
+} PongSide;
+
+static float pad_center(const PongSide *s);
+
+typedef struct {
+    int count, serve, delay, hits, losses, missed;
+    PongSide sides[MAX_PLAYERS];
     float bx, by, vx, vy;
     float py0, py1;
-    float target[2];
+    float target[MAX_PLAYERS];
     int   score0, score1, winner;
     float speed;
 } PongState;
@@ -115,7 +124,7 @@ typedef struct {
 } FallingFloor;
 
 typedef struct {
-    int host, total, round, completed, pongs, podium_ticks;
+    int host, total, round, completed, podium_ticks;
     GamePhase resume_phase;
     time_t resume_until;
 } Match;
@@ -280,6 +289,7 @@ static void build_json(char *buf, int sz) {
         phase == PHASE_ENDED ? (END_TICKS - end_ticks + 59) / 60 : 0,
         phase == PHASE_ENDED ? end_ticks : 0,
         is_game_phase(phase) ? countdown_ticks : 0,
+        phase==PHASE_PONG && pong.count>2 && countdown_ticks ? "Protect your side. Three lives. Last player standing wins." :
         countdown_ticks && is_game_phase(phase) ? rules[phase] : "",
         phase == PHASE_LOBBY ? reserved_colors(-1) : 0, last_game,
         counts[0], counts[1], counts[2], counts[3], counts[4],
@@ -311,12 +321,25 @@ static void build_json(char *buf, int sz) {
     p += snprintf(buf+p, sz-p,
         "],\"pong\":{\"bx\":%.1f,\"by\":%.1f,"
         "\"py0\":%.1f,\"py1\":%.1f,"
-        "\"s0\":%d,\"s1\":%d,\"win\":%d,\"spd\":%.1f},"
+        "\"s0\":%d,\"s1\":%d,\"win\":%d,\"spd\":%.1f,"
+        "\"hits\":%d,\"losses\":%d,\"missed\":%d,\"sides\":[",
+        pong.bx, pong.by, pong.py0, pong.py1, pong.score0, pong.score1,
+        pong.winner, pong.speed, pong.hits, pong.losses, pong.missed);
+    if (pong.count>2 && last_game==GAME_PONG) {
+        for (int i=0; i<pong.count; i++) {
+            const PongSide *s = &pong.sides[i];
+            float mid = pad_center(s);
+            p += snprintf(buf+p, sz-p,
+                "%s{\"id\":%d,\"lives\":%d,\"pad\":%.1f,\"x\":%.0f,\"y\":%.0f,"
+                "\"ex\":%.0f,\"ey\":%.0f,\"px\":%.1f,\"py\":%.1f}",
+                i ? "," : "", s->id, s->lives, s->pad, s->x,s->y,s->ex,s->ey,
+                s->x+mid*s->tx-16*s->nx, s->y+mid*s->ty-16*s->ny);
+        }
+    }
+    p += snprintf(buf+p, sz-p, "]},"
         "\"bomb\":{\"holder\":%d,\"exploded\":%d,"
         "\"blast_x\":%.0f,\"blast_y\":%.0f,\"blast_progress\":%.3f},"
         "\"pin\":\"%s\",\"result\":{\"winners\":[",
-        pong.bx, pong.by, pong.py0, pong.py1,
-        pong.score0, pong.score1, pong.winner, pong.speed,
         bomb.holder, bomb.exploded, bomb.blast_x, bomb.blast_y,
         bomb.exploded ? fminf(1.0f, (float)end_ticks / BLAST_TICKS) : 1.0f,
         g_pin);
@@ -352,13 +375,111 @@ static void pong_reset_ball(int dir) {
     pong.vy    = pong.speed * sinf(ang);
 }
 
+/* Polygon sides run top-to-bottom or left-to-right, matching phone gestures.
+ * Endpoints describe the contact line for the ball centre. */
+static void side_init(int i, int id, float x, float y, float ex, float ey) {
+    PongSide *s = &pong.sides[i];
+    *s = (PongSide){ .id=id, .x=x, .y=y, .ex=ex, .ey=ey, .lives=3, .pad=300 };
+    s->length = hypotf(ex-x, ey-y);
+    s->tx = (ex-x)/s->length;
+    s->ty = (ey-y)/s->length;
+    s->nx = -s->ty;
+    s->ny = s->tx;
+    if ((400-x)*s->nx + (300-y)*s->ny < 0) {
+        s->nx = -s->nx;
+        s->ny = -s->ny;
+    }
+}
+
+static void polygon_serve(void) {
+    pong.bx = 400;
+    pong.by = pong.count == 3 ? 390 : 300;
+    pong.speed = 4.8f;
+    do { pong.serve = (pong.serve+1) % pong.count; } while (!pong.sides[pong.serve].lives);
+    PongSide *s = &pong.sides[pong.serve];
+    float along = s->length * (.24f + .52f * rand() / RAND_MAX);
+    float dx = s->x + along*s->tx - pong.bx;
+    float dy = s->y + along*s->ty - pong.by;
+    float scale = pong.speed / hypotf(dx,dy);
+    pong.vx = dx*scale;
+    pong.vy = dy*scale;
+}
+
+static float pad_center(const PongSide *s) {
+    return 54 + (s->pad-44)/512 * (s->length-108);
+}
+
+static void polygon_tick(void) {
+    int edge = -1;
+    float first = 1;
+    for (int i=0; i<pong.count; i++) {
+        PongSide *s = &pong.sides[i];
+        if (s->lives) s->pad += fmaxf(-22, fminf(22, pong.target[i]-s->pad));
+        float approach = -(pong.vx*s->nx + pong.vy*s->ny);
+        if (approach <= 0) continue;
+        float distance = (pong.bx-s->x)*s->nx + (pong.by-s->y)*s->ny;
+        float t = fmaxf(0, distance/approach);
+        if (t <= first) { first = t; edge = i; }
+    }
+    if (pong.delay>0) { pong.delay--; return; }
+    pong.bx += first*pong.vx;
+    pong.by += first*pong.vy;
+    if (edge < 0) return;
+    PongSide *s = &pong.sides[edge];
+    float along = (pong.bx-s->x)*s->tx + (pong.by-s->y)*s->ty;
+    float offset = along - pad_center(s);
+    if (!s->lives) {
+        float vn = pong.vx*s->nx + pong.vy*s->ny;
+        pong.vx -= 2*vn*s->nx;
+        pong.vy -= 2*vn*s->ny;
+    } else if (fabsf(offset) <= 54 + PONG_BALL_R) {
+        pong.speed = fminf(14, pong.speed * PONG_ACCEL);
+        float angle = fmaxf(-1, fminf(1, offset/54)) * .96f;
+        pong.vx = pong.speed*(s->nx*cosf(angle) + s->tx*sinf(angle));
+        pong.vy = pong.speed*(s->ny*cosf(angle) + s->ty*sinf(angle));
+    } else {
+        s->lives--;
+        pong.missed = edge;
+        pong.losses++;
+        int alive = 0, last = -1;
+        for (int i=0; i<pong.count; i++)
+            if (pong.sides[i].lives) { alive++; last=i; }
+        if (alive==1) pong.winner = last;
+        else {
+            polygon_serve();
+            pong.delay = 28;
+        }
+        return;
+    }
+    pong.hits++;
+    // A small step toward the centre keeps corner contacts inside both planes.
+    pong.bx += (400-pong.bx)*.001f;
+    pong.by += (300-pong.by)*.001f;
+}
+
 static void pong_init(void) {
-    pong.py0 = pong.py1 = PONG_H / 2.0f;
-    pong.target[0] = pong.py0;
-    pong.target[1] = pong.py1;
-    pong.score0 = pong.score1 = 0;
-    pong.winner = -1;
-    pong_reset_ball(1);
+    pong = (PongState){ .winner=-1, .missed=-1 };
+    int ids[MAX_PLAYERS];
+    for (int i=0; i<MAX_PLAYERS; i++) {
+        players[i].team = -1;
+        if (!players[i].active) continue;
+        ids[pong.count] = i;
+        players[i].team = pong.count;
+        pong.target[pong.count++] = 300;
+    }
+    if (pong.count < 3) {
+        pong.py0 = pong.py1 = 300;
+        pong_reset_ball(1);
+        return;
+    }
+    int triangle = pong.count==3;
+    int left = triangle ? 100 : 150, right = 800-left;
+    side_init(0, ids[0], triangle ? 400 : left, 50, left, 550);
+    side_init(1, ids[1], triangle ? 400 : right, 50, right, 550);
+    side_init(2, ids[2], left, 550, right, 550);
+    if (!triangle) side_init(3, ids[3], left, 50, right, 50);
+    pong.serve = rand()%pong.count;
+    polygon_serve();
 }
 
 static void pong_bounce(float old_x, float old_y, float dy, float face,
@@ -382,6 +503,7 @@ static void pong_bounce(float old_x, float old_y, float dy, float face,
 
 static void pong_tick(void) {
     if (pong.winner >= 0) return;
+    if (pong.count>2) { polygon_tick(); return; }
     for (int team = 0; team < 2; team++) {
         float *y = team ? &pong.py1 : &pong.py0;
         *y += fmaxf(-PONG_TRACK_STEP, fminf(PONG_TRACK_STEP, pong.target[team] - *y));
@@ -479,21 +601,6 @@ static int active_players(void) {
     return count;
 }
 
-static void assign_pong_teams(void) {
-    int ids[MAX_PLAYERS], count = 0;
-    for (int i = 0; i < MAX_PLAYERS; i++)
-        if (players[i].active) ids[count++] = i;
-    if (count > 2) {
-        int partner = 1 + (1 + match.pongs) % (count - 1);
-        int old_partner = ids[2];
-        ids[2] = ids[partner];
-        ids[partner] = old_partner;
-    }
-    for (int i = 0; i < MAX_PLAYERS; i++)
-        if (players[i].in_match && !players[i].active) ids[count++] = i;
-    for (int i = 0; i < count; i++) players[ids[i]].team = i % 2;
-    match.pongs++;
-}
 
 static void floor_init(void) {
     floor_game = (FallingFloor){.remaining = FLOOR_TILES, .drop_at = 180};
@@ -553,7 +660,6 @@ static void resolve_vote(void) {
     } else if (chosen_mode == GAME_PONG) {
         phase = PHASE_PONG;
         for (int i = 0; i < MAX_PLAYERS; i++) players[i].score = 0;
-        assign_pong_teams();
         pong_init();
     } else if (chosen_mode == GAME_BOMB) {
         phase = PHASE_BOMB;
@@ -663,10 +769,12 @@ static void finish_match(void) {
 
 static int enough_players_for(GamePhase next) {
     if (next != PHASE_PONG) return active_players() >= 2;
-    int teams = 0;
-    for (int i = 0; i < MAX_PLAYERS; i++)
-        if (players[i].active && players[i].team >= 0) teams |= 1 << players[i].team;
-    return teams == 3;
+    for (int i=0; i<MAX_PLAYERS; i++) {
+        int side = players[i].team;
+        if (side>=0 && !players[i].active && (pong.count==2 || pong.sides[side].lives))
+            return 0;
+    }
+    return 1;
 }
 
 static void pause_match(time_t now) {
@@ -781,7 +889,7 @@ static void *game_loop(void *arg) {
                     if (players[i].active && players[i].team == pong.winner)
                         result.winners[result.count++] = i;
                 finish_round();
-                fprintf(stderr, "[PONG] Team %d wins!\n", pong.winner);
+                fprintf(stderr, "[PONG] Side %d wins!\n", pong.winner);
             }
         } else if (phase == PHASE_BOMB) {
             bomb_tick();
@@ -1104,15 +1212,20 @@ static void *connection_handler(void *arg) {
                     if (on_floor && over_missing_tile(pid)) floor_game.falling |= bit;
                 } else if (phase == PHASE_PONG && pong.winner < 0) {
                     int team  = players[pid].team;
-                    float *py = (team == 0) ? &pong.py0 : &pong.py1;
+                    if (team<0 || team>=pong.count) goto done;
+                    if (pong.count>2 && pong.sides[team].lives==0) goto done;
+                    float *py = pong.count>2 ? &pong.sides[team].pad : (team==0 ? &pong.py0 : &pong.py1);
                     float half = PONG_PAD_H / 2.0f;
-                    if (team < 0 || team > 1) goto done;
                     if (strncmp(payload, "pad=", 4) == 0) {
                         char *end;
                         float y = strtof(payload + 4, &end);
                         if (end != payload + 4 && !*end && isfinite(y))
                             pong.target[team] = fmaxf(half, fminf(PONG_H - half, y));
                         goto done;
+                    }
+                    if (team>=2) {
+                        if (strchr(payload,'L')) *py -= PONG_PAD_SPEED;
+                        if (strchr(payload,'R')) *py += PONG_PAD_SPEED;
                     }
                     if (strchr(payload,'U')) *py -= PONG_PAD_SPEED;
                     if (strchr(payload,'D')) *py += PONG_PAD_SPEED;

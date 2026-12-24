@@ -115,7 +115,9 @@ func countdown():
 	draw_arc(Vector2(800,431),117,-PI/2,-PI/2+TAU*pulse,96,color,9,true)
 	text(number,800,420,145,Color.WHITE,420,true)
 	card(180,706,1240,121,color)
-	text(tr(Map.RULES[mode]),800,765,39,Color.WHITE,1180)
+	var rule = tr(Map.RULES[mode])
+	if mode==1 and multi_pong(): rule = tr("Chroń swój bok. Masz 3 życia. Wygrywa ostatni gracz.")
+	text(rule,800,765,39,Color.WHITE,1180)
 
 func arena_hud():
 	if state.last_game==1:
@@ -171,7 +173,40 @@ func arena_hud():
 		if bomb: hint = tr("Wybuch!   •   Odpada %s")%state.result.eliminated
 	text(hint,800,866,32 if ended else 26,GOLD if ended else ICE,1440)
 
+func multi_pong():
+	return state.pong.get("sides",[]).size()>2
+
+func polygon_hud():
+	var pg = state.pong
+	var sides = pg.sides
+	var labels = [tr("LEWA"),tr("PRAWA"),tr("DÓŁ"),tr("GÓRA")]
+	header("PONG",tr("TRÓJKĄT") if sides.size()==3 else tr("KWADRAT"))
+	var hint = tr("Przesuwaj palec w pionie lub poziomie zgodnie ze wskazówką na telefonie.")
+	for i in sides.size():
+		var s = sides[i]
+		var p = state.match.standings.filter(func(row): return row.id==s.id).front()
+		var x = 186 if i%2==0 else 1414
+		var y = 206 if i<2 else 506
+		if i==3: y = 171
+		if i==1 and sides.size()==4: y = 476
+		var accent = player_color(p) if s.lives else MUTED
+		card(x-134,y,268,202,accent)
+		text(labels[i],x,y+34,25,accent,244,true)
+		text(p.name,x,y+89,36,Color.WHITE,246,true)
+		if s.lives:
+			for j in 3:
+				var pos = Vector2(x+52*(j-1),y+152)
+				draw_circle(pos,17,accent if j<s.lives else LINE)
+				draw_circle(pos,12,accent.lightened(.36) if j<s.lives else INK)
+		else: text(tr("ODPADA"),x,y+149,28,MUTED)
+		if selected==s.id: hint = tr("DEMO   •   %s   •   Strzałki %s")%[p.name,tr("góra / dół") if i<2 else tr("lewo / prawo")]
+	if pg.win>=0: hint = tr("Wygrywa %s")%state.result.winners[0]
+	text(hint,800,858,32,GOLD if pg.win>=0 else ICE,1450,true)
+
 func pong_hud():
+	if multi_pong():
+		polygon_hud()
+		return
 	var pg = state.pong
 	header("PONG",tr("DO 3 PKT"))
 	for team in 2:

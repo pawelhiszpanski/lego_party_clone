@@ -186,6 +186,23 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 .pad-handle::after { content:""; position:absolute; inset:43% 35%; background:white; border-radius:5px }
 .pad-target { display:none; top:var(--target); left:0; right:0; height:4px; background:white }
 .aiming .pad-target { display:block }
+#pong-score-bar[hidden] { display:none }
+#pong-lives { font-size:1.55rem; font-weight:850; white-space:pre }
+#pong-touch.out { opacity:.35; cursor:default }
+#pong-touch.horizontal { cursor:ew-resize }
+#pong-touch.horizontal::before,#pong-touch.horizontal::after { top:50%; left:4%; transform:translateY(-50%) rotate(-135deg) }
+#pong-touch.horizontal::after { left:auto; right:4%; transform:translateY(-50%) rotate(45deg) }
+.horizontal .pad-axis {
+  inset:10%; margin:auto; max-width:260px; max-height:270px;
+  background:linear-gradient(transparent 49.6%,#6a87c266 49.6% 50.4%,transparent 50.4%),
+    repeating-linear-gradient(90deg,#a0baff66 0 2px,transparent 2px 10%) top/100% 7% no-repeat,
+    repeating-linear-gradient(90deg,#a0baff66 0 2px,transparent 2px 10%) bottom/100% 7% no-repeat
+}
+.horizontal .pad-handle,.horizontal .pad-target {
+  inset:14% auto 14% var(--position); transform:translateX(-50%); width:24px; height:auto
+}
+.horizontal .pad-handle::after { inset:27% 43% }
+.horizontal .pad-target { inset:0 auto 0 var(--target); width:4px }
 .activity-board { width:100%; height:auto; border:2px solid var(--line); border-radius:16px }
 #practice-board { touch-action:none }
 .bottom:empty { display:none }

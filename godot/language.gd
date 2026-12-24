@@ -1,6 +1,18 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Chroń swój bok. Masz 3 życia. Wygrywa ostatni gracz.": "Defend your side. Three lives. Last player standing wins.",
+	"TRÓJKĄT": "TRIANGLE",
+	"KWADRAT": "SQUARE",
+	"LEWA": "LEFT",
+	"PRAWA": "RIGHT",
+	"DÓŁ": "BOTTOM",
+	"GÓRA": "TOP",
+	"Wygrywa %s": "%s wins!",
+	"Przesuwaj palec w pionie lub poziomie zgodnie ze wskazówką na telefonie.": "Swipe vertically or horizontally as shown on your phone.",
+	"DEMO   •   %s   •   Strzałki %s": "DEMO   •   %s   •   %s arrows",
+	"góra / dół": "Up / Down",
+	"lewo / prawo": "Left / Right",
 	"Przywracanie połączenia…": "Reconnecting…",
 	"RUNDA   %d / %d": "ROUND   %d / %d",
 	"WYBIERZ PLANETĘ": "CHOOSE A PLANET",

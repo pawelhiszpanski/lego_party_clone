@@ -56,6 +56,9 @@ func build_surface():
 			disc(cap,0,.42,.49,"344269")
 			disc(cap,.26,.29,.05,light)
 			disc(cap,.3,.16,.03,plasma)
+	build_ball()
+
+func build_ball():
 	ball = mount(self,Vector3.ZERO)
 	shape(ball,Vector3.ZERO,Vector3.ONE*.42,shine)
 	halo(ball,0,.237,.024,gold).rotation.x = -.52
@@ -101,6 +104,9 @@ func play(state,dt,_t):
 	surface.set_shader_parameter("goal",flash*(1.-2.*last_team))
 	for i in 2:
 		goals[i].scale.x = 1.+(flash*1.38 if i!=last_team else 0.)
+	animate_ball(pos,dt)
+
+func animate_ball(pos,dt):
 	if history.is_empty() or pos!=history.front():
 		history.push_front(pos)
 		if history.size()>13: history.pop_back()

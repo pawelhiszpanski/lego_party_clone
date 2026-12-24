@@ -27,7 +27,12 @@ benchmark-3d:
 check-match:
 	"$(GODOT)" --path godot --script res://check_match.gd
 
+check-pong:
+	mkdir -p captures
+	$(CC) $(CFLAGS) -o captures/test-pong tests/pong.c -lm
+	./captures/test-pong
+
 run-3d: $(TARGET)
 	GODOT="$(GODOT)" "$(PYTHON)" run_game.py --3d
 
-.PHONY: all run clean demo-3d run-3d benchmark-3d check-match
+.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-pong

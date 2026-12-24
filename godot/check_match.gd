@@ -164,7 +164,10 @@ func run():
 		failed = true
 	key(KEY_ESCAPE)
 	await process_frame
+	key(KEY_4)
+	key(KEY_3)
 	key(KEY_SPACE)
+	key(KEY_2)
 	key(KEY_B)
 	key(KEY_SPACE)
 	await create_timer(1.1).timeout
@@ -201,6 +204,46 @@ func run():
 	demo.state.phase = 4
 	demo.elapsed = 0.
 	await snap("results")
+	for n in [3,4]:
+		key(KEY_ESCAPE)
+		await process_frame
+		key(KEY_3 if n==3 else KEY_4)
+		key(KEY_SPACE)
+		key(KEY_B)
+		key(KEY_SPACE)
+		await create_timer(.95).timeout
+		demo.elapsed = 3.
+		Input.action_press("ui_left")
+		await create_timer(.15).timeout
+		Input.action_release("ui_left")
+		pg = demo.state.pong
+		if not game.polygon.lens.current or pg.sides.size()!=n or pg.sides.back().pad>=300:
+			push_error("Polygon player control failed")
+			failed = true
+		await snap("pong-"+str(n))
+		await create_timer(2.2).timeout
+		await snap("rally-"+str(n))
+		for side in pg.sides: side.lives = 3
+		for i in range(1,n):
+			var s = pg.sides[i]
+			for life in 3:
+				s.pad = 556.
+				var pos = s.a+s.axis*95.+s.normal
+				pg.bx = pos.x
+				pg.by = pos.y
+				demo.pong_demo.velocity = -s.normal*10.
+				demo.pong_demo.delay = 0
+				demo.pong_demo.polygon_step(demo.state,0)
+			if i==1: await snap("wall-"+str(n))
+		if demo.state.phase!=4 or pg.win!=0 or demo.state.result.winners.size()!=1:
+			push_error("Polygon winner failed")
+			failed = true
+		demo.elapsed = 0.
+		await snap("winner-"+str(n))
+	# Exercise a shared podium independently of the Pong winner.
+	for i in 4:
+		demo.state.match.standings[i].rank = 1 if i<2 else 3
+		demo.state.match.standings[i].points = 1 if i<2 else 0
 	demo.elapsed = 5.
 	await create_timer(.14).timeout
 	demo.elapsed = 4.3

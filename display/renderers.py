@@ -179,8 +179,31 @@ class PongRenderer:
         self._impact = None
         self._trail: list[tuple[float, float]] = []
 
+    def _polygon(self, state: dict) -> None:
+        pg = state['pong']
+        self.screen.fill(C['pong_bg'], (0, 0, ARENA_W, ARENA_H))
+        rows = {p['id']: p for p in state['match']['standings']}
+        for i, side in enumerate(pg['sides']):
+            player = rows[side['id']]
+            color = PLAYER_RGB[player['color']]
+            a = pygame.Vector2(side['x'], side['y'])
+            b = pygame.Vector2(side['ex'], side['ey'])
+            lives = side['lives']
+            pygame.draw.line(self.screen, color if lives else C['dim'], a, b, 3 if lives else 16)
+            if lives:
+                pad = pygame.Vector2(side['px'], side['py'])
+                half = (b-a).normalize()*54
+                pygame.draw.line(self.screen, color, pad-half, pad+half, 12)
+            caption = self.fonts.xs.render(f"{player['name']}  x{lives}", True, color)
+            pos = [(78,180),(722,180),(400,586),(400,12)][i]
+            self.screen.blit(caption,caption.get_rect(center=pos))
+        pygame.draw.circle(self.screen,C['gold'],(int(pg['bx']),int(pg['by'])),10)
+
     def draw(self, state: dict, show_win_overlay: bool = False) -> None:
         pg  = state.get('pong', {})
+        if pg.get('sides'):
+            self._polygon(state)
+            return
         bx  = float(pg.get('bx', ARENA_W/2))
         by  = float(pg.get('by', ARENA_H/2))
         py0 = float(pg.get('py0', ARENA_H/2))

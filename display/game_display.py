@@ -200,7 +200,7 @@ class GameDisplay:
         title = f'ROUND {round_number} COMPLETE' if round_number else 'ROUND COMPLETE'
         rows = [f.xl.render(title, True, C['gold'])]
 
-        if last_game == 1:
+        if last_game == 1 and not state['pong'].get('sides'):
             win = state.get('pong', {}).get('win', -1)
             if win >= 0:
                 col = C['pad0'] if win == 0 else C['pad1']

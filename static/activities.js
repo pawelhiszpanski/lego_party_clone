@@ -158,6 +158,10 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
   }
   if (phase === PHASE.VOTING) return wording(`${round} · ${vote_left}s left to vote`, `${round} · Głosowanie ${vote_left} s`);
+  if (phase === PHASE.PONG && pong.sides?.length) {
+    const lives = pong.sides.map(s => match.standings.find(p => p.id === s.id).name + ' ♥' + s.lives);
+    return [round, ...lives].join(' · ');
+  }
   if (phase === PHASE.PONG) return wording(`${round} · Blue ${pong.s0} – ${pong.s1} Red`, `${round} · Niebiescy ${pong.s0} – ${pong.s1} Czerwoni`);
   if (phase === PHASE.FLOOR) {
     const remaining = players.filter(p => floor.alive & (1 << p.id)).length;
@@ -176,6 +180,27 @@ function drawSpectatorArena(canvas, state) {
   const floor = state.floor;
   if (state.phase === PHASE.PONG) {
     const {bx, by, py0, py1} = state.pong;
+    if (state.pong.sides?.length) {
+      for (const s of state.pong.sides) {
+        const color = COLOR_CSS[state.match.standings.find(p => p.id === s.id).color];
+        ctx.save();
+        ctx.strokeStyle = s.lives ? color : '#79809f';
+        ctx.lineWidth = s.lives ? 3 : 16;
+        ctx.beginPath();
+        ctx.moveTo(s.x,s.y);
+        ctx.lineTo(s.ex,s.ey);
+        ctx.stroke();
+        if (s.lives) {
+          ctx.translate(s.px,s.py);
+          ctx.rotate(Math.atan2(s.ey-s.y,s.ex-s.x));
+          ctx.fillStyle = color;
+          ctx.fillRect(-54,-6,108,12);
+        }
+        ctx.restore();
+      }
+      arenaDot(ctx, bx, by, 10, '#fff6df');
+      return;
+    }
     ctx.fillStyle = COLOR_CSS.blue;
     ctx.fillRect(14, py0 - 44, 14, 88);
     ctx.fillStyle = COLOR_CSS.red;

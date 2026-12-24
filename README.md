@@ -31,7 +31,7 @@ Press **Space → A → Space** to start Coins. After the countdown, use the arr
 | Lobby | **R**, **C**, **F** | Toggle readiness, cycle suit colors, or change facial expression, respectively. |
 | Lobby | **Space** | Launch the crew and open voting. |
 | Voting | **1–4**, then **A–E** | Choose a player and cast their vote. Press **Space** to finish voting early. |
-| Arena | **Arrow keys** | Move the last selected player. Use **↑** and **↓** for Pong. |
+| Arena | **Arrow keys** | Move the last selected player. For Pong, use **↑ ↓** on side paddles or **← →** on top and bottom paddles. |
 | Podium | **Space** | After four seconds, start a new vote with the same crew and reset scores. |
 | Any demo scene | **Esc** | Return to the lobby. |
 
@@ -105,16 +105,28 @@ The table follows the order on the phone. To try any option in the demo, press *
 | Vote | Game | How to play |
 | --- | --- | --- |
 | **A** | [Coins](screenshots/match/coins.png) | Steer with the joystick and collect as many spinning coins as possible in **30 seconds**. The highest score wins. |
-| **B** | [Pong](screenshots/match/pong.png) | Follow the ball's light trail and defend your side. The first team to **3 goals** wins. Team lineups and scores flank the court. Pairings rotate across Pong rounds. |
+| **B** | [Pong](screenshots/match/pong.png) | Defend your own side. Play a classic duel with two players or stay alive on a triangle or square with three or four. |
 | **C** | [Hot Potato](screenshots/match/Hot%20Potato.png) | The bomb explodes after a random **15–30 seconds**, with no visible timer or audible countdown. After holding it for **1.5 seconds**, you automatically pass it to the nearest opponent inside the ring. Passing never resets the fuse. Whoever holds the bomb when it explodes is out. |
 | **E** | [Falling Floor](screenshots/match/Falling%20Floor.png) | Use the joystick to stay on an **8 × 6** platform grid. You have **1.5 seconds** to leave orange, cracking tiles. More tiles fall each wave. Stepping into an existing hole also eliminates you. The last player standing wins. |
 | **D** | Random | The server picks one of the four games. |
 
-**[Pong touch controls](screenshots/controller/pong.png)** let you tap anywhere across the panel at the height you want, or slide vertically to track the ball. The white line marks your target. The colored paddle shows the server position. Lift your finger and the paddle finishes moving to its target, then stays there. Teammates share a paddle, so the latest command determines its target.
+### Pong arenas and controls
+
+| Players | Arena | Win condition |
+| --- | --- | --- |
+| 2 | [Classic court](screenshots/match/pong.png) | Score three goals. The top and bottom walls reflect the ball. |
+| 3 | [Triangle](screenshots/match/pong-3.png) | Defend the left slope, right slope, or base. |
+| 4 | [Square](screenshots/match/pong-4.png) | Each player defends one of the four edges. |
+
+With three or four players, everyone starts with **three lives**. A miss costs one life. After the third miss your paddle disappears, your side becomes a reflecting wall and the remaining players keep playing on the same court. The last player with a life wins the round.
+
+Your phone shows your side and paddle color. Tap anywhere on the control panel or slide a thumb to aim. Use [vertical movements](screenshots/controller/pong-vertical.png) on the left and right, including the sloped sides of the triangle. Moving up always takes you toward the apex. Use [horizontal movements](screenshots/controller/pong-horizontal.png) on the top and bottom. The white line marks your target and the colored paddle tracks the server position. Lift your finger and the paddle stays at its destination.
+
+In the demo, leave all four astronauts for a square or press **4** in the initial lobby to remove one for a triangle. Press **Space → B → Space**. You can select your player with **1–4** during voting.
 
 ### Scoring and reconnecting
 
-Each round winner earns **one match point**. This includes all tied leaders in Coins, all members of the winning Pong team, and every Hot Potato survivor. If the last players in Falling Floor fall on the same simulation tick, they share the win. The [round results](screenshots/match/results.png) show the points gained and the updated standings before the next vote or podium.
+Each round winner earns **one match point**. This includes all tied leaders in Coins, the Pong winner, and every Hot Potato survivor. If the last players in Falling Floor fall on the same simulation tick, they share the win. The [round results](screenshots/match/results.png) show the points gained and the updated standings before the next vote or podium.
 
 Once a match starts, the roster is locked. Reopen or refresh the same browser tab to reclaim a disconnected player's spot. If the host leaves, another connected player takes over. If there are too few players to continue, the server waits up to **30 seconds** for players to return, then ends the match using the results so far.
 
@@ -150,7 +162,7 @@ Phone browsers   <── HTTP / WebSocket :8080 ──> bridge.py <── TCP :1
 
 - **Shared state.** The server uses a POSIX mutex to coordinate the simulation loop and client threads when reading or changing shared game data.
 - **Input and authority.** Phones send movement commands and paddle targets. The server computes positions and awards points. Clients receive state snapshots that include player and coin coordinates.
-- **Rendering.** The server targets 60 simulation ticks per second. The displays render independently. Pygame smooths Pong ball and paddle positions between updates. Godot retains the most recent complete frame when several arrive together.
+- **Rendering.** The server targets 60 simulation ticks per second. The displays render independently. Pygame smooths classic Pong ball and paddle positions between updates. Godot retains the most recent complete frame when several arrive together.
 - **Connection loss.** The controller sends a heartbeat every 3 seconds. The server marks a player inactive after more than 8 seconds without a `PING` or `ACTION`. A private token lets the player reclaim their seat during a match.
 - **Network scope.** Phones use port 8080. The display relay listens on `127.0.0.1:6000`. The bridge connects to the game server locally on port 15001, but the C server binds to all IPv4 interfaces. Keep that port off public networks. Direct TCP clients can join without a PIN.
 
@@ -170,7 +182,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `VOTE:<letter>` | Cast or change a vote. A = Coins, B = Pong, C = Hot Potato, D = Random, E = Falling Floor. |
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, or Falling Floor. |
 | `ACTION:<directions>` | Send directional input using L, R, U, or D, for example `ACTION:U` or `ACTION:RD`. |
-| `ACTION:pad=300` | Target the center of the Pong paddle. The server clamps the vertical target to 44–556 and moves up to 18 units per tick toward it. |
+| `ACTION:pad=300` | Target the center of the Pong paddle. The 44–556 range maps to the full travel along the assigned side. The maximum step is 18 units in duels and 22 on polygons. |
 | `REMATCH` | Return to the lobby with the host ready. Requires the host, at least two connected players, and four seconds on the podium. |
 | `LOBBY` | Return everyone to the lobby without marking anyone ready. Host only, after the same four-second delay. |
 | `PING` | Send a heartbeat. |
@@ -201,7 +213,7 @@ The bridge also sends `ROOM:<pin>` to the phone before forwarding `WELCOME` or `
 
 - `votes` has one entry per player slot. A–E map to 0–4, and `-1` means no vote. `va` through `ve` are vote totals. Random resolves to a playable game before `last_game` is set.
 - `match` holds the host ID, current round, round limit, completed rounds, and standings. Use `match.standings[].points` for match points and `players[].score` for the individual round score.
-- `result.winners` lists the round winners by name. `result.eliminated` names the player holding the bomb when it exploded, or is `null`. `pong.win` identifies the winning team, or `-1` while the outcome is undecided.
+- `result.winners` lists the round winners by name. `result.eliminated` names the player holding the bomb when it exploded, or is `null`. `pong.win` identifies the winning side, or `-1` while the outcome is undecided.
 
 Example of a **partial** JSON payload during voting, with the `STATE:` prefix and unrelated fields omitted.
 
@@ -223,12 +235,13 @@ Example of a **partial** JSON payload during voting, with the `STATE:` prefix an
 }
 ```
 
-During Coins, each active coin has an `x` and `y` position. During Pong, the `pong` object contains ball coordinates (`bx`, `by`), paddle centers (`py0`, `py1`), scores (`s0`, `s1`), speed (`spd`), and the winner (`win`).
+During Coins, each active coin has an `x` and `y` position. During Pong, the `pong` object contains ball coordinates (`bx`, `by`), speed (`spd`), and the winner (`win`). Duels use `py0`, `py1`, `s0`, and `s1`. For polygons, `players[].team` indexes `pong.sides`, which contains the player ID, remaining lives, edge endpoints, paddle control position (`pad`), and paddle center (`px`, `py`). The order is left, right, bottom, then top if present.
 
 ## Testing and performance
 
 | Command | Purpose |
 | --- | --- |
+| `make check-pong` | Test paddle collisions, eliminations, reflecting walls, and 400 simulated polygon rounds on the C server. |
 | `make check-match` | Check language switching, audio cues, voting, all four arenas, results, shared podiums, rematches, and the return to the lobby. |
 | `make benchmark-3d` | Run the lobby demo without the normal 60 FPS cap and print frame rate samples to the terminal. |
 

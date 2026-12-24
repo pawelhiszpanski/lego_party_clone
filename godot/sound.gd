@@ -9,6 +9,8 @@ var scores = {}
 var ball = Vector2.ZERO
 var direction = Vector2.ZERO
 var goals = 0
+var polygon_hits = 0
+var polygon_losses = 0
 var holder = -1
 var warning = false
 var holes = 0
@@ -79,6 +81,12 @@ func track(state,reset):
 				scores[p.id] = p.score
 		3:
 			var pg = state.pong
+			if pg.get("sides",[]).size()>2:
+				if not reset and pg.losses!=polygon_losses: play("go",.78)
+				elif not reset and pg.hits!=polygon_hits: play("hit")
+				polygon_losses = pg.losses
+				polygon_hits = pg.hits
+				return
 			var pos = Vector2(pg.bx,pg.by)
 			var delta = pos-ball
 			if reset or goals!=pg.s0+pg.s1:

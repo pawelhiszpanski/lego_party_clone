@@ -115,6 +115,7 @@
         <span class="ts-num" id="pong-op-score">0</span>
       </div>
     </div>
+    <div id="pong-lives" hidden></div>
     <div class="pong-hint">Tap or slide up and down</div>
     <div id="pong-touch" role="slider" aria-label="Paddle position from top"
          aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"
@@ -373,7 +374,9 @@ function vote(opt) {
   if (currentPhase === PHASE.VOTING) send(`VOTE:${opt}`);
 }
 
+let horizontalPad = false, pongOut = false, previousLives = 3;
 function canMove() {
+  if (currentPhase === PHASE.PONG && pongOut) return false;
   return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB].includes(currentPhase)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
@@ -396,7 +399,8 @@ function flushPaddle() {
 }
 function aimPaddle(ev) {
   const box = padAxis.getBoundingClientRect();
-  const fraction = Math.max(0, Math.min(1, (ev.clientY-box.top)/box.height));
+  const progress = horizontalPad ? (ev.clientX-box.left)/box.width : (ev.clientY-box.top)/box.height;
+  const fraction = Math.max(0, Math.min(1, progress));
   targetY = Math.round(44 + 512*fraction);
   paddle.style.setProperty('--target', (fraction*100)+'%');
 }
@@ -408,7 +412,7 @@ function resetPaddle() {
   paddle.classList.remove('aiming');
 }
 paddle.addEventListener('pointerdown', ev => {
-  if (padPointer !== null || ev.button !== 0 || currentPhase !== PHASE.PONG) return;
+  if (pongOut || padPointer !== null || ev.button !== 0 || currentPhase !== PHASE.PONG) return;
   ev.preventDefault();
   padPointer = ev.pointerId;
   paddle.setPointerCapture(padPointer);
@@ -619,6 +623,48 @@ function renderCrew(players, host) {
   }));
 }
 
+function updatePaddle(pg, me) {
+  const multi = pg.sides?.length > 2;
+  const i = me?.team;
+  const side = multi ? pg.sides[i] : null;
+  horizontalPad = multi && i >= 2;
+  pongOut = multi && !side?.lives;
+  const bar = document.getElementById('pong-score-bar');
+  const lives = document.getElementById('pong-lives');
+  bar.hidden = multi;
+  lives.hidden = !multi;
+  paddle.classList.toggle('horizontal', horizontalPad);
+  paddle.classList.toggle('out', pongOut);
+  paddle.setAttribute('aria-disabled', String(pongOut));
+  paddle.setAttribute('aria-orientation', horizontalPad ? 'horizontal' : 'vertical');
+  paddle.setAttribute('aria-label', horizontalPad ? wording('Paddle position from left','Pozycja paletki od lewej') : localize('Paddle position from top'));
+  const hint = document.querySelector('.pong-hint');
+  const prompt = pongOut ? wording('You are out. Your side is now a wall.', 'Odpadasz. Twój bok jest teraz bandą.')
+    : horizontalPad ? wording('Tap or slide left and right','Dotknij lub przesuń palec w bok') : localize('Tap or slide up and down');
+  if (hint.textContent !== prompt) hint.textContent = prompt;
+  if (multi) {
+    if (pongOut && (padPointer !== null || Object.keys(intervals).length)) releasePad();
+    const names = wording(['LEFT','RIGHT','BOTTOM','TOP'],['LEWA','PRAWA','DÓŁ','GÓRA']);
+    const label = side ? names[i] + '   ' + '♥'.repeat(side.lives) + '♡'.repeat(3-side.lives) : wording('Spectator','Obserwator');
+    if (lives.textContent !== label) lives.textContent = label;
+    if (side && side.lives < previousLives && !startingIn) vibrate([75]);
+    previousLives = side?.lives ?? 0;
+    lives.style.color = COLOR_CSS[me?.color] ?? '';
+  } else {
+    document.getElementById('pong-side').textContent = i ? localize('RED · RIGHT') : localize('BLUE · LEFT');
+    document.getElementById('pong-my-team').style.color = PONG_TEAMS[i]?.color ?? '';
+    document.getElementById('pong-op-team').style.color = PONG_TEAMS[1-i]?.color ?? '';
+    document.getElementById('pong-my-score').textContent = i ? pg.s1 : pg.s0;
+    document.getElementById('pong-op-score').textContent = i ? pg.s0 : pg.s1;
+  }
+  const pos = multi ? side?.pad : pg['py'+i];
+  const percent = Math.round(((pos ?? 300)-44)*100/512);
+  paddle.style.setProperty('--position', percent+'%');
+  paddle.style.setProperty('--team', (multi ? COLOR_CSS[me?.color] : PONG_TEAMS[i]?.color) ?? '#83f6ff');
+  paddle.setAttribute('aria-valuenow', String(percent));
+  if (padPointer !== null && !startingIn && lastY === null) flushPaddle();
+}
+
 function updateUI(state) {
   const phase   = state.phase   ?? 0;
   const players = state.players ?? [];
@@ -723,34 +769,18 @@ function updateUI(state) {
     document.getElementById('voted-label').style.display = selected >= 0 ? 'block' : 'none';
   }
 
-  if (phase === PHASE.PONG) {
-    const scores = [pg.s0 ?? 0, pg.s1 ?? 0];
-    const myTeam = me?.team;
-    const opponent = 1 - myTeam;
-    const side = PONG_TEAMS[myTeam];
-    if (side) {
-      const percent = Math.round(((pg['py'+myTeam] ?? 300)-44)*100/512);
-      paddle.style.setProperty('--position', percent+'%');
-      paddle.style.setProperty('--team', side.color);
-      paddle.setAttribute('aria-valuenow', String(percent));
-      document.getElementById('pong-side').textContent = myTeam ? localize('RED · RIGHT') : localize('BLUE · LEFT');
-      if (padPointer !== null && !startingIn && lastY === null) flushPaddle();
-    }
-    document.getElementById('pong-my-team').style.color = PONG_TEAMS[myTeam]?.color ?? '';
-    document.getElementById('pong-op-team').style.color = PONG_TEAMS[opponent]?.color ?? '';
-    document.getElementById('pong-my-score').textContent = scores[myTeam] ?? '–';
-    document.getElementById('pong-op-score').textContent = scores[opponent] ?? '–';
-  }
+  if (phase === PHASE.PONG) updatePaddle(pg,me);
 
   const bot = document.getElementById('game-bottom');
   bot.classList.toggle('is-result', Boolean(startingIn) || phase === PHASE.ENDED || phase === PHASE.PODIUM);
-  if      (phase === PHASE.PONG) bot.textContent = localize('First to 3 points');
+  if      (phase === PHASE.PONG) bot.textContent = pg.sides?.length > 2
+    ? wording('3 lives · Last player standing wins','3 życia · Wygrywa ostatni gracz') : localize('First to 3 points');
   else if (startingIn) bot.textContent = localize(state.round_rule || 'Get ready!');
   else if (phase === PHASE.COINS) bot.textContent = wording(`Time left: ${state.time_left}s`, `Pozostało ${state.time_left} s`);
   else if (phase === PHASE.FLOOR) {
     bot.textContent = floorAlive ? localize('Move off tiles that turn orange and crack.') : localize('You fell! Watch the remaining players.');
   } else if (phase === PHASE.ENDED) {
-    if (state.last_game === MODE.PONG) {
+    if (state.last_game === MODE.PONG && !(pg.sides?.length > 2)) {
       const winner = PONG_TEAMS[pg.win];
       bot.textContent = winner ? wording(`🏆 ${winner.name} team wins!`, `🏆 Wygrywają ${pg.win===0?'niebiescy':'czerwoni'}!`) : '';
     } else {
