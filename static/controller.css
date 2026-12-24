@@ -45,6 +45,24 @@ body {
   transform:skew(-11deg); text-shadow:0 5px #232051,0 8px 19px #05082a; margin-bottom:10px }
 .wordmark span { display:block; color:var(--gold); padding-left:.3em }
 .title { font-size:2rem }
+.language-choice { display:flex; gap:8px; justify-content:center }
+.language-choice button {
+  display:flex; align-items:center; justify-content:center; gap:8px; min-height:40px;
+  min-width:90px; border-radius:14px; background:#0b1434; color:var(--muted)
+}
+.language-choice [aria-pressed=true] { border-color:var(--ice); color:var(--ice); background:#143658 }
+.language-choice button::before {
+  content:""; width:27px; height:18px; border-radius:2px;
+  background:linear-gradient(white 50%,#e52650 50%)
+}
+.language-choice [data-language=en]::before {
+  background:linear-gradient(transparent 39%,#ec2543 39% 61%,transparent 61%),
+    linear-gradient(90deg,transparent 42%,#ec2543 42% 58%,transparent 58%),
+    linear-gradient(transparent 32%,white 32% 68%,transparent 68%),
+    linear-gradient(90deg,transparent 38%,white 38% 62%,transparent 62%),
+    linear-gradient(34deg,transparent 42%,white 42% 58%,transparent 58%),
+    linear-gradient(-34deg,transparent 42%,white 42% 58%,transparent 58%),#163384
+}
 .sub,.dim,.match-round,.bottom,.pong-hint,#room-availability,.activity-summary { color:var(--muted); font-size:.94rem }
 .ok,.voted-lbl { color:var(--mint) }
 .err,#avatar-status,.urgent { color:#ff948b }

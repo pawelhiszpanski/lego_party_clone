@@ -3,10 +3,12 @@ extends SceneTree
 var game
 var failed = false
 var images = {}
+var cues = []
 
 func _initialize():
 	game = preload("res://lobby.gd").new()
 	game.demo = true
+	game.sound.cue_played.connect(func(cue): cues.append(cue))
 	root.add_child(game)
 	run.call_deferred()
 
@@ -24,6 +26,16 @@ func key(code):
 
 func run():
 	await create_timer(.8).timeout
+	key(KEY_M)
+	if game.sound.voices.lobby.playing:
+		push_error("Music continued while muted")
+		failed = true
+	key(KEY_M)
+	key(KEY_L)
+	await snap("lobby-en")
+	if not game.info.text.begins_with("CREW"):
+		push_error("English lobby missing")
+		failed = true
 	key(KEY_SPACE)
 	var demo = game.rehearsal
 	key(KEY_1)
@@ -210,6 +222,16 @@ func run():
 		failed = true
 	demo.elapsed = 15.
 	await snap("return")
+	key(KEY_L)
+	await snap("lobby-pl")
+	print("Audio cues ",cues)
+	for cue in game.sound.LEVELS:
+		if not cues.has(cue):
+			push_error("Missing cue "+cue)
+			failed = true
+	if not game.info.text.begins_with("ZAŁOGA"):
+		push_error("Polish lobby missing")
+		failed = true
 	if game.phase!=0 or not game.camera.current:
 		push_error("Check failed: game.phase!=0 or not game.camera.current")
 		failed = true

@@ -61,17 +61,17 @@ func _draw():
 	else: summary()
 	if lost:
 		draw_rect(Rect2(0,0,1600,900),Color("050820cf"))
-		text("Przywracanie połączenia…",800,450,54,ICE)
+		text(tr("Przywracanie połączenia…"),800,450,54,ICE)
 
 func header(title,timer):
 	card(46,45,272,74)
-	text("RUNDA   %d / %d"%[state.match.round,state.match.total],182,81,31,ICE)
+	text(tr("RUNDA   %d / %d")%[state.match.round,state.match.total],182,81,31,ICE)
 	text(title,800,78,62,Color.WHITE,920,true)
 	card(1282,45,272,74)
 	text(timer,1418,81,35,GOLD,250,true)
 
 func vote():
-	header("WYBIERZ PLANETĘ","%d s"%state.vote_left)
+	header(tr("WYBIERZ PLANETĘ"),"%d s"%state.vote_left)
 	var left = clampf(state.vote_left/10.,0.,1.)
 	draw_line(Vector2(50,149),Vector2(1550,149),LINE,6)
 	draw_line(Vector2(50,149),Vector2(50+1500*left,149),ICE if left>.3 else Color.CORAL,6)
@@ -100,9 +100,9 @@ func vote():
 		text(p.name,x,735,30,player_color(p),325)
 		if choice>=0:
 			text("ABCDE"[choice]+"   •   "+Map.NAMES[choice],x,776,24,Color(Map.COLORS[choice]))
-		else: text("Wybiera…",x,776,24,MUTED)
-	var hint = "Wybierz grę na telefonie. Możesz zmienić głos do końca odliczania."
-	if selected>=0: hint = "DEMO     1–4   gracz      A–E   głos      Spacja   wynik      Esc   lobby"
+		else: text(tr("Wybiera…"),x,776,24,MUTED)
+	var hint = tr("Wybierz grę na telefonie. Możesz zmienić głos do końca odliczania.")
+	if selected>=0: hint = tr("DEMO     1–4   gracz      A–E   głos      Spacja   wynik      Esc   lobby")
 	text(hint,800,851,26,ICE)
 
 func countdown():
@@ -115,7 +115,7 @@ func countdown():
 	draw_arc(Vector2(800,431),117,-PI/2,-PI/2+TAU*pulse,96,color,9,true)
 	text(number,800,420,145,Color.WHITE,420,true)
 	card(180,706,1240,121,color)
-	text(Map.RULES[mode],800,765,39,Color.WHITE,1180)
+	text(tr(Map.RULES[mode]),800,765,39,Color.WHITE,1180)
 
 func arena_hud():
 	if state.last_game==1:
@@ -130,9 +130,9 @@ func arena_hud():
 	if tiles:
 		var remaining = Tiles.until_drop(state.floor.ticks)
 		var count = state.floor.tiles.count("s")+state.floor.tiles.count("w")
-		timer = "POLA   %d / 48"%count
+		timer = tr("POLA   %d / 48")%count
 		fill = remaining/float(Tiles.WARNING) if state.floor.tiles.contains("w") else 1.
-	header("KONIEC RUNDY" if ended else Map.NAMES[int(state.last_game)].to_upper(),timer)
+	header(tr("KONIEC RUNDY") if ended else Map.NAMES[int(state.last_game)].to_upper(),timer)
 	draw_line(Vector2(312,108),Vector2(1288,108),LINE,5)
 	draw_line(Vector2(312,108),Vector2(312+976*fill,108),Color.CORAL if fill<=.17 or (tiles and fill<1.) else GOLD,5)
 	for p in state.players:
@@ -147,33 +147,33 @@ func arena_hud():
 		text(id+1,x,y,27,INK)
 		text(p.name,x,y+48,30,accent,188)
 		if tiles:
-			var status = "UCIEKAJ!" if danger else "W GRZE"
-			if not alive(p): status = "ODPADA"
-			if ended and p.name in state.result.winners: status = "+1 PKT"
+			var status = tr("UCIEKAJ!") if danger else tr("W GRZE")
+			if not alive(p): status = tr("ODPADA")
+			if ended and p.name in state.result.winners: status = tr("+1 PKT")
 			text(status,x,y+104,30,GOLD if danger else ICE,180,true)
 		elif bomb:
-			var action = "PRZEKAŻ!" if danger else "UCIEKAJ"
-			if ended: action = "ODPADA" if danger else "+1 PKT"
+			var action = tr("PRZEKAŻ!") if danger else tr("UCIEKAJ")
+			if ended: action = tr("ODPADA") if danger else tr("+1 PKT")
 			text(action,x,y+104,31,GOLD if danger else ICE,180,true)
 		else: text(int(p.score),x,y+104,60,GOLD,182,true)
 		for row in state.match.standings:
-			if row.id==p.id: text("Mecz   •   %d pkt"%row.points,x,y+162,21,MUTED)
-	var hint = Map.RULES[int(state.last_game)] if selected<0 else "DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby"%(selected+1)
+			if row.id==p.id: text(tr("Mecz   •   %d pkt")%row.points,x,y+162,21,MUTED)
+	var hint = tr(Map.RULES[int(state.last_game)]) if selected<0 else tr("DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby")%(selected+1)
 	if tiles and state.floor.tiles.contains("w"):
-		hint = "Zejdź z pękających pól!   •   %.1f s"%(Tiles.until_drop(state.floor.ticks)/60.)
+		hint = tr("Zejdź z pękających pól!   •   %.1f s")%(Tiles.until_drop(state.floor.ticks)/60.)
 	if ended:
-		hint = ("Remis   •   " if state.result.winners.size()>1 else "Wygrywa   •   ")+", ".join(state.result.winners)
-		if bomb: hint = "Wybuch!   •   Odpada %s"%state.result.eliminated
+		hint = (tr("Remis   •   ") if state.result.winners.size()>1 else tr("Wygrywa   •   "))+", ".join(state.result.winners)
+		if bomb: hint = tr("Wybuch!   •   Odpada %s")%state.result.eliminated
 	text(hint,800,866,32 if ended else 26,GOLD if ended else ICE,1440)
 
 func pong_hud():
 	var pg = state.pong
-	header("PONG","DO 3 PKT")
+	header("PONG",tr("DO 3 PKT"))
 	for team in 2:
 		var x = 145 if team==0 else 1455
 		var accent = court.TEAMS[team]
 		card(x-121,217,242,400,accent)
-		text("NIEBIESCY" if team==0 else "CZERWONI",x,261,31,accent,215,true)
+		text(tr("NIEBIESCY") if team==0 else tr("CZERWONI"),x,261,31,accent,215,true)
 		var pulse = court.flash if team==court.last_team else 0.
 		text(int(pg.s0 if team==0 else pg.s1),x,355,int(112+24*pulse),accent,205,true)
 		var y = 461
@@ -181,15 +181,15 @@ func pong_hud():
 			if p.team!=team: continue
 			text(p.name,x,y,27,player_color(p),211)
 			for row in state.match.standings:
-				if row.id==p.id: text("%d pkt"%row.points,x,y+34,20,MUTED)
+				if row.id==p.id: text(tr("%d pkt")%row.points,x,y+34,20,MUTED)
 			y += 80
 		if pulse>0 or pg.win==team:
-			text("WYGRANA!" if pg.win==team else "GOL!",x,672,40,accent,230,true)
-	var hint = "Przesuń palec lub dotknij miejsca, do którego ma dojechać paletka."
+			text(tr("WYGRANA!") if pg.win==team else tr("GOL!"),x,672,40,accent,230,true)
+	var hint = tr("Przesuń palec lub dotknij miejsca, do którego ma dojechać paletka.")
 	if selected>=0:
 		for p in state.players:
 			if p.id==selected:
-				hint = "DEMO   •   Strzałki góra / dół   •   Twoja strona: "+("lewa" if p.team==0 else "prawa")
+				hint = tr("DEMO   •   Strzałki góra / dół   •   Twoja strona: ")+(tr("lewa") if p.team==0 else tr("prawa"))
 	text(hint,800,860,26,ICE)
 
 func alive(p):
@@ -198,8 +198,8 @@ func alive(p):
 func ceremony():
 	var m = state.match
 	var winners = m.standings.filter(func(p): return p.rank==1)
-	var title = "FINAŁ"
-	if podium.time>=2.83: title = "ZWYCIĘSTWO!" if winners.size()==1 else "WSPÓLNE ZWYCIĘSTWO!"
+	var title = tr("FINAŁ")
+	if podium.time>=2.83: title = tr("ZWYCIĘSTWO!") if winners.size()==1 else tr("WSPÓLNE ZWYCIĘSTWO!")
 	text(title,800,65,68,GOLD,1240,true)
 	for s in podium.stands:
 		if podium.time<(3-s.rank)*1.04+.76: continue
@@ -211,37 +211,37 @@ func ceremony():
 		draw_circle(Vector2(x,y+47),32,accent)
 		text(s.rank,x,y+45,42,INK,60,true)
 		text(p.name,x,y+107,40,Color.WHITE,w,true)
-		text("%d pkt"%p.points,x,y+150,30,accent,w)
+		text(tr("%d pkt")%p.points,x,y+150,30,accent,w)
 	if podium.time>=3.:
 		for p in m.standings:
 			if p.rank>3:
 				card(510,763,580,52)
-				text("4.   %s     %d pkt"%[p.name,p.points],800,788,28,player_color(p),540)
-	var hint = "Rozegrane rundy  ·  %d"%m.completed
+				text(tr("4.   %s     %d pkt")%[p.name,p.points],800,788,28,player_color(p),540)
+	var hint = tr("Rozegrane rundy  ·  %d")%m.completed
 	if m.lobby_ready:
-		if selected>=0: hint = "Spacja   rewanż       Esc   lobby"
-		elif state.players.size()<2: hint = "Rewanż wymaga dwóch graczy"
-		else: hint = "Gospodarz wybiera na telefonie    ·    Rewanż lub lobby"
-		hint += "     ·     Lobby za %d s"%maxi(0,ceili(15.-m.podium_ticks/60.))
+		if selected>=0: hint = tr("Spacja   rewanż       Esc   lobby")
+		elif state.players.size()<2: hint = tr("Rewanż wymaga dwóch graczy")
+		else: hint = tr("Gospodarz wybiera na telefonie    ·    Rewanż lub lobby")
+		hint += tr("     ·     Lobby za %d s")%maxi(0,ceili(15.-m.podium_ticks/60.))
 	card(220,830,1160,58)
 	text(hint,800,858,27,ICE,1100)
 
 func summary():
 	var m = state.match
-	var title = "WYNIKI RUNDY"
-	var hint = "Kolejny ekran za %d s"%state.result_seconds
+	var title = tr("WYNIKI RUNDY")
+	var hint = tr("Kolejny ekran za %d s")%state.result_seconds
 	if state.phase==6:
-		title = "MECZ PRZERWANY"
-		hint = "Gospodarz może wybrać rewanż lub lobby." if m.lobby_ready else "Za chwilę będzie można wybrać rewanż."
+		title = tr("MECZ PRZERWANY")
+		hint = tr("Gospodarz może wybrać rewanż lub lobby.") if m.lobby_ready else tr("Za chwilę będzie można wybrać rewanż.")
 	if state.phase==7:
-		title = "CZEKAMY NA ZAŁOGĘ"
-		hint = "Wróć na telefonie do otwartej karty kontrolera. Pozostało %d s."%m.wait_left
-	var badge = "KLASYFIKACJA"
+		title = tr("CZEKAMY NA ZAŁOGĘ")
+		hint = tr("Wróć na telefonie do otwartej karty kontrolera. Pozostało %d s.")%m.wait_left
+	var badge = tr("KLASYFIKACJA")
 	if state.phase==7: badge = "%d s"%m.wait_left
 	if state.phase==4: badge = Map.NAMES[int(state.last_game)]
 	header(title,badge)
 	if state.phase==6:
-		text("Nie ukończono żadnej rundy",800,440,48)
+		text(tr("Nie ukończono żadnej rundy"),800,440,48)
 		text(hint,800,808,30,ICE)
 		return
 	for i in m.standings.size():
@@ -252,5 +252,5 @@ func summary():
 		text(p.name,665,y+52,37,player_color(p),470)
 		if not p.active: text("Offline",1000,y+52,28,MUTED)
 		elif p.gained: text("+1",1000,y+52,35,ICE)
-		text("%d pkt"%p.points,1195,y+52,36)
+		text(tr("%d pkt")%p.points,1195,y+52,36)
 	text(hint,800,808,30,ICE)

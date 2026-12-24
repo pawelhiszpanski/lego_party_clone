@@ -14,6 +14,7 @@
 <div id="screen-join" class="screen active">
   <div class="planet" aria-hidden="true"></div>
   <h1 class="wordmark">COSMIC <span>PARTY</span></h1>
+  <div class="language-choice"></div>
   <div class="sub">Enter your name and the PIN on the TV.</div>
   <input type="text" id="player-name" aria-label="Player name" placeholder="Your name"
          maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false">
@@ -42,6 +43,7 @@
   <div id="match-round" class="match-round" hidden></div>
 
   <div id="panel-lobby">
+    <div class="language-choice"></div>
     <div class="pin-badge" id="lobby-pin-badge">
       <div class="pin-label">ROOM PIN</div>
       <div class="pin-code" id="lobby-pin-code">----</div>
@@ -153,6 +155,7 @@
   <button class="btn btn-secondary" type="button" onclick="closeActivity()">BACK TO JOIN</button>
 </section>
 
+<script src="/static/language.js"></script>
 <script src="/static/activities.js"></script>
 <script>
 
@@ -246,7 +249,7 @@ function handleMsg(msg) {
     editor.close();
   } else if (msg.startsWith('AVATAR_ERROR:')) {
 
-    avatarStatus.textContent = msg.slice('AVATAR_ERROR:'.length);
+    avatarStatus.textContent = localize(msg.slice('AVATAR_ERROR:'.length));
     avatarStatus.hidden = false;
   } else if (msg.startsWith('ERROR:')) {
     const errTxt = msg.slice(6);
@@ -262,7 +265,7 @@ function handleMsg(msg) {
       setJoinPending(false);
       refreshRoomAvailability();
     }
-    setStatus('⚠️ ' + errTxt, 'err');
+    setStatus(errTxt, 'err');
   } else if (msg === 'PONG') {
     lastPong = Date.now();
   }
@@ -319,7 +322,7 @@ function paintAvatar(element, look) {
 }
 function previewAvatar() {
   paintAvatar(document.getElementById('avatar-preview'), draft);
-  for (const key of ['color','face']) document.getElementById('draft-'+key).textContent = draft[key];
+  for (const key of ['color','face']) document.getElementById('draft-'+key).textContent = localize(draft[key]);
 }
 function openAvatar() {
   if (!savedAvatar || currentPhase !== PHASE.LOBBY) return;
@@ -360,8 +363,8 @@ async function refreshRoomAvailability() {
     const room = await response.json();
     if (myId >= 0 || joinPending) return;
     notice.hidden = room.phase === PHASE.LOBBY;
-    notice.textContent = room.phase === PHASE.PODIUM ? 'Results are on screen. You can join when the lobby reopens.'
-      : `Match in progress (${room.round}/${room.total}). You can join when the lobby reopens.`;
+    notice.textContent = room.phase === PHASE.PODIUM ? localize('Results are on screen. You can join when the lobby reopens.')
+      : wording(`Match in progress (${room.round}/${room.total}). You can join when the lobby reopens.`, `Trwa mecz (${room.round}/${room.total}). Dołączysz po otwarciu lobby.`);
   } catch (_) {
     notice.hidden = true;
   }
@@ -577,7 +580,7 @@ function showStandings(standings, ticks) {
     name.textContent = `${player.rank}. ${player.name}`;
     name.style.color = COLOR_CSS[player.color] ?? '';
     const points = document.createElement('strong');
-    points.textContent = `${player.points} pt`;
+    points.textContent = `${player.points} ${wording("pt","pkt")}`;
     row.append(name, points);
     list.append(row);
     const old = oldRows.get(row.dataset.player);
@@ -608,7 +611,7 @@ function renderCrew(players, host) {
     const name = document.createElement('span');
     const state = document.createElement('strong');
     name.textContent = p.name + (p.id === host ? ' ★' : '');
-    state.textContent = p.ready ? '✓ Ready' : 'Waiting';
+    state.textContent = p.ready ? localize('✓ Ready') : localize('Waiting');
     if (p.ready) state.className = 'ok';
     row.style.setProperty('--suit', COLOR_CSS[p.color]);
     row.append(name, state);
@@ -626,7 +629,7 @@ function updateUI(state) {
 
   const banner = document.getElementById('phase-banner');
   banner.className   = 'banner ' + BN_CLS[phase];
-  const gameLabel = startingIn ? `${BN_TXT[phase]} · Starts in ${startingIn}` : BN_TXT[phase];
+  const gameLabel = startingIn ? `${localize(BN_TXT[phase])} · ${wording('Starts in','Start za')} ${startingIn}` : localize(BN_TXT[phase]);
   if (banner.textContent !== gameLabel) banner.textContent = gameLabel;
 
   const me = players.find(p => p.id === myId);
@@ -657,12 +660,12 @@ function updateUI(state) {
   const ticks = state.result_ticks ?? 0;
   let points = myStanding?.points ?? 0;
   if (phase === PHASE.ENDED && ticks < ROUND_GAIN_TICK) points -= myStanding?.gained ?? 0;
-  round.textContent = phase === PHASE.PODIUM ? `${match.completed} of ${match.total} rounds played`
-    : `Round ${match.round}/${match.total} · ${points} pt`;
+  round.textContent = phase === PHASE.PODIUM ? wording(`${match.completed} of ${match.total} rounds played`, `Rozegrane rundy ${match.completed}/${match.total}`)
+    : wording(`Round ${match.round}/${match.total} · ${points} pt`, `Runda ${match.round}/${match.total} · ${points} pkt`);
   const readyButton = document.getElementById('btn-start');
   readyButton.disabled = phase !== PHASE.LOBBY || !me;
   readyButton.dataset.ready = me?.ready ? '1' : '0';
-  readyButton.textContent = me?.ready ? '✓ Ready · Tap to cancel' : 'I’m ready';
+  readyButton.textContent = me?.ready ? localize('✓ Ready · Tap to cancel') : localize('I’m ready');
   if (phase !== PHASE.LOBBY && editor.open) editor.close();
   const back = document.getElementById('return-to-lobby');
   back.hidden = phase !== PHASE.PODIUM || !isHost;
@@ -672,8 +675,8 @@ function updateUI(state) {
   rematch.hidden = back.hidden;
   rematch.disabled = !match.lobby_ready || players.length < 2;
   if (!rematch.hidden) {
-    const label = match.lobby_ready ? `PLAY AGAIN · ${match.total} ROUNDS`
-      : `PLAY AGAIN IN ${Math.ceil((240-match.podium_ticks)/60)}s`;
+    const label = match.lobby_ready ? wording(`PLAY AGAIN · ${match.total} ROUNDS`, `REWANŻ · ${match.total} ${match.total===3?'RUNDY':'RUND'}`)
+      : wording(`PLAY AGAIN IN ${Math.ceil((240-match.podium_ticks)/60)}s`, `REWANŻ ZA ${Math.ceil((240-match.podium_ticks)/60)} s`);
     if (rematch.textContent !== label) rematch.textContent = label;
   }
   if (phase === PHASE.PODIUM) rememberSession(match);
@@ -686,8 +689,8 @@ function updateUI(state) {
   const countdown = document.getElementById('result-countdown');
   countdown.hidden = phase !== PHASE.ENDED || !state.result_seconds;
   if (!countdown.hidden) {
-    const next = match.completed === match.total ? 'Podium' : 'Next round';
-    const label = `${next} in ${state.result_seconds}s`;
+    const next = match.completed === match.total ? 'Podium' : localize('Next round');
+    const label = wording(`${next} in ${state.result_seconds}s`, `${next} za ${state.result_seconds} s`);
     if (countdown.textContent !== label) countdown.textContent = label;
   }
 
@@ -695,7 +698,7 @@ function updateUI(state) {
     const cnt = players.length;
     renderCrew(players, match.host);
     document.getElementById('lobby-info').textContent =
-      `${cnt}/4 players · ${isHost ? 'You are the host' : 'The host chooses the match length'}`;
+      `${cnt}/4 ${wording("players","graczy")} · ${isHost ? localize('You are the host') : localize('The host chooses the match length')}`;
     for (const n of [3, 5, 8]) {
       const option = document.getElementById(`rounds-${n}`);
       option.disabled = !isHost;
@@ -730,7 +733,7 @@ function updateUI(state) {
       paddle.style.setProperty('--position', percent+'%');
       paddle.style.setProperty('--team', side.color);
       paddle.setAttribute('aria-valuenow', String(percent));
-      document.getElementById('pong-side').textContent = myTeam ? 'RED · RIGHT' : 'BLUE · LEFT';
+      document.getElementById('pong-side').textContent = myTeam ? localize('RED · RIGHT') : localize('BLUE · LEFT');
       if (padPointer !== null && !startingIn && lastY === null) flushPaddle();
     }
     document.getElementById('pong-my-team').style.color = PONG_TEAMS[myTeam]?.color ?? '';
@@ -741,33 +744,33 @@ function updateUI(state) {
 
   const bot = document.getElementById('game-bottom');
   bot.classList.toggle('is-result', Boolean(startingIn) || phase === PHASE.ENDED || phase === PHASE.PODIUM);
-  if      (phase === PHASE.PONG) bot.textContent = 'First to 3 points';
-  else if (startingIn) bot.textContent = state.round_rule || 'Get ready!';
-  else if (phase === PHASE.COINS) bot.textContent = `Time left: ${state.time_left}s`;
+  if      (phase === PHASE.PONG) bot.textContent = localize('First to 3 points');
+  else if (startingIn) bot.textContent = localize(state.round_rule || 'Get ready!');
+  else if (phase === PHASE.COINS) bot.textContent = wording(`Time left: ${state.time_left}s`, `Pozostało ${state.time_left} s`);
   else if (phase === PHASE.FLOOR) {
-    bot.textContent = floorAlive ? 'Move off tiles that turn orange and crack.' : 'You fell! Watch the remaining players.';
+    bot.textContent = floorAlive ? localize('Move off tiles that turn orange and crack.') : localize('You fell! Watch the remaining players.');
   } else if (phase === PHASE.ENDED) {
     if (state.last_game === MODE.PONG) {
       const winner = PONG_TEAMS[pg.win];
-      bot.textContent = winner ? `🏆 ${winner.name} team wins!` : '';
+      bot.textContent = winner ? wording(`🏆 ${winner.name} team wins!`, `🏆 Wygrywają ${pg.win===0?'niebiescy':'czerwoni'}!`) : '';
     } else {
       const { winners = [], eliminated } = state.result ?? {};
       if (state.last_game === MODE.BOMB) {
-        const survivors = winners.length ? `Survivors: ${winners.join(', ')}` : 'No survivors';
-        bot.textContent = eliminated == null ? survivors : `${eliminated} exploded! ${survivors}`;
+        const survivors = winners.length ? wording(`Survivors: ${winners.join(', ')}`, `Ocaleli: ${winners.join(', ')}`) : localize('No survivors');
+        bot.textContent = eliminated == null ? survivors : wording(`${eliminated} exploded! ${survivors}`, `Odpada ${eliminated}! ${survivors}`);
       } else if (winners.length > 1) {
-        bot.textContent = `Tie: ${winners.join(', ')}`;
+        bot.textContent = wording(`Tie: ${winners.join(', ')}`, `Remis: ${winners.join(', ')}`);
       } else {
-        bot.textContent = winners.length ? `🏆 ${winners[0]} wins!` : 'No winners';
+        bot.textContent = winners.length ? wording(`🏆 ${winners[0]} wins!`, `🏆 Wygrywa ${winners[0]}!`) : localize('No winners');
       }
     }
   } else if (phase === PHASE.PAUSED) {
-    bot.textContent = `Waiting for players to return · ${match.wait_left}s`;
+    bot.textContent = wording(`Waiting for players to return · ${match.wait_left}s`, `Czekamy na graczy · ${match.wait_left} s`);
   } else if (phase === PHASE.PODIUM) {
     const seconds = Math.max(0, Math.ceil(15-match.podium_ticks/60));
-    const action = !match.completed ? 'No completed rounds' : players.length < 2 ? 'Need 2 players for a rematch'
-      : isHost ? 'Play again marks you ready' : 'Host chooses the rematch';
-    bot.textContent = `${action} · Lobby in ${seconds}s`;
+    const action = !match.completed ? localize('No completed rounds') : players.length < 2 ? localize('Need 2 players for a rematch')
+      : isHost ? localize('Play again marks you ready') : localize('Host chooses the rematch');
+    bot.textContent = wording(`${action} · Lobby in ${seconds}s`, `${action} · Lobby za ${seconds} s`);
   } else bot.textContent = '';
 
   // ── haptic vibration ────────────────────────────────────────────────────
@@ -776,7 +779,7 @@ function updateUI(state) {
   const curHolder = phase === PHASE.BOMB || bombResult ? bomb.holder ?? -1 : -1;
   if (!startingIn && phase === PHASE.BOMB && curHolder >= 0 && curHolder === myId) {
     banner.classList.add('has-bomb');
-    banner.textContent = 'You have the bomb! Pass it to another player';
+    banner.textContent = localize('You have the bomb! Pass it to another player');
   }
   const exploded = bombResult && Boolean(bomb.exploded);
 
@@ -828,9 +831,11 @@ function startPing() {
 function send(msg) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(msg);
 }
+let lastStatus;
 function setStatus(txt, type) {
+  lastStatus = [txt,type];
   const el = document.getElementById('status');
-  el.textContent = txt; el.className = type ?? 'dim';
+  el.textContent = localize(txt); el.className = type ?? 'dim';
 }
 function setRoomStatus(txt, type) {
   /* room-status element removed but keep stub to avoid reference errors */

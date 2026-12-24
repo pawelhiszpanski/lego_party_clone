@@ -1,0 +1,75 @@
+extends RefCounted
+
+const ENGLISH = {
+	"Przywracanie połączenia…": "Reconnecting…",
+	"RUNDA   %d / %d": "ROUND   %d / %d",
+	"WYBIERZ PLANETĘ": "CHOOSE A PLANET",
+	"Wybiera…": "Choosing…",
+	"Wybierz grę na telefonie. Możesz zmienić głos do końca odliczania.": "Vote on your phone. You can change your vote until time runs out.",
+	"DEMO     1–4   gracz      A–E   głos      Spacja   wynik      Esc   lobby": "DEMO     1–4   player      A–E   vote      Space   results      Esc   lobby",
+	"Zbierz najwięcej monet w 30 sekund.": "Collect the most coins in 30 seconds.",
+	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.": "Move your paddle up and down. First to 3 points wins.",
+	"Dotknij rywala, żeby przekazać bombę przed wybuchem.": "Get close to pass the bomb before it explodes.",
+	"Uciekaj z pomarańczowych pól. Przetrwaj do końca.": "Move off the orange tiles. Be the last one standing.",
+	"POLA   %d / 48": "TILES   %d / 48",
+	"KONIEC RUNDY": "ROUND OVER",
+	"UCIEKAJ!": "RUN!",
+	"W GRZE": "IN PLAY",
+	"ODPADA": "OUT",
+	"+1 PKT": "+1 PT",
+	"PRZEKAŻ!": "PASS IT!",
+	"UCIEKAJ": "RUN",
+	"Mecz   •   %d pkt": "Match   •   %d pts",
+	"DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby": "DEMO   •   Arrow keys control player %d   •   Esc   lobby",
+	"Zejdź z pękających pól!   •   %.1f s": "Get off the cracking tiles!   •   %.1f s",
+	"Remis   •   ": "Tie   •   ",
+	"Wygrywa   •   ": "Winner   •   ",
+	"Wybuch!   •   Odpada %s": "Boom!   •   %s is out",
+	"DO 3 PKT": "FIRST TO 3",
+	"NIEBIESCY": "BLUE",
+	"CZERWONI": "RED",
+	"%d pkt": "%d pts",
+	"WYGRANA!": "VICTORY!",
+	"GOL!": "GOAL!",
+	"Przesuń palec lub dotknij miejsca, do którego ma dojechać paletka.": "Tap or slide to move your paddle.",
+	"DEMO   •   Strzałki góra / dół   •   Twoja strona: ": "DEMO   •   Up / Down arrows   •   Your side: ",
+	"lewa": "left",
+	"prawa": "right",
+	"FINAŁ": "FINALS",
+	"ZWYCIĘSTWO!": "VICTORY!",
+	"WSPÓLNE ZWYCIĘSTWO!": "SHARED VICTORY!",
+	"4.   %s     %d pkt": "4.   %s     %d pts",
+	"Rozegrane rundy  ·  %d": "Rounds played  ·  %d",
+	"Spacja   rewanż       Esc   lobby": "Space   rematch       Esc   lobby",
+	"Rewanż wymaga dwóch graczy": "A rematch needs two players",
+	"Gospodarz wybiera na telefonie    ·    Rewanż lub lobby": "Host chooses on their phone    ·    Rematch or lobby",
+	"     ·     Lobby za %d s": "     ·     Lobby in %d s",
+	"WYNIKI RUNDY": "ROUND RESULTS",
+	"Kolejny ekran za %d s": "Continuing in %d s",
+	"MECZ PRZERWANY": "MATCH INTERRUPTED",
+	"Gospodarz może wybrać rewanż lub lobby.": "The host can choose a rematch or return to the lobby.",
+	"Za chwilę będzie można wybrać rewanż.": "Rematch available soon.",
+	"CZEKAMY NA ZAŁOGĘ": "WAITING FOR CREW",
+	"Wróć na telefonie do otwartej karty kontrolera. Pozostało %d s.": "Return to the controller tab on your phone. %d s left.",
+	"KLASYFIKACJA": "STANDINGS",
+	"Nie ukończono żadnej rundy": "No rounds completed",
+	"ZESKANUJ I DOŁĄCZ": "SCAN TO JOIN",
+	"ZAŁOGA   %d / 4     •     RUNDY   %d": "CREW   %d / 4     •     ROUNDS   %d",
+	"Miejsce %d": "Slot %d",
+	"GOTOWY": "READY",
+	"WOLNE": "OPEN",
+	"W LOBBY": "IN LOBBY",
+	"DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   P podium   Spacja start": "DEMO   1–4 crew   Tab select   R ready   C color   F face   P podium   Space start",
+	"Ustaw CONTROLLER_IP": "Set CONTROLLER_IP",
+	"Minimum 2 graczy   •   Potwierdź gotowość na telefonie": "At least 2 players   •   Tap ready on your phone",
+	"Łączenie z serwerem…": "Connecting to server…"
+}
+
+static func install():
+	# Explicit Polish entries prevent Godot falling back to English.
+	for code in ["pl","en"]:
+		var translation = Translation.new()
+		translation.locale = code
+		for source in ENGLISH:
+			translation.add_message(source,ENGLISH[source] if code=="en" else source)
+		TranslationServer.add_translation(translation)

@@ -38,9 +38,9 @@ function downloadSessionCard() {
   ctx.fillText('COSMIC PARTY', 55, 62);
   ctx.fillStyle = '#fff6df';
   ctx.font = 'bold 54px sans-serif';
-  ctx.fillText('Final standings', 55, 129);
+  ctx.fillText(localize('Final standings'), 55, 129);
   ctx.font = '28px sans-serif';
-  ctx.fillText(`${completed} of ${total} rounds played`, 55, 177);
+  ctx.fillText(wording(`${completed} of ${total} rounds played`, `Rozegrane rundy ${completed}/${total}`), 55, 177);
   for (const [index, player] of standings.entries()) {
     const y = 211 + index * 82;
     ctx.fillStyle = '#18254b';
@@ -51,7 +51,7 @@ function downloadSessionCard() {
     ctx.fillStyle = '#fff6df';
     ctx.fillText(`${player.rank}. ${player.name}`, 80, y + 44, 590);
     ctx.textAlign = 'right';
-    ctx.fillText(`${player.points} pt`, 815, y + 44);
+    ctx.fillText(`${player.points} ${wording("pt","pkt")}`, 815, y + 44);
     ctx.textAlign = 'left';
   }
   const link = document.createElement('a');
@@ -96,7 +96,7 @@ async function startWatching() {
   let standingsKey;
   sessionCard = null;
   document.getElementById('spectator-card').hidden = true;
-  phase.textContent = 'Connecting to the room…';
+  phase.textContent = localize('Connecting to the room…');
   summary.textContent = '';
   board.hidden = true;
   standings.replaceChildren();
@@ -114,13 +114,13 @@ async function startWatching() {
       const state = await response.json();
       if (signal.aborted) return;
       const {match, players} = state;
-      phase.textContent = BN_TXT[state.phase];
+      phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = spectatorSummary(state);
       board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
-        ? `${player.rank}. ${player.name} · ${player.points} pt` : player.name);
+        ? `${player.rank}. ${player.name} · ${player.points} ${wording("pt","pkt")}` : player.name);
       const key = JSON.stringify(labels);
       if (key !== standingsKey) {
         standingsKey = key;
@@ -134,7 +134,7 @@ async function startWatching() {
       document.getElementById('spectator-card').hidden = !sessionCard;
     } catch (error) {
       if (signal.aborted) return;
-      phase.textContent = 'Waiting for the room…';
+      phase.textContent = localize('Waiting for the room…');
       summary.textContent = '';
       board.hidden = true;
       standings.replaceChildren();
@@ -146,27 +146,27 @@ async function startWatching() {
 }
 
 function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, result_seconds, countdown_ticks}) {
-  if (phase === PHASE.LOBBY) return `${players.length}/4 players`;
-  if (phase === PHASE.PODIUM) return `${match.completed} of ${match.total} rounds played`;
-  const round = `Round ${match.round}/${match.total}`;
-  if (countdown_ticks > 0) return `${round} · Starts in ${Math.ceil(countdown_ticks / 60)}`;
+  if (phase === PHASE.LOBBY) return wording(`${players.length}/4 players`, `Gracze ${players.length}/4`);
+  if (phase === PHASE.PODIUM) return wording(`${match.completed} of ${match.total} rounds played`, `Rozegrane rundy ${match.completed}/${match.total}`);
+  const round = wording(`Round ${match.round}/${match.total}`, `Runda ${match.round}/${match.total}`);
+  if (countdown_ticks > 0) return wording(`${round} · Starts in ${Math.ceil(countdown_ticks / 60)}`, `${round} · Start za ${Math.ceil(countdown_ticks / 60)}`);
   if (phase === PHASE.ENDED && result_seconds) {
-    const next = match.completed === match.total ? 'Podium' : 'Next round';
-    return `${round} · ${next} in ${result_seconds}s`;
+    const next = match.completed === match.total ? 'Podium' : localize('Next round');
+    return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
   if (phase === PHASE.COINS) {
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
   }
-  if (phase === PHASE.VOTING) return `${round} · ${vote_left}s left to vote`;
-  if (phase === PHASE.PONG) return `${round} · Blue ${pong.s0} – ${pong.s1} Red`;
+  if (phase === PHASE.VOTING) return wording(`${round} · ${vote_left}s left to vote`, `${round} · Głosowanie ${vote_left} s`);
+  if (phase === PHASE.PONG) return wording(`${round} · Blue ${pong.s0} – ${pong.s1} Red`, `${round} · Niebiescy ${pong.s0} – ${pong.s1} Czerwoni`);
   if (phase === PHASE.FLOOR) {
     const remaining = players.filter(p => floor.alive & (1 << p.id)).length;
-    return `${round} · ${remaining} still on the floor`;
+    return wording(`${round} · ${remaining} still on the floor`, `${round} · Na planszy ${remaining}`);
   }
-  if (phase === PHASE.PAUSED) return `${round} · ${match.wait_left}s to reconnect`;
+  if (phase === PHASE.PAUSED) return wording(`${round} · ${match.wait_left}s to reconnect`, `${round} · Powrót w ciągu ${match.wait_left} s`);
   if (phase === PHASE.BOMB) {
     const holder = players.find(p => p.id === bomb.holder);
-    if (holder) return `${round} · Bomb with ${holder.name}`;
+    if (holder) return wording(`${round} · Bomb with ${holder.name}`, `${round} · Bomba u gracza ${holder.name}`);
   }
   return round;
 }
@@ -224,9 +224,9 @@ const practiceScore = document.getElementById('practice-score');
 function openPractice() {
   if (!openActivity('practice')) return;
   arenaBackground(practiceBoard, '#0e193a');
-  practiceScore.textContent = 'Collect as many coins as you can in 30 seconds.';
+  practiceScore.textContent = localize('Collect as many coins as you can in 30 seconds.');
   practiceStart.disabled = false;
-  practiceStart.textContent = 'START PRACTICE';
+  practiceStart.textContent = localize('START PRACTICE');
 }
 
 function beginPractice() {
@@ -277,14 +277,14 @@ function beginPractice() {
     const ctx = arenaBackground(practiceBoard, '#0e193a');
     drawCoins(ctx, coins);
     arenaDot(ctx, x, y, 22, '#65d69a');
-    const label = time ? `${score} coins · ${time}s` : `Time's up! You collected ${score} coins.`;
+    const label = time ? wording(`${score} coins · ${time}s`, `Monety ${score} · ${time} s`) : wording(`Time's up! You collected ${score} coins.`, `Koniec czasu! Zebrane monety: ${score}`);
     if (practiceScore.textContent !== label) practiceScore.textContent = label;
     if (time) {
       practice.frame = requestAnimationFrame(frame);
     } else {
       practice.running = false;
       practiceStart.disabled = false;
-      practiceStart.textContent = 'TRY AGAIN';
+      practiceStart.textContent = localize('TRY AGAIN');
     }
   }
   practice.frame = requestAnimationFrame(frame);
