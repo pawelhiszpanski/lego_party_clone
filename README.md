@@ -6,7 +6,13 @@ A local multiplayer party game for **2–4 players**. Put the game on a TV or mo
 
 ![Four players voting for a minigame in the Godot display](screenshots/match/vote.png)
 
-Cosmic Party was built for a **Concurrent and Distributed Processing** course. The Godot 4 display and the original Pygame display share the same C game server, Python bridge, and [browser controllers](screenshots/controller/). The Godot display uses Polish text and the phone interface is in English.
+Cosmic Party was built for a **Concurrent and Distributed Processing** course. The Godot 4 display and the original Pygame display share the same C game server, Python bridge, and [browser controllers](screenshots/controller/).
+
+### Language and sound
+
+In the Godot lobby, click the [Polish](screenshots/match/lobby-pl.png) or [English](screenshots/match/lobby-en.png) flag, or press **L** to switch languages. The QR code passes the lobby language to new controllers. Players can also choose a language on the [join screen](screenshots/controller/join-pl.png) or in the phone lobby. A saved browser choice takes priority over the QR code. Changing it only affects that device.
+
+Click the speaker in the Godot lobby or press **M** at any time to mute or unmute. Godot remembers both preferences. The shared display plays the lobby music, countdown, minigame effects and podium fanfare. Phones stay silent. The original Pygame display is unchanged.
 
 ## Quick start
 
@@ -223,7 +229,7 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 
 | Command | Purpose |
 | --- | --- |
-| `make check-match` | Run the Godot demo checks for voting, all four arenas, results, shared podiums, rematches, and the return to the lobby. |
+| `make check-match` | Check language switching, audio cues, voting, all four arenas, results, shared podiums, rematches, and the return to the lobby. |
 | `make benchmark-3d` | Run the lobby demo without the normal 60 FPS cap and print frame rate samples to the terminal. |
 
 Both commands write screenshots to `captures/` and overwrite earlier files with the same names. The first benchmark sample includes startup. Later samples include the time taken to save the preceding screenshot.
@@ -231,3 +237,5 @@ Both commands write screenshots to `captures/` and overwrite earlier files with 
 ## Assets
 
 Godot builds the 3D models procedurally. The Exo 2 typeface is distributed under the [SIL Open Font License](godot/OFL.txt). The nebula texture was generated with ImageGen.
+
+The original [music and sound effects](godot/audio/) were generated with Sound, edited for timing and looping, and mixed in Godot. Playback uses local WAV files and works offline.

@@ -21,6 +21,9 @@ var display
 var overlay = preload("res://match_hud.gd").new()
 var rehearsal = preload("res://demo_round.gd").new()
 var hud = CanvasLayer.new()
+var options = preload("res://lobby_options.gd").new()
+var sound = preload("res://sound.gd").new()
+var scan_prompt
 var font = FontFile.new()
 var cards = []
 var info
@@ -60,6 +63,10 @@ func _ready():
 		pad.offset = i*2.35
 		pad.position.x = (i-1.5)*2.87
 		pads.append(pad)
+	add_child(sound)
+	options.setup(font,not shots and not OS.get_cmdline_args().has("--script"))
+	options.changed.connect(apply_options)
+	sound.silence(options.muted)
 	build_hud()
 	var layer = CanvasLayer.new()
 	add_child(layer)
@@ -112,6 +119,7 @@ func label(parent,x,y,w,sz,caption="",color=Color.WHITE,slant=false):
 func build_hud():
 	font.load_dynamic_font("res://Exo.ttf")
 	add_child(hud)
+	hud.add_child(options)
 	label(hud,30,17,376,78,"COSMIC",Color.WHITE,true)
 	label(hud,58,87,348,82,"PARTY",GOLD,true)
 	info = label(panel(49,205,365,57),0,10,365,25,"",AQUA)
@@ -120,7 +128,7 @@ func build_hud():
 		cards.append([p,label(p,10,6,319,35),label(p,3,61,333,23)])
 	if not demo:
 		var p = panel(1003,32,552,239)
-		label(p,0,15,316,24,"ZESKANUJ I DOŁĄCZ",AQUA)
+		scan_prompt = label(p,0,15,316,24,tr("ZESKANUJ I DOŁĄCZ"),AQUA)
 		pin = label(p,0,59,316,53,"PIN  —",GOLD)
 		address = label(p,0,155,316,24)
 		qr = TextureRect.new()
@@ -134,22 +142,32 @@ func build_hud():
 	hud.add_child(flash)
 	flash.size = Vector2(1600,900)
 	flash.color.a = 0
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func apply_options():
+	sound.silence(options.muted)
+	if phase!=0: return
+	if demo: refresh()
+	else:
+		scan_prompt.text = tr("ZESKANUJ I DOŁĄCZ")
+		if overlay.lost or not overlay.state: disconnected()
+		else: room(overlay.state)
 
 func refresh(host=-1,rounds=5):
 	if demo and crew.size(): host = crew.keys().min()
-	info.text = "ZAŁOGA   %d / 4     •     RUNDY   %d" % [crew.size(),rounds]
+	info.text = tr("ZAŁOGA   %d / 4     •     RUNDY   %d") % [crew.size(),rounds]
 	for i in 4:
 		var p = crew.get(i,{})
 		pads[i].update_player(p)
 		var c = cards[i]
-		c[1].text = p.get("name","Miejsce %d"%(i+1))
+		c[1].text = p.get("name",tr("Miejsce %d")%(i+1))
 		c[1].add_theme_font_size_override("font_size",min(35, int(505./c[1].text.length())))
 		var ready_now = p.get("ready",false)
-		c[2].text = ("HOST   •   " if i==host else "")+("GOTOWY" if ready_now else ("WOLNE" if not p else "W LOBBY"))
+		c[2].text = ("HOST   •   " if i==host else "")+(tr("GOTOWY") if ready_now else (tr("WOLNE") if not p else tr("W LOBBY")))
 		c[2].modulate = Color("69ffae") if ready_now else AQUA
 		c[0].get_theme_stylebox("panel").border_color = GOLD if demo and selected==i else (pads[i].tint if p else Color("476096"))
 	if demo:
-		status.text = "DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   P podium   Spacja start"
+		status.text = tr("DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   P podium   Spacja start")
 
 func toggle(i):
 	selected = i
@@ -158,6 +176,8 @@ func toggle(i):
 
 func _unhandled_key_input(e):
 	if not e.pressed or e.echo: return
+	if e.keycode==KEY_M: options.toggle_sound()
+	if e.keycode==KEY_L and phase==0: options.choose("en" if options.language=="pl" else "pl")
 	if e.keycode == KEY_F11:
 		get_window().mode = Window.MODE_FULLSCREEN if get_window().mode==Window.MODE_WINDOWED else Window.MODE_WINDOWED
 	if not demo: return
@@ -204,8 +224,8 @@ func room(state):
 	launch = -1.
 	var url = state.controller_url
 	pin.text = "PIN  "+state.pin
-	address.text = url.trim_prefix("http://").trim_suffix("/") if url else "Ustaw CONTROLLER_IP"
-	var link = url+"?pin="+state.pin if url else ""
+	address.text = url.trim_prefix("http://").trim_suffix("/") if url else tr("Ustaw CONTROLLER_IP")
+	var link = url+"?pin="+state.pin+"&lang="+options.language if url else ""
 	if link!=join_url:
 		join_url = link
 		qr.texture = null
@@ -224,14 +244,14 @@ func room(state):
 					for x in rows.size(): img.set_pixel(x,y,Color.BLACK if rows[y][x] else Color.WHITE)
 				qr.texture = ImageTexture.create_from_image(img)
 	qr.get_parent().visible = true
-	status.text = "Minimum 2 graczy   •   Potwierdź gotowość na telefonie"
+	status.text = tr("Minimum 2 graczy   •   Potwierdź gotowość na telefonie")
 	crew.clear()
 	for p in state.players: crew[int(p.id)] = p
 	refresh(int(state.match.host),int(state.match.total))
 
 func disconnected():
 	overlay.lost = true
-	status.text = "Łączenie z serwerem…"
+	status.text = tr("Łączenie z serwerem…")
 	qr.get_parent().visible = false
 	crew.clear()
 	refresh()
@@ -244,6 +264,7 @@ func _process(dt):
 		phase = rehearsal.state.phase if rehearsal.state else 0
 		overlay.selected = selected
 		if phase==0: launch = -1.
+	sound.update(overlay.state if phase else null,dt)
 	var elapsed = (t-launch)*3. if launch>=0 else 0.
 	var in_space = phase!=0 and (launch<0 or elapsed>=2.16)
 	var arena = null

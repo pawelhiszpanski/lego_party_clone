@@ -1,0 +1,105 @@
+extends Node
+
+signal cue_played(cue)
+const LEVELS = {"lobby":-12,"victory":-5,"coin":-7,"hit":-3,"pass":-3,"blast":-4,"tick":-9,"go":-7,"crack":0}
+var voices = {}
+var previous = -1
+var count = 0
+var scores = {}
+var ball = Vector2.ZERO
+var direction = Vector2.ZERO
+var goals = 0
+var holder = -1
+var fuse = 0
+var warning = false
+var holes = 0
+var celebrated = false
+var muted = false
+var music_gain = 0.
+
+func _ready():
+	for cue in LEVELS:
+		var clip = AudioStreamWAV.load_from_file("res://audio/"+cue+".wav")
+		if not clip: continue
+		var player = AudioStreamPlayer.new()
+		if cue=="lobby":
+			clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			clip.loop_end = clip.get_length()*clip.mix_rate
+		add_child(player)
+		player.stream = clip
+		player.volume_db = LEVELS[cue]
+		voices[cue] = player
+
+func play(cue,pitch=1.):
+	if muted or not voices.has(cue): return
+	var voice = voices[cue]
+	voice.pitch_scale = pitch
+	voice.play()
+	cue_played.emit(cue)
+
+func silence(value):
+	muted = value
+	if muted:
+		for voice in voices.values(): voice.stop()
+		music_gain = 0.
+
+func update(state,dt):
+	var phase = int(state.phase) if state else 0
+	var changed = phase!=previous
+	if changed and phase!=6 and voices.has("victory"): voices.victory.stop()
+	if not muted and voices.has("lobby"):
+		music_gain = move_toward(music_gain,1. if phase==0 else 0.,dt*1.6)
+		voices.lobby.volume_db = LEVELS.lobby+linear_to_db(maxf(.0001,music_gain))
+		if phase==0 and not voices.lobby.playing: play("lobby")
+		if music_gain==0.: voices.lobby.stop()
+	if phase in [2,3,5,8]:
+		var next = ceili(state.countdown_ticks/60.)
+		if next>0 and (changed or next!=count): play("tick")
+		if next==0 and count>0 and not changed: play("go")
+		count = next
+		track(state,changed or next>0)
+	elif phase==4 and changed:
+		if previous==5: play("blast")
+		elif previous==8: play("crack")
+		elif previous==3: play("go",1.14)
+		elif previous==2: play("coin",1.2)
+	elif phase==6:
+		if changed: celebrated = false
+		if not celebrated and state.match.completed and state.match.podium_ticks>=168:
+			celebrated = true
+			if state.match.podium_ticks<230: play("victory")
+	previous = phase
+
+# Keep scalar values because the demo mutates its state in place.
+func track(state,reset):
+	match int(state.phase):
+		2:
+			if reset: scores.clear()
+			for p in state.players:
+				if p.score>scores.get(p.id,p.score): play("coin")
+				scores[p.id] = p.score
+		3:
+			var pg = state.pong
+			var pos = Vector2(pg.bx,pg.by)
+			var delta = pos-ball
+			if reset or goals!=pg.s0+pg.s1:
+				if not reset: play("go",1.14)
+				direction = Vector2.ZERO
+			else:
+				if direction.x*delta.x<0: play("hit")
+				elif direction.y*delta.y<0: play("hit",1.35)
+				if delta.x: direction.x = delta.x
+				if delta.y: direction.y = delta.y
+			ball = pos
+			goals = pg.s0+pg.s1
+		5:
+			if not reset and state.bomb.holder!=holder: play("pass")
+			if not reset and state.bomb.time_left!=fuse and state.bomb.time_left<=5: play("tick",1.25)
+			holder = state.bomb.holder
+			fuse = state.bomb.time_left
+		8:
+			var tiles = state.floor.tiles
+			if not reset and not warning and tiles.contains("w"): play("tick",.8)
+			if not reset and tiles.count("x")>holes: play("crack")
+			warning = tiles.contains("w")
+			holes = tiles.count("x")
