@@ -21,7 +21,7 @@ func start(crew):
 	state = {"players":players,"phase":1,"votes":[-1,-1,-1,-1],"vote_left":10,"last_game":0,
 		"match":{"round":1,"total":5,"standings":rows,"wait_left":30},
 		"time_left":30,"countdown_ticks":0,"result_seconds":5,
-		"coins":[],"pong":{"s0":0,"s1":1},"bomb":{"holder":players[0].id,"time_left":20},
+		"coins":[],"pong":{"s0":0,"s1":1},"bomb":{"holder":players[0].id},
 		"floor":{"alive":15,"ticks":0,"tiles":"s".repeat(48)}}
 	for i in 6: state.coins.append({"x":185+i%3*215,"y":185+int(i/3)*230})
 	controlled = -1
@@ -49,7 +49,6 @@ func resolve():
 		held = 0.
 		fuse_seconds = randi_range(15,30)
 		state.bomb.holder = state.players.pick_random().id
-		state.bomb.time_left = fuse_seconds
 	state.phase = Map.PHASE_MODE.find_key(chosen)
 	state.countdown_ticks = 180
 	elapsed = 0.
@@ -62,13 +61,12 @@ func advance(dt,selected):
 	elif state.phase in Map.PHASE_MODE:
 		state.countdown_ticks = maxi(0,ceili(180.-elapsed*60))
 		var u = maxf(0.,elapsed-3.)
-		state.time_left = ceili(30.-u)
 		if state.phase==2:
+			state.time_left = ceili(30.-u)
 			if u>0: move_coins(dt,selected)
 			if u>=30.: finish_coins()
 			return
 		if state.phase==5:
-			state.bomb.time_left = maxi(0,ceili(fuse_seconds-u))
 			if u>0: move_bomb(dt,selected)
 			if u>=fuse_seconds: finish_bomb()
 			return

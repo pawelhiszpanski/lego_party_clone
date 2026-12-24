@@ -10,7 +10,6 @@ var ball = Vector2.ZERO
 var direction = Vector2.ZERO
 var goals = 0
 var holder = -1
-var fuse = 0
 var warning = false
 var holes = 0
 var celebrated = false
@@ -94,9 +93,7 @@ func track(state,reset):
 			goals = pg.s0+pg.s1
 		5:
 			if not reset and state.bomb.holder!=holder: play("pass")
-			if not reset and state.bomb.time_left!=fuse and state.bomb.time_left<=5: play("tick",1.25)
 			holder = state.bomb.holder
-			fuse = state.bomb.time_left
 		8:
 			var tiles = state.floor.tiles
 			if not reset and not warning and tiles.contains("w"): play("tick",.8)

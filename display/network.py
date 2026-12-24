@@ -14,7 +14,7 @@ class NetworkClient:
         'last_game': 0, 'players': [], 'coins': [],
         'pong': {'bx': 400, 'by': 300, 'py0': 300, 'py1': 300,
                  's0': 0, 's1': 0, 'win': -1, 'spd': 6.5},
-        'bomb': {'holder': -1, 'time_left': 20, 'exploded': 0},
+        'bomb': {'holder': -1, 'exploded': 0},
         'result': {'winners': [], 'eliminated': None},
         'pin': '',
     }

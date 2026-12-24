@@ -106,7 +106,7 @@ The table follows the order on the phone. To try any option in the demo, press *
 | --- | --- | --- |
 | **A** | [Coins](screenshots/match/coins.png) | Steer with the joystick and collect as many spinning coins as possible in **30 seconds**. The highest score wins. |
 | **B** | [Pong](screenshots/match/pong.png) | Follow the ball's light trail and defend your side. The first team to **3 goals** wins. Team lineups and scores flank the court. Pairings rotate across Pong rounds. |
-| **C** | [Hot Potato](screenshots/match/Hot%20Potato.png) | Chase another player with the joystick. After **1.5 seconds** of holding the bomb, you automatically pass it to the nearest opponent inside the ring. Passing leaves the **15–30 second** fuse running. The holder is eliminated when it explodes. |
+| **C** | [Hot Potato](screenshots/match/Hot%20Potato.png) | The bomb explodes after a random **15–30 seconds**, with no visible timer or audible countdown. After holding it for **1.5 seconds**, you automatically pass it to the nearest opponent inside the ring. Passing never resets the fuse. Whoever holds the bomb when it explodes is out. |
 | **E** | [Falling Floor](screenshots/match/Falling%20Floor.png) | Use the joystick to stay on an **8 × 6** platform grid. You have **1.5 seconds** to leave orange, cracking tiles. More tiles fall each wave. Stepping into an existing hole also eliminates you. The last player standing wins. |
 | **D** | Random | The server picks one of the four games. |
 

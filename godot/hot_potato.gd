@@ -74,11 +74,10 @@ func play(state,dt,t):
 	shell.visible = active
 	burst.visible = ended
 	lamp.visible = active or ended
-	var rate = 1.-clampf(b.time_left/10.,0.,1.)
-	var pulse = .5+.5*cos(t*(5. if b.time_left>5 else 13.))
-	ice.albedo_color = Color("ff652c").lerp(Color("ff2046"),rate)
+	var pulse = .5+.5*cos(t*5.)
+	ice.albedo_color = Color("ff652c")
 	glow.albedo_color = Color("ff2517").lerp(Color("ffdc56"),pulse)
-	reactor.set_shader_parameter("alarm",pulse*rate)
+	reactor.set_shader_parameter("alarm",pulse*.4)
 	if ended:
 		explode(b,id)
 		return
@@ -97,11 +96,11 @@ func play(state,dt,t):
 	reactor.set_shader_parameter("source_position",Vector2(anchor.x,anchor.z))
 	actor.badge.visible = false
 	for i in 2: actor.arms[i].rotation.z = (i*2-1)*2.22
-	# Keep the fuse clear of the timer when the carrier reaches the far rail.
+	# Keep the fuse clear of the header at the far rail.
 	var target = anchor + Vector3(0,1.91+.06*pulse,.34*clampf(-anchor.z-4.,0.,1.))
 	shell.position = from.lerp(target,flight)+Vector3.UP*(4.*flight*(1.-flight))
 	shell.rotation = Vector3(-.43,0,.15*sin(t*4)+TAU*flight)
-	shell.scale = Vector3.ONE*(1.+pulse*(.08+.16*rate))
+	shell.scale = Vector3.ONE*(1.+pulse*.12)
 	for i in fuse.size():
 		var age = fposmod(t*3+i*.125,1.)
 		var dir = Vector3(cos(i*2.4),sin(i*2.4),.15)

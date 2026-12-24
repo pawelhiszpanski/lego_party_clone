@@ -50,7 +50,8 @@
 #define PONG_BALL_MAX      28.0f
 #define PONG_ACCEL         1.055f
 
-#define BOMB_DURATION      45
+#define BOMB_MIN_SECONDS   15
+#define BOMB_MAX_SECONDS   30
 #define BOMB_PASS_RADIUS   60
 #define BOMB_MIN_HOLD      90   /* ticks before bomb can be passed again */
 
@@ -311,12 +312,12 @@ static void build_json(char *buf, int sz) {
         "],\"pong\":{\"bx\":%.1f,\"by\":%.1f,"
         "\"py0\":%.1f,\"py1\":%.1f,"
         "\"s0\":%d,\"s1\":%d,\"win\":%d,\"spd\":%.1f},"
-        "\"bomb\":{\"holder\":%d,\"time_left\":%d,\"exploded\":%d,"
+        "\"bomb\":{\"holder\":%d,\"exploded\":%d,"
         "\"blast_x\":%.0f,\"blast_y\":%.0f,\"blast_progress\":%.3f},"
         "\"pin\":\"%s\",\"result\":{\"winners\":[",
         pong.bx, pong.by, pong.py0, pong.py1,
         pong.score0, pong.score1, pong.winner, pong.speed,
-        bomb.holder, bomb.time_left, bomb.exploded, bomb.blast_x, bomb.blast_y,
+        bomb.holder, bomb.exploded, bomb.blast_x, bomb.blast_y,
         bomb.exploded ? fminf(1.0f, (float)end_ticks / BLAST_TICKS) : 1.0f,
         g_pin);
     char name[sizeof players[0].name * 6];
@@ -427,7 +428,7 @@ static int random_active_player(void) {
 
 static void bomb_init(void) {
     bomb.exploded  = 0;
-    bomb.time_left = 15 + rand() % 16;
+    bomb.time_left = BOMB_MIN_SECONDS + rand() % (BOMB_MAX_SECONDS - BOMB_MIN_SECONDS + 1);
     bomb.hold_ticks = 0;
     bomb.holder = random_active_player();
     for (int i = 0; i < MAX_PLAYERS; i++)

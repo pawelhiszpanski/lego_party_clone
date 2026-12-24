@@ -123,18 +123,23 @@ func arena_hud():
 		return
 	var ended = state.phase==4
 	var bomb = state.last_game==2
-	var seconds = state.bomb.time_left if bomb else state.time_left
+	var seconds = state.time_left
 	var tiles = state.last_game==4
 	var timer = "%d s"%seconds
 	var fill = clampf(seconds/30.,0.,1.)
-	if tiles:
+	if bomb:
+		timer = "—"
+		for p in state.players:
+			if p.id==state.bomb.holder: timer = p.name
+	elif tiles:
 		var remaining = Tiles.until_drop(state.floor.ticks)
 		var count = state.floor.tiles.count("s")+state.floor.tiles.count("w")
 		timer = tr("POLA   %d / 48")%count
 		fill = remaining/float(Tiles.WARNING) if state.floor.tiles.contains("w") else 1.
 	header(tr("KONIEC RUNDY") if ended else Map.NAMES[int(state.last_game)].to_upper(),timer)
-	draw_line(Vector2(312,108),Vector2(1288,108),LINE,5)
-	draw_line(Vector2(312,108),Vector2(312+976*fill,108),Color.CORAL if fill<=.17 or (tiles and fill<1.) else GOLD,5)
+	if not bomb:
+		draw_line(Vector2(312,108),Vector2(1288,108),LINE,5)
+		draw_line(Vector2(312,108),Vector2(312+976*fill,108),Color.CORAL if fill<=.17 or (tiles and fill<1.) else GOLD,5)
 	for p in state.players:
 		var id = int(p.id)
 		var x = 119 if id%2==0 else 1481

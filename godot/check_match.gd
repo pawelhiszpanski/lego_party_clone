@@ -91,6 +91,10 @@ func run():
 	demo.elapsed = 3.
 	await create_timer(.76).timeout
 	await snap("Hot Potato")
+	if demo.fuse_seconds<15 or demo.fuse_seconds>30 or demo.state.bomb.has("time_left"):
+		push_error("Bomb fuse must be hidden and last 15–30 seconds")
+		failed = true
+	var start_ticks = cues.count("tick")
 	if not game.potato.lens.current or game.coins.visible:
 		push_error("Check failed: not game.potato.lens.current or game.coins.visible")
 		failed = true
@@ -107,6 +111,9 @@ func run():
 	demo.elapsed = 3.+demo.fuse_seconds-.6
 	await create_timer(.12).timeout
 	await snap("danger")
+	if demo.state.phase!=5 or cues.count("tick")!=start_ticks:
+		push_error("Premature explosion or audible countdown")
+		failed = true
 	await create_timer(.73).timeout
 	await snap("blast")
 	if demo.state.phase!=4 or demo.state.result.winners.size()!=3:
