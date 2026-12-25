@@ -12,6 +12,13 @@ func _initialize():
 	root.add_child(game)
 	run.call_deferred()
 
+func check_preview(board,title):
+	game.rehearsal.elapsed = .25
+	await snap(title+"-countdown")
+	if not board.lens.current or game.rehearsal.state.countdown_ticks<=0:
+		push_error("Missing countdown preview for "+title)
+		failed = true
+
 func snap(title):
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -53,8 +60,14 @@ func run():
 		push_error("Check failed: demo.state.votes!=[0,1,2,0]")
 		failed = true
 	key(KEY_SPACE)
-	await create_timer(1.3).timeout
+	await create_timer(.48).timeout
+	await snap("planet-flight")
+	await create_timer(.84).timeout
 	await snap("countdown")
+	if not game.coins.lens.current or demo.state.countdown_ticks<=120:
+		push_error("Missing arena during countdown")
+		failed = true
+	await create_timer(1.).timeout
 	await create_timer(2.6).timeout
 	if not game.coins.lens.current or not game.coins.visible:
 		push_error("Check failed: not game.coins.lens.current or not game.coins.visible")
@@ -88,6 +101,7 @@ func run():
 	key(KEY_SPACE)
 	key(KEY_C)
 	key(KEY_SPACE)
+	await check_preview(game.potato,"potato")
 	demo.elapsed = 3.
 	await create_timer(.76).timeout
 	await snap("Hot Potato")
@@ -131,6 +145,7 @@ func run():
 	key(KEY_SPACE)
 	key(KEY_E)
 	key(KEY_SPACE)
+	await check_preview(game.platforms,"platforms")
 	demo.elapsed = 3.
 	Input.action_press("ui_left")
 	await create_timer(.17).timeout
@@ -171,6 +186,7 @@ func run():
 	key(KEY_B)
 	key(KEY_SPACE)
 	await create_timer(1.1).timeout
+	await check_preview(game.pong,"pong")
 	demo.elapsed = 3.
 	Input.action_press("ui_up")
 	await create_timer(.24).timeout
@@ -212,6 +228,7 @@ func run():
 		key(KEY_B)
 		key(KEY_SPACE)
 		await create_timer(.95).timeout
+		await check_preview(game.polygon,"polygon"+str(n))
 		demo.elapsed = 3.
 		Input.action_press("ui_left")
 		await create_timer(.15).timeout

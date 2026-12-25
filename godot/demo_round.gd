@@ -51,7 +51,8 @@ func resolve():
 		state.bomb.holder = state.players.pick_random().id
 	state.phase = Map.PHASE_MODE.find_key(chosen)
 	state.countdown_ticks = 180
-	elapsed = 0.
+	state.flight_ticks = Map.FLIGHT_TICKS
+	elapsed = -Map.FLIGHT_TICKS/60.
 
 func advance(dt,selected):
 	elapsed += dt
@@ -59,7 +60,8 @@ func advance(dt,selected):
 		state.vote_left = ceili(10.-elapsed)
 		if elapsed>=10.: resolve()
 	elif state.phase in Map.PHASE_MODE:
-		state.countdown_ticks = maxi(0,ceili(180.-elapsed*60))
+		state.flight_ticks = maxi(0,ceili(-elapsed*60))
+		state.countdown_ticks = clampi(ceili(180.-elapsed*60),0,180)
 		var u = maxf(0.,elapsed-3.)
 		if state.phase==2:
 			state.time_left = ceili(30.-u)

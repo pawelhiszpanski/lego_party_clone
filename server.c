@@ -24,6 +24,7 @@
 #define HEARTBEAT_TIMEOUT  8
 #define TICK_US            16667
 #define ROUND_COUNTDOWN    180
+#define ROUND_FLIGHT        60
 #define VOTE_DURATION      10
 #define END_TICKS          336
 #define BLAST_TICKS        54
@@ -282,13 +283,14 @@ static void build_json(char *buf, int sz) {
         votes_arr[i] = players[i].active ? players[i].vote : -1;
     int p = snprintf(buf, sz,
         "{\"phase\":%d,\"time_left\":%d,\"vote_left\":%d,"
-        "\"result_seconds\":%d,\"result_ticks\":%d,\"countdown_ticks\":%d,\"round_rule\":\"%s\",\"reserved_colors\":%u,"
+        "\"result_seconds\":%d,\"result_ticks\":%d,\"flight_ticks\":%d,\"countdown_ticks\":%d,\"round_rule\":\"%s\",\"reserved_colors\":%u,"
         "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,\"ve\":%d,"
         "\"votes\":[%d,%d,%d,%d],\"players\":[",
         phase, time_left, vote_left,
         phase == PHASE_ENDED ? (END_TICKS - end_ticks + 59) / 60 : 0,
         phase == PHASE_ENDED ? end_ticks : 0,
-        is_game_phase(phase) ? countdown_ticks : 0,
+        is_game_phase(phase) && countdown_ticks > ROUND_COUNTDOWN ? countdown_ticks - ROUND_COUNTDOWN : 0,
+        is_game_phase(phase) ? (countdown_ticks > ROUND_COUNTDOWN ? ROUND_COUNTDOWN : countdown_ticks) : 0,
         phase==PHASE_PONG && pong.count>2 && countdown_ticks ? "Protect your side. Three lives. Last player standing wins." :
         countdown_ticks && is_game_phase(phase) ? rules[phase] : "",
         phase == PHASE_LOBBY ? reserved_colors(-1) : 0, last_game,
@@ -650,7 +652,7 @@ static void resolve_vote(void) {
     fprintf(stderr, "[VOTE] A=%d B=%d C=%d D=%d E=%d -> game %d\n",
             counts[0], counts[1], counts[2], counts[3], counts[4], chosen_mode);
 
-    countdown_ticks = ROUND_COUNTDOWN;
+    countdown_ticks = ROUND_FLIGHT + ROUND_COUNTDOWN;
 
     if (chosen_mode == GAME_COINS) {
         phase     = PHASE_COINS;

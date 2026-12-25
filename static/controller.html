@@ -675,7 +675,7 @@ function updateUI(state) {
 
   const banner = document.getElementById('phase-banner');
   banner.className   = 'banner ' + BN_CLS[phase];
-  const gameLabel = startingIn ? `${localize(BN_TXT[phase])} · ${wording('Starts in','Start za')} ${startingIn}` : localize(BN_TXT[phase]);
+  const gameLabel = startingIn && !state.flight_ticks ? `${localize(BN_TXT[phase])} · ${wording('Starts in','Start za')} ${startingIn}` : localize(BN_TXT[phase]);
   if (banner.textContent !== gameLabel) banner.textContent = gameLabel;
 
   const me = players.find(p => p.id === myId);

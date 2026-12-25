@@ -145,10 +145,11 @@ async function startWatching() {
   await poll();
 }
 
-function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, result_seconds, countdown_ticks}) {
+function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, result_seconds, flight_ticks, countdown_ticks}) {
   if (phase === PHASE.LOBBY) return wording(`${players.length}/4 players`, `Gracze ${players.length}/4`);
   if (phase === PHASE.PODIUM) return wording(`${match.completed} of ${match.total} rounds played`, `Rozegrane rundy ${match.completed}/${match.total}`);
   const round = wording(`Round ${match.round}/${match.total}`, `Runda ${match.round}/${match.total}`);
+  if (flight_ticks) return round;
   if (countdown_ticks > 0) return wording(`${round} · Starts in ${Math.ceil(countdown_ticks / 60)}`, `${round} · Start za ${Math.ceil(countdown_ticks / 60)}`);
   if (phase === PHASE.ENDED && result_seconds) {
     const next = match.completed === match.total ? 'Podium' : localize('Next round');

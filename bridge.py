@@ -344,6 +344,7 @@ def spectate():
         return {}, 503
     view = {key: state[key] for key in (
         'phase', 'players', 'match', 'time_left', 'vote_left', 'coins', 'pong', 'result_seconds',
+        'flight_ticks',
         'countdown_ticks',
     )}
     view['bomb'] = {'holder': state['bomb']['holder']}

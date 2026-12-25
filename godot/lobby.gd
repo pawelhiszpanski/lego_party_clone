@@ -194,7 +194,9 @@ func _unhandled_key_input(e):
 			if crew.has(id): selected = id
 			if e.keycode>=KEY_A and e.keycode<=KEY_E:
 				rehearsal.state.votes[selected] = e.keycode-KEY_A
-			if e.keycode==KEY_SPACE: rehearsal.resolve()
+			if e.keycode==KEY_SPACE:
+				launch = -1.
+				rehearsal.resolve()
 		return
 	if e.keycode>=KEY_1 and e.keycode<=KEY_4: toggle(e.keycode-KEY_1)
 	if e.keycode==KEY_TAB: selected = (selected+1)%4

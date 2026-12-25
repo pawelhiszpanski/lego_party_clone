@@ -98,7 +98,7 @@ The launcher passes the selected Python interpreter to Godot for QR code generat
 
 ## Minigames
 
-Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera zooms in, the rules appear, and the **3–2–1** countdown runs before the controls and game clock start.
+Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the arena so you can spot your starting position and read the rules during the **3–2–1** countdown. Controls and the game clock start together after the countdown.
 
 The table follows the order on the phone. To try any option in the demo, press **Space**, its letter, then **Space** again.
 

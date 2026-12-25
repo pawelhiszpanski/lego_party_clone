@@ -101,7 +101,7 @@ class GameDisplay:
                 self.floor_r.draw(state)
 
             countdown_ticks = state.get('countdown_ticks', 0)
-            if countdown_ticks > 0:
+            if countdown_ticks > 0 and not state.get('flight_ticks'):
                 self._draw_countdown(countdown_ticks)
                 rule = state.get('round_rule')
                 if rule:

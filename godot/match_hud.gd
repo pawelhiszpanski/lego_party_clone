@@ -46,18 +46,17 @@ func player_color(p):
 	return Color(Pad.COLORS[p.color]).lightened(.2)
 
 func showing_arena():
-	return ((state.phase==2 or state.phase==3 or state.phase==5 or state.phase==8) and state.countdown_ticks<=0) or (
+	return (int(state.phase) in Map.PHASE_MODE and state.get("flight_ticks",0)<=Map.REVEAL_TICKS) or (
 		state.phase==4 and (state.last_game==0 or state.last_game==1 or state.last_game==2 or state.last_game==4) and state.result_ticks<100)
 
 func _draw():
 	if not state: return
 	var phase = int(state.phase)
-	if showing_arena(): arena_hud()
+	if phase in Map.PHASE_MODE and state.get("flight_ticks",0)>0: flight()
+	elif phase in Map.PHASE_MODE and state.countdown_ticks>0: countdown()
+	elif showing_arena(): arena_hud()
 	elif showing_podium(): ceremony()
 	elif phase == 1: vote()
-	elif phase in Map.PHASE_MODE:
-		if state.countdown_ticks>0: countdown()
-
 	else: summary()
 	if lost:
 		draw_rect(Rect2(0,0,1600,900),Color("050820cf"))
@@ -105,19 +104,33 @@ func vote():
 	if selected>=0: hint = tr("DEMO     1–4   gracz      A–E   głos      Spacja   wynik      Esc   lobby")
 	text(hint,800,851,26,ICE)
 
+func flight():
+	var progress = 1.-state.flight_ticks/float(Map.FLIGHT_TICKS)
+	var center = Vector2(800,450)
+	var intensity = smoothstep(.08,.72,progress)
+	for i in range(84):
+		var direction = Vector2.from_angle(i*2.39996)
+		var distance = fposmod(i*.41421356+progress*progress*1.9,1.)
+		var start = center+direction*(150.+distance*780.)
+		draw_line(start,start+direction*(35.+190.*distance)*intensity,
+			Color(1,1,1,intensity*distance),1.+distance*3.,true)
+	# Switch cameras inside the fully opaque part of the flash.
+	var flash = smoothstep(.56,.77,progress)*(1.-smoothstep(.82,1.,progress))
+	draw_rect(Rect2(0,0,1600,900),Color(1,1,1,flash))
+
 func countdown():
 	var mode = int(state.last_game)
 	var color = Color(Map.COLORS[mode])
 	header(Map.NAMES[mode].to_upper(),"START")
 	var number = ceili(state.countdown_ticks/60.)
 	var pulse = (int(state.countdown_ticks-1)%60+1)/60.
-	draw_circle(Vector2(800,431),117,Color("070c28c9"),true,-1,true)
-	draw_arc(Vector2(800,431),117,-PI/2,-PI/2+TAU*pulse,96,color,9,true)
-	text(number,800,420,145,Color.WHITE,420,true)
-	card(180,706,1240,121,color)
+	draw_circle(Vector2(800,431),84,Color("070c2899"),true,-1,true)
+	draw_arc(Vector2(800,431),84,-PI/2,-PI/2+TAU*pulse,96,color,9,true)
+	text(number,800,424,104,Color.WHITE,420,true)
+	card(120,816,1360,76,color)
 	var rule = tr(Map.RULES[mode])
 	if mode==1 and multi_pong(): rule = tr("Chroń swój bok. Masz 3 życia. Wygrywa ostatni gracz.")
-	text(rule,800,765,39,Color.WHITE,1180)
+	text(rule,800,853,30,Color.WHITE,1300)
 
 func arena_hud():
 	if state.last_game==1:

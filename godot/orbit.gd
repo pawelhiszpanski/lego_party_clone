@@ -77,17 +77,20 @@ func build(texture):
 				mark.position = Vector3(-.69,-.075,1.10)
 	lens.current = false
 
+const FLIGHT_TICKS = 60
+const REVEAL_TICKS = 12
+
 func move(t,state):
 	var focus = int(state.last_game)
 	var zoom = 0.
 	if state.phase != 1 and state.countdown_ticks > 0:
-		zoom = smoothstep(0.,1.,(180.-state.countdown_ticks)/53.)
+		zoom = smoothstep(0.,1.,float(FLIGHT_TICKS-state.get("flight_ticks",0))/(FLIGHT_TICKS-REVEAL_TICKS))
 	var voting = state.phase == 1
 	for mode in ORDER:
 		var w = worlds[mode]
-		w.visible = voting or (mode==focus and state.countdown_ticks>0)
+		w.visible = voting or (state.countdown_ticks>0 and (mode==focus or zoom<.5))
 		w.position.y = .69+.065*sin(t*1.6+mode)
-		w.scale = Vector3.ONE*(.93+.022*state.votes.count(mode) if voting else 1.)
+		w.scale = Vector3.ONE*(.93+.022*state.votes.count(mode) if voting else (1. if mode==focus else maxf(.001,1.-2.*zoom)))
 		balls[mode].rotation.y = t*.21+mode
 		orbits[mode].rotation.y = t*.65+mode
 	var target = worlds.get(focus,worlds[0]).position
