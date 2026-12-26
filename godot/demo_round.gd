@@ -29,7 +29,7 @@ func start(crew):
 		var p = crew[id].duplicate()
 		p.merge({"id":id,"x":80+640*(id%2),"y":100+400*int(id/2),"score":0,"team":id%2})
 		players.append(p)
-		rows.append({"id":id,"name":p.name,"color":p.color,"face":p.face,"points":0,"rank":1,"active":true,"gained":0})
+		rows.append({"id":id,"name":p.name,"color":p.color,"face":p.face,"hat":p.get("hat","none"),"points":0,"rank":1,"active":true,"gained":0})
 	state = {"players":players,"phase":1,"votes":[-1,-1,-1,-1],"vote_left":10,"last_game":0,
 		"match":{"round":1,"total":5,"standings":rows,"wait_left":30},
 		"time_left":30,"countdown_ticks":0,"result_seconds":5,

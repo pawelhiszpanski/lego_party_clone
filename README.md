@@ -127,6 +127,10 @@ Each round offers **three distinct games** in slots A–C. Everyone sees the sam
 | A–C | [Lava Climb](screenshots/match/lava-climb.png) | Outrun the rising lava on a shared course. |
 | **D** | Random | Pick from the entire pool of fifteen games. |
 
+### Astronaut customization
+
+Open **Edit astronaut** on the phone to preview a color, expression and headwear, then tap **Save**. Hats can be shared. In the 3D demo, press **H** to cycle through the styles for the selected astronaut.
+
 ### Crown Chase
 
 Grab the crown at the center and keep it for as much of the 60-second round as possible. Steal it by dashing into its holder after the 1.5-second shield expires. Use the side portals and jump pads to escape. Steer with the left stick and tap Dash with your right thumb. In the demo, use the arrow keys and Space.
@@ -292,7 +296,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `ROUNDS:3`, `ROUNDS:5`, `ROUNDS:8` | Set the match length in the lobby. Host only. |
 | `READY:1`, `READY:0` | Set or cancel lobby readiness. |
 | `PRACTICE:1`, `PRACTICE:0` | Confirm or cancel readiness during the current practice session. |
-| `AVATAR:<color>:<face>` | Save both astronaut settings in the lobby. Individual `COLOR:<color>` and `FACE:<face>` commands are also supported. |
+| `AVATAR:<color>:<face>[:<hat>]` | Save the astronaut in the lobby. Omit the hat to keep it or use `none` to remove it. Individual `COLOR:<color>` and `FACE:<face>` commands are also supported. |
 | `VOTE:<letter>` | Cast or change a vote. A–C select the corresponding entries in `choices`. D selects Random. |
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, Falling Floor, Cosmic Sumo, or Color Rush. |
 | `ACTION:U`, `ACTION:D`, `ACTION:L`, `ACTION:R`, `ACTION:paint` | Move one cell or toggle it in Pixel Pulse. |

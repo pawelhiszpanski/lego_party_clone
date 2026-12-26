@@ -157,12 +157,13 @@ func build_hud():
 	hud.add_child(options)
 	label(hud,30,17,376,78,"COSMIC",Color.WHITE,true)
 	label(hud,58,87,348,82,"PARTY",GOLD,true)
-	info = label(panel(49,205,365,57),0,10,365,25,"",AQUA)
+	info = label(panel(618,107,365,57),0,10,365,25,"",AQUA)
 	for i in 4:
 		var p = panel(92+i*359,705,339,110)
 		cards.append([p,label(p,10,6,319,35),label(p,3,61,333,23)])
 	if not demo:
-		var p = panel(1003,32,552,239)
+		var p = panel(1140,13,552,239)
+		p.scale = Vector2.ONE*.74
 		scan_prompt = label(p,0,15,316,24,tr("ZESKANUJ I DOŁĄCZ"),AQUA)
 		pin = label(p,0,59,316,53,"PIN  —",GOLD)
 		address = label(p,0,155,316,24)
@@ -202,7 +203,7 @@ func refresh(host=-1,rounds=5):
 		c[2].modulate = Color("69ffae") if ready_now else AQUA
 		c[0].get_theme_stylebox("panel").border_color = GOLD if demo and selected==i else (pads[i].tint if p else Color("476096"))
 	if demo:
-		status.text = tr("DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   P podium   Spacja start")
+		status.text = tr("DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   H strój   P podium   Spacja start")
 
 func toggle(i):
 	selected = i
@@ -268,6 +269,8 @@ func _unhandled_key_input(e):
 		if e.keycode==KEY_C:
 			var colors = Pad.COLORS.keys()
 			p.color = colors[(colors.find(p.color)+1)%8]
+		if e.keycode==KEY_H:
+			p.hat = Pad.HATS[(Pad.HATS.find(p.get("hat","none"))+1)%Pad.HATS.size()]
 		if e.keycode==KEY_F:
 			var faces = ["smile","wink","surprised"]
 			p.face = faces[(faces.find(p.face)+1)%3]

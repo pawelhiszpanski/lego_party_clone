@@ -114,7 +114,7 @@ const ENGLISH = {
 	"GOTOWY": "READY",
 	"WOLNE": "OPEN",
 	"W LOBBY": "IN LOBBY",
-	"DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   P podium   Spacja start": "DEMO   1–4 crew   Tab select   R ready   C color   F face   P podium   Space start",
+	"DEMO   1–4 załoga   Tab wybór   R gotowość   C kolor   F mina   H strój   P podium   Spacja start": "DEMO   1–4 crew   Tab select   R ready   C color   F face   H hat   P podium   Space start",
 	"Ustaw CONTROLLER_IP": "Set CONTROLLER_IP",
 	"Minimum 2 graczy   •   Potwierdź gotowość na telefonie": "At least 2 players   •   Tap ready on your phone",
 	"Łączenie z serwerem…": "Connecting to server…"

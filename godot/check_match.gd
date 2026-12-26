@@ -40,6 +40,16 @@ func run():
 	key(KEY_M)
 	key(KEY_L)
 	await snap("lobby-en")
+	for batch in 4:
+		for i in 4:
+			game.crew[i].hat = game.pads[i].HATS[(batch*4+i+1)%15]
+		game.refresh()
+		await create_timer(.35).timeout
+		await snap("hats-"+str(batch))
+		for i in 4:
+			if game.pads[i].hat != game.crew[i].hat:
+				push_error("Missing headwear")
+				failed = true
 	if not game.info.text.begins_with("CREW"):
 		push_error("English lobby missing")
 		failed = true

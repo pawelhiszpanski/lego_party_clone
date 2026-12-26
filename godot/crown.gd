@@ -66,7 +66,7 @@ func play(state,dt,t):
 		var s = data.chasers[i]
 		actor.position.y = 2.25*sin(PI*s.air/38.)
 		actor.body.rotation.x = -TAU*s.air/38. if s.air else (-.65 if s.dash else 0.)
-		actor.badge.position.y = 2.18 if owner==i else 1.54
+		actor.badge.position.y = (2.18 if owner==i else 1.54)+(.60 if actor.hat!="none" else 0.)
 		shields[i].visible = i==owner and data.shield>0
 		shields[i].position.y = .35+.26*sin(t*9)
 		if s.gate>=48: actor.position = place(state.players.filter(func(p): return p.id==i).front()) if actor.visible else Vector3.ZERO
@@ -75,5 +75,5 @@ func play(state,dt,t):
 			bit.visible = actor.visible and s.dash>0
 			bit.position = streaks[i][j-1].position if j and s.dash else actor.position+Vector3.UP*.43
 			bit.scale = Vector3.ONE*(.28-.028*j)
-	crown.position = Vector3(0,.6+.12*sin(t*3),0) if owner<0 else crew[owner].position+Vector3.UP*1.41
+	crown.position = Vector3(0,.6+.12*sin(t*3),0) if owner<0 else crew[owner].position+Vector3.UP*(2.01 if crew[owner].hat!="none" else 1.41)
 	crown.rotation.y = t*1.7

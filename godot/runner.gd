@@ -41,6 +41,7 @@ func enter(p,target):
 	running = 0.
 	reward = 0.
 	customize(p)
+	badge.position.y = 1.54 if hat=="none" else 2.06
 	ring_color.albedo_color = tint.lightened(.3)
 	badge.modulate = tint.lightened(.5)
 	badge.text = str(int(p.id)+1)

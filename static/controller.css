@@ -118,7 +118,13 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
     linear-gradient(145deg,white,transparent 38%,#09133970),var(--suit,#69efff);
   color:#acffff;
 }
-#avatar-preview { font-size:96px; margin:16px }
+#avatar-preview { font-size:clamp(54px,11dvh,96px); margin:.62em 0 .1em }
+.avatar svg { position:absolute; width:112%; left:-6%; bottom:79%; overflow:visible }
+#figurine { max-height:96dvh; overflow-y:auto }
+@media (max-height:640px) {
+  #figurine { padding:10px 18px }
+  #figurine .picker { margin:5px 0 }
+}
 #color-dot { font-size:38px }
 .avatar::before,.avatar::after,.avatar i { content:""; position:absolute; background:currentColor; border-radius:50% }
 .avatar::before,.avatar::after { top:40%; width:9%; height:20%; left:31% }

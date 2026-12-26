@@ -105,7 +105,7 @@ typedef struct {
     char   name[64];
     char   token[TOKEN_BYTES * 2 + 1];
     float  x, y;
-    int    score, color, face, team, vote;
+    int    score, color, face, hat, team, vote;
     int    in_match, match_points, ready;
     time_t last_ping;
     int    client_idx;
@@ -183,6 +183,7 @@ static const int   START_Y[MAX_PLAYERS] = {100, 100, 500, 500 };
 static const char *COLOR_NAMES[] = {"red", "blue", "green", "yellow", "orange", "purple", "pink", "cyan"};
 static const char *FACE_NAMES[] = {"smile", "wink", "surprised"};
 #define COLOR_COUNT (sizeof COLOR_NAMES / sizeof COLOR_NAMES[0])
+static const char *HATS[] = {"none","cap","top","cowboy","army","crown","santa","wizard","cat","bunny","propeller","halo","horns","pirate","sprout"};
 #define FACE_COUNT (sizeof FACE_NAMES / sizeof FACE_NAMES[0])
 
 static unsigned reserved_colors(int except) {
@@ -283,9 +284,9 @@ static void build_match_json(char *buf, int sz) {
         char name[sizeof player->name * 6];
         escape_json_name(player->name, name);
         p += snprintf(buf+p, sz-p,
-            "%s{\"id\":%d,\"name\":\"%s\",\"color\":\"%s\",\"face\":\"%s\",\"points\":%d,\"gained\":%d,\"rank\":%d,\"active\":%s}",
+            "%s{\"id\":%d,\"name\":\"%s\",\"color\":\"%s\",\"face\":\"%s\",\"hat\":\"%s\",\"points\":%d,\"gained\":%d,\"rank\":%d,\"active\":%s}",
             i == 0 ? "" : ",", ids[i], name, COLOR_NAMES[player->color],
-            FACE_NAMES[player->face], player->match_points, gained, rank, player->active ? "true" : "false");
+            FACE_NAMES[player->face], HATS[player->hat], player->match_points, gained, rank, player->active ? "true" : "false");
     }
     snprintf(buf+p, sz-p, "]}");
 }
@@ -371,10 +372,10 @@ static void build_json(char *buf, int sz) {
         escape_json_name(players[i].name, name);
         p += snprintf(buf+p, sz-p,
             "{\"id\":%d,\"name\":\"%s\",\"x\":%.0f,\"y\":%.0f,"
-            "\"score\":%d,\"color\":\"%s\",\"face\":\"%s\",\"team\":%d,\"ready\":%d}",
+            "\"score\":%d,\"color\":\"%s\",\"face\":\"%s\",\"hat\":\"%s\",\"team\":%d,\"ready\":%d}",
             i, name, players[i].x, players[i].y,
             practice ? 0 : players[i].score, COLOR_NAMES[players[i].color],
-            FACE_NAMES[players[i].face], players[i].team, players[i].ready);
+            FACE_NAMES[players[i].face], HATS[players[i].hat], players[i].team, players[i].ready);
     }
     p += snprintf(buf+p, sz-p, "],\"coins\":[");
     first = 1;
@@ -1395,7 +1396,16 @@ static void *connection_handler(void *arg) {
                     for (size_t face = 0; face < FACE_COUNT; face++) {
                         char choice[64];
                         snprintf(choice, sizeof choice, "%s:%s", COLOR_NAMES[color], FACE_NAMES[face]);
-                        if (strcmp(line + 7, choice)) continue;
+                        size_t len = strlen(choice);
+                        if (strncmp(line + 7, choice, len)) continue;
+                        const char *suffix = line + 7 + len;
+                        if (*suffix) {
+                            if (*suffix != ':') continue;
+                            size_t index = 0;
+                            while (index < sizeof HATS / sizeof *HATS && strcmp(suffix+1, HATS[index])) index++;
+                            if (index == sizeof HATS / sizeof *HATS) continue;
+                            players[pid].hat = (int)index;
+                        }
                         players[pid].color = color;
                         players[pid].face = face;
                         saved = 1;

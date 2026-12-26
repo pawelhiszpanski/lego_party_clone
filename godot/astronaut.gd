@@ -12,6 +12,9 @@ var arms = []
 var eyes = []
 var smile
 var mouth
+const HATS = ["none","cap","top","cowboy","army","crown","santa","wizard","cat","bunny","propeller","halo","horns","pirate","sprout"]
+var accessory
+var hat = "none"
 var face = ""
 var tint = Color.WHITE
 
@@ -55,6 +58,17 @@ func build_suit():
 	mouth = shape(head,Vector3(0,-.15,.948),Vector3(.126,.156,.064),ice)
 
 func customize(p):
+	var next = p.get("hat","none")
+	if hat != next:
+		hat = next
+		if accessory:
+			accessory.visible = false
+			accessory.queue_free()
+			accessory = null
+		if hat != "none":
+			accessory = preload("res://headwear.gd").new()
+			head.add_child(accessory)
+			accessory.build(hat,suit)
 	face = p.face
 	tint = Color(COLORS[p.color])
 	suit.albedo_color = tint

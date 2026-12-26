@@ -55,8 +55,8 @@
     <ul id="crew" aria-label="Crew"></ul>
     <div id="lobby-info" class="dim">Waiting for players…</div>
     <button class="btn btn-secondary" onclick="openAvatar()">Edit astronaut</button>
-    <dialog id="figurine" aria-labelledby="figurine-title"><h2 id="figurine-title">Your astronaut</h2><span class="avatar" id="avatar-preview"><i></i></span><div class="picker"><button aria-label="Previous color" onclick="stepAvatar('color',-1)">&#8249;</button><span>Color<br><strong id="draft-color"></strong></span><button aria-label="Next color" onclick="stepAvatar('color',1)">&#8250;</button></div><div class="picker"><button aria-label="Previous face" onclick="stepAvatar('face',-1)">&#8249;</button><span>Face<br><strong id="draft-face"></strong></span><button aria-label="Next face" onclick="stepAvatar('face',1)">&#8250;</button></div><p id="avatar-status" role="status" hidden></p>
-      <button class="btn btn-next" onclick="send('AVATAR:'+draft.color+':'+draft.face)">Save</button>
+    <dialog id="figurine" aria-labelledby="figurine-title"><h2 id="figurine-title">Your astronaut</h2><span class="avatar" id="avatar-preview"><i></i></span><div class="picker"><button aria-label="Previous color" onclick="stepAvatar('color',-1)">&#8249;</button><span>Color<br><strong id="draft-color"></strong></span><button aria-label="Next color" onclick="stepAvatar('color',1)">&#8250;</button></div><div class="picker"><button aria-label="Previous face" onclick="stepAvatar('face',-1)">&#8249;</button><span>Face<br><strong id="draft-face"></strong></span><button aria-label="Next face" onclick="stepAvatar('face',1)">&#8250;</button></div><div class="picker"><button aria-label="Previous hat" onclick="stepAvatar('hat',-1)">&#8249;</button><span>Headwear<br><strong id="draft-hat"></strong></span><button aria-label="Next hat" onclick="stepAvatar('hat',1)">&#8250;</button></div><p id="avatar-status" role="status" hidden></p>
+      <button class="btn btn-next" onclick="send('AVATAR:'+draft.color+':'+draft.face+':'+draft.hat)">Save</button>
       <button class="btn btn-secondary" onclick="editor.close()">Cancel</button></dialog>
     <div class="match-length" role="group" aria-label="Match length">
       <button id="rounds-3" type="button" onclick="chooseRounds(3)" aria-pressed="false" disabled>3 rounds</button>
@@ -348,13 +348,38 @@ function sendStart() {
 function chooseRounds(rounds) {
   if (isHost && currentPhase === PHASE.LOBBY) send(`ROUNDS:${rounds}`);
 }
+// Fixed artwork only. Network values select an entry and never supply markup.
+const cap = '<path fill="#243677" d="M17 56Q20 11 50 17Q80 11 83 56Z"/><ellipse fill="var(--suit)" cx="52" cy="55" rx="38" ry="5"/><path fill="white" d="M50 29l6 6-6 6-6-6Z"/>';
+const hats = {
+  none:'',
+  cap,
+  top:'<path fill="#15162a" d="M29 56L24 9H76L71 56Z"/><path fill="#fa324b" d="M28 42H72V52H28Z"/><ellipse cx="50" cy="56" rx="42" ry="5"/>',
+  cowboy:'<path fill="#ad5427" d="M4 35Q20 64 28 20Q50 9 72 20Q80 64 96 35Q96 63 50 58Q4 63 4 35"/><path stroke="#502118" stroke-width="7" d="M24 42H76"/>',
+  army:'<path fill="#667748" d="M9 58Q11 19 50 19Q89 19 91 58Z"/><path stroke="#273924" stroke-width="9" d="M8 55H92"/>',
+  crown:'<path fill="#ffbf28" d="M21 57L14 17L36 33L50 9L64 33L86 17L79 57Z"/><circle fill="#ff3846" cx="50" cy="42" r="6"/>',
+  santa:'<path fill="#ff223d" d="M15 54Q46 -24 92 32L65 26L84 54Z"/><circle fill="white" cx="90" cy="31" r="9"/><rect fill="white" x="13" y="46" width="74" height="13" rx="6"/>',
+  wizard:'<path fill="#7935eb" d="M18 53L51 1L70 14L56 12L82 53Z"/><ellipse fill="#512698" cx="50" cy="55" rx="45" ry="6"/><path fill="gold" d="M50 20L54 30L64 34L54 37L50 47L46 37L36 34L46 30Z"/>',
+  cat:'<path fill="#23182d" d="M12 61L11 21L44 46M88 61L89 21L56 46"/><path fill="#ff76ad" d="M18 50V33L33 45M82 50V33L67 45"/>',
+  bunny:'<path stroke="white" stroke-width="18" stroke-linecap="round" d="M31 49L20 12M69 49L80 12"/><path stroke="pink" stroke-width="8" d="M30 43L21 12M70 43L79 12"/>',
+  propeller:cap+'<path stroke="gold" stroke-width="5" d="M50 20V7"/><ellipse fill="#ff3453" cx="50" cy="7" rx="33" ry="5"/>',
+  halo:'<ellipse fill="none" stroke="#ffe75c" stroke-width="6" cx="50" cy="28" rx="34" ry="9"/>',
+  horns:'<path fill="#ff2438" d="M18 58Q0 24 24 11Q16 30 39 45M82 58Q100 24 76 11Q84 30 61 45"/>',
+  pirate:'<path d="M18 58L1 23Q21 39 34 15Q50 0 66 15Q79 39 99 23L82 58Z"/><circle fill="white" cx="50" cy="33" r="12"/><circle cx="45" cy="33" r="3"/><circle cx="55" cy="33" r="3"/>',
+  sprout:'<path stroke="#60b92d" stroke-width="5" d="M50 51V24"/><path fill="#90ed34" d="M50 33Q17 35 14 9Q47 6 50 33Q53 6 86 9Q83 35 50 33"/>'
+};
+const hatLabels = {"none":"None","cap":"Baseball cap","top":"Top hat","cowboy":"Cowboy hat","army":"Army helmet","crown":"Crown","santa":"Santa hat","wizard":"Wizard hat","cat":"Cat ears","bunny":"Bunny ears","propeller":"Propeller cap","halo":"Halo","horns":"Horns","pirate":"Pirate hat","sprout":"Sprout"};
 function paintAvatar(element, look) {
+  element.querySelector('svg')?.remove();
+  if (Object.hasOwn(hats,look.hat) && hats[look.hat]) {
+    element.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 100 64">'+hats[look.hat]+'</svg>');
+  }
   element.dataset.seat = myId;
   element.dataset.face = look.face;
   element.style.setProperty('--suit', COLOR_CSS[look.color]);
 }
 function previewAvatar() {
   paintAvatar(document.getElementById('avatar-preview'), draft);
+  document.getElementById('draft-hat').textContent = localize(hatLabels[draft.hat]);
   for (const key of ['color','face']) document.getElementById('draft-'+key).textContent = localize(draft[key]);
 }
 function openAvatar() {
@@ -366,7 +391,7 @@ function openAvatar() {
   editor.showModal();
 }
 function stepAvatar(key, direction) {
-  const values = key === 'face' ? ['smile','wink','surprised'] :
+  const values = key === 'hat' ? Object.keys(hats) : key === 'face' ? ['smile','wink','surprised'] :
     Object.keys(COLOR_CSS).filter((color,i) => color === savedAvatar.color || !(colorMask & (1 << i)));
   const index = values.indexOf(draft[key]);
   draft[key] = values[(index + direction + values.length) % values.length];
@@ -375,8 +400,8 @@ function stepAvatar(key, direction) {
 }
 function updateAvatar(player, reserved) {
   colorMask = reserved;
-  savedAvatar = {color:player.color, face:player.face};
-  const key = [myId, player.color, player.face].join('/');
+  savedAvatar = {color:player.color, face:player.face, hat:player.hat || 'none'};
+  const key = [myId, player.color, player.face, player.hat].join('/');
   if (key !== avatarKey) paintAvatar(document.getElementById('color-dot'), savedAvatar);
   avatarKey = key;
 }
