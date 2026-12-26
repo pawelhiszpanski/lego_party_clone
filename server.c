@@ -66,12 +66,13 @@ typedef enum {
     PHASE_PODIUM = 6,
     PHASE_PAUSED = 7,
     PHASE_FLOOR  = 8,
-    PHASE_SUMO = 9
+    PHASE_SUMO = 9,
+    PHASE_RUSH = 10
 } GamePhase;
 
-typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO } GameMode;
+typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO, GAME_RUSH } GameMode;
 enum { VOTE_COUNT = 4 };
-static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO};
+static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO, GAME_RUSH};
 enum { POOL_SIZE = sizeof pool / sizeof pool[0] };
 static GameMode choices[VOTE_COUNT];
 
@@ -184,7 +185,7 @@ static unsigned reserved_colors(int except) {
 
 static int is_game_phase(GamePhase current) {
     return current == PHASE_COINS || current == PHASE_PONG ||
-           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO;
+           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO || current == PHASE_RUSH;
 }
 
 static double monotonic_seconds(void) {
@@ -287,6 +288,13 @@ static Fighter fighters[MAX_PLAYERS];
 static int sumo_ticks, impacts;
 static float radius;
 
+enum { RUSH_COLS=16, RUSH_ROWS=12, RUSH_SIZE=RUSH_COLS*RUSH_ROWS, RUSH_SECONDS=45 };
+static struct {
+    char cells[RUSH_SIZE+1];
+    int ticks, pickup, kind, boost[MAX_PLAYERS], input[MAX_PLAYERS];
+    float dx[MAX_PLAYERS], dy[MAX_PLAYERS];
+} rush;
+
 static void count_votes(int counts[VOTE_COUNT]) {
     for (int i = 0; i < MAX_PLAYERS; i++)
         if (players[i].active && players[i].vote >= 0)
@@ -298,6 +306,7 @@ static void build_json(char *buf, int sz) {
         [PHASE_COINS] = "Collect the most coins before time runs out.",
         [PHASE_PONG] = "Move your paddle to help your team score three goals.",
         [PHASE_BOMB] = "Move close to another player to pass the bomb before it explodes.",
+        [PHASE_RUSH] = "Paint the most tiles in 45 seconds. Steal your rivals' colors!",
         [PHASE_SUMO] = "Dash to knock rivals out. Three lives. Last one standing wins.",
         [PHASE_FLOOR] = "Move off cracked tiles to be the last player standing."
     };
@@ -396,6 +405,11 @@ static void build_json(char *buf, int sz) {
                           i?",":"",f.lives,f.cooldown,f.dash,f.shield,f.out);
         }
         p += snprintf(buf+p, sz-p, "]}");
+    }
+    if (phase==PHASE_RUSH || (phase==PHASE_ENDED && last_game==GAME_RUSH)) {
+        p += snprintf(buf+p, sz-p,
+            ",\"rush\":{\"cells\":\"%s\",\"pickup\":%d,\"kind\":%d,\"boost\":[%d,%d,%d,%d]}",
+            rush.cells,rush.pickup,rush.kind,rush.boost[0],rush.boost[1],rush.boost[2],rush.boost[3]);
     }
     char match_json[2560];
     build_match_json(match_json, sizeof match_json);
@@ -711,6 +725,12 @@ static void resolve_vote(void) {
     } else if (chosen_mode == GAME_BOMB) {
         phase = PHASE_BOMB;
         bomb_init();
+    } else if (chosen_mode == GAME_RUSH) {
+        phase = PHASE_RUSH;
+        time_left = RUSH_SECONDS;
+        memset(&rush,0,sizeof rush);
+        memset(rush.cells,'.',RUSH_SIZE);
+        rush.pickup = -1;
     } else if (chosen_mode == GAME_SUMO) {
         phase = PHASE_SUMO;
         sumo_init();
@@ -864,7 +884,7 @@ static void detach_player(int ci) {
     fprintf(stderr, "[DISC] Player %d – may reconnect\n", pid);
 }
 
-static void finish_coins(void) {
+static void finish_by_score(void) {
     int best_score = -1;
     for (int i = 0; i < MAX_PLAYERS; i++) {
         if (!players[i].active || players[i].score < best_score) continue;
@@ -875,6 +895,8 @@ static void finish_coins(void) {
         result.winners[result.count++] = i;
     }
 }
+
+#include "color_rush.h"
 
 static void finish_bomb(void) {
     bomb.exploded = 1;
@@ -934,7 +956,7 @@ static void *game_loop(void *arg) {
             time_left -= elapsed_round_seconds(tick_time);
             if (time_left <= 0) {
                 time_left = 0;
-                finish_coins();
+                finish_by_score();
                 finish_round();
                 fprintf(stderr, "[COINS] Koniec!\n");
             }
@@ -958,6 +980,8 @@ static void *game_loop(void *arg) {
             }
         } else if (phase == PHASE_FLOOR) {
             floor_tick();
+        } else if (phase == PHASE_RUSH) {
+            rush_tick();
         } else if (phase == PHASE_SUMO) {
             sumo_tick();
         }
@@ -1259,7 +1283,9 @@ static void *connection_handler(void *arg) {
                 unsigned bit = 1u << pid;
                 int on_floor = phase == PHASE_FLOOR && (floor_game.alive & bit) &&
                                !(floor_game.falling & bit);
-                if (phase == PHASE_SUMO) {
+                if (phase == PHASE_RUSH) {
+                    rush_input(pid,payload);
+                } else if (phase == PHASE_SUMO) {
                     sumo_action(pid,payload);
                 } else if (phase == PHASE_COINS || phase == PHASE_BOMB || on_floor) {
                     if (strncmp(payload, "x=", 2) == 0) {

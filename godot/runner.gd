@@ -3,6 +3,7 @@ extends "res://astronaut.gd"
 var stride = 0.
 var running = 0.
 var heading = 0.
+var show_rewards = true
 var score = 0
 var reward = 0.
 var ring_color = paint("ffffff",true)
@@ -66,7 +67,7 @@ func follow(p,target,dt,t):
 		boots[i].position.y = maxf(0.,side*cos(stride))*.19*running
 		arms[i].rotation.x = side*swing*.98
 		arms[i].rotation.z = side*(.32+.19*running)
-	if p.score>score:
+	if show_rewards and p.score>score:
 		reward = .69
 		points.text = "+%d"%(p.score-score)
 	score = p.score

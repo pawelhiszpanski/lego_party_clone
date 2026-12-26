@@ -330,7 +330,8 @@ class VotingRenderer:
         self.screen.blit(ts, (ARENA_W//2 - ts.get_width()//2, 76))
 
         games = [('Coins', C['vote_a']), ('Pong', C['vote_b']), ('Hot Potato', C['vote_c']),
-                 ('Random', (77, 85, 107)), ('Falling Floor', C['vote_e']), ('Cosmic Sumo', (177, 69, 31))]
+                 ('Random', (77, 85, 107)), ('Falling Floor', C['vote_e']), ('Cosmic Sumo', (177, 69, 31)),
+                 ('Color Rush', (172, 40, 127))]
         for i, mode in enumerate(state['choices']):
             letter, key = 'ABCD'[i], 'v' + 'abcd'[i]
             name, color = games[mode]
@@ -587,7 +588,7 @@ class PanelRenderer:
         ph_s = self.fonts.sm.render(PHASE_LBL[idx], True, PHASE_COL[idx])
         self.screen.blit(ph_s, (px + PANEL_W//2 - ph_s.get_width()//2, cy)); cy += 28
 
-        if phase == 2:
+        if phase in (2, 10):
             tl = state.get('time_left', 0)
             tc = C['red'] if tl <= 8 else C['white']
             ts = self.fonts.xl.render(f'{tl}s', True, tc)

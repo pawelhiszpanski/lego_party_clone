@@ -6,6 +6,7 @@ var elapsed = 0.
 var controlled = -1
 var held = 0.
 var fuse_seconds = 20
+var rush_demo
 var sumo_demo
 var floor_demo
 var pong_demo
@@ -46,6 +47,9 @@ func resolve():
 	if chosen==1:
 		pong_demo = preload("res://pong_demo.gd").new()
 		pong_demo.start(state)
+	if chosen==6:
+		rush_demo = preload("res://rush_demo.gd").new()
+		rush_demo.start(state)
 	if chosen==5:
 		state.time_left = 75
 		sumo_demo = preload("res://sumo_demo.gd").new()
@@ -74,11 +78,15 @@ func advance(dt,selected):
 		if state.phase==2:
 			state.time_left = ceili(30.-u)
 			if u>0: move_coins(dt,selected)
-			if u>=30.: finish_coins()
+			if u>=30.: finish_by_score()
 			return
 		if state.phase==5:
 			if u>0: move_bomb(dt,selected)
 			if u>=fuse_seconds: finish_bomb()
+			return
+		if state.phase==10:
+			rush_demo.advance(state,u,selected)
+			if u>=45.: finish_by_score()
 			return
 		if state.phase==9:
 			if u>0: sumo_demo.advance(state,minf(dt,u),selected)
@@ -134,7 +142,7 @@ func move_coins(dt,selected):
 				coin.x = randi_range(60,739)
 				coin.y = randi_range(60,539)
 
-func finish_coins():
+func finish_by_score():
 	state.phase = 4
 	state.result_ticks = 0
 	state.result = {"winners":[]}

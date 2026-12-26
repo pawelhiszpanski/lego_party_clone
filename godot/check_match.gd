@@ -169,6 +169,25 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
+	demo.state.choices = [6,5,0,3]
+	await create_timer(1.3).timeout
+	await snap("rush-vote")
+	key(KEY_A)
+	key(KEY_SPACE)
+	await check_preview(game.rush,"rush")
+	demo.elapsed = 17.
+	await snap("color-rush")
+	if demo.state.rush.cells.count(".")==192 or not game.rush.visible:
+		push_error("Missing painted tiles")
+		failed = true
+	demo.elapsed = 48.
+	await snap("rush-results")
+	if demo.state.phase!=4 or demo.state.result.winners.is_empty():
+		push_error("Missing rush results")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
 	demo.state.choices = [4,5,0,3]
 	key(KEY_A)
 	key(KEY_SPACE)

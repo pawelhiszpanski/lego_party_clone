@@ -116,7 +116,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -155,7 +155,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     const next = match.completed === match.total ? 'Podium' : localize('Next round');
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
-  if (phase === PHASE.COINS) {
+  if (phase === PHASE.COINS || phase === PHASE.RUSH) {
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
   }
   if (phase === PHASE.VOTING) return wording(`${round} · ${vote_left}s left to vote`, `${round} · Głosowanie ${vote_left} s`);
@@ -209,6 +209,15 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillRect(772, py1 - 44, 14, 88);
     arenaDot(ctx, bx, by, 10, '#fff6df');
     return;
+  }
+  if (state.phase === PHASE.RUSH) {
+    const {cells,pickup,kind} = state.rush;
+    const colors = Object.fromEntries(state.match.standings.map(p => [p.id,COLOR_CSS[p.color]]));
+    for (let k=0;k<cells.length;k++) {
+      ctx.fillStyle = colors[cells[k]] ?? '#26355a';
+      ctx.fillRect(k%16*50,Math.floor(k/16)*50,48,48);
+    }
+    if (pickup>=0) arenaDot(ctx,pickup%16*50+25,Math.floor(pickup/16)*50+25,19,kind>0?'#ffc348':'#ff54d7');
   }
   if (state.phase === PHASE.SUMO) {
     arenaDot(ctx,400,300,state.sumo.radius,'#ff9944');

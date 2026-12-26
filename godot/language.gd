@@ -1,6 +1,10 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Zamaluj jak najwięcej pól w 45 sekund. Przejmuj też pola rywali!": "Paint the most tiles in 45 seconds. Take tiles from rivals too!",
+	"TURBO": "SPEED",
+	"PĘDZEL": "BRUSH",
+	"Żółte strzałki • przyspieszenie      Różowy plus • szeroki pędzel": "Yellow arrows • speed boost      Pink plus • wide brush",
 	"Losowo": "Random",
 	"Strzałki • ruch     Spacja • szarża": "Arrows • move     Space • dash",
 	"Zepchnij rywali z areny. Masz 3 życia. Szarża co 2,5 s.": "Knock rivals off the ring. Three lives. Dash every 2.5 s.",

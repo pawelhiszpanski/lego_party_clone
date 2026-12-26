@@ -47,7 +47,7 @@ func player_color(p):
 
 func showing_arena():
 	return (int(state.phase) in Map.PHASE_MODE and state.get("flight_ticks",0)<=Map.REVEAL_TICKS) or (
-		state.phase==4 and (state.last_game==0 or state.last_game==1 or state.last_game==2 or state.last_game==4 or state.last_game==5) and state.result_ticks<100)
+		state.phase==4 and int(state.last_game) in Map.POOL and state.result_ticks<100)
 
 func _draw():
 	if not state: return
@@ -142,7 +142,8 @@ func arena_hud():
 	var seconds = state.time_left
 	var tiles = state.last_game==4
 	var timer = "%d s"%seconds
-	var fill = clampf(seconds/30.,0.,1.)
+	var rush = state.last_game==6
+	var fill = clampf(seconds/(45. if rush else 30.),0.,1.)
 	var sumo = state.last_game==5
 	if sumo:
 		fill = state.sumo.radius/275.
@@ -187,9 +188,15 @@ func arena_hud():
 			if ended: action = tr("ODPADA") if danger else tr("+1 PKT")
 			text(action,x,y+104,31,GOLD if danger else ICE,180,true)
 		else: text(int(p.score),x,y+104,60,GOLD,182,true)
+		if rush and state.rush.boost[id] and not ended:
+			var boost = state.rush.boost[id]
+			var label = tr("TURBO") if boost>0 else tr("PĘDZEL")
+			text(label+" %.1f s"%(absf(boost)/60.),x,y+162,23,GOLD if boost>0 else Color("ff8ee2"),186)
+			continue
 		for row in state.match.standings:
 			if row.id==p.id: text(tr("Mecz   •   %d pkt")%row.points,x,y+162,21,MUTED)
 	var hint = tr(Map.RULES[int(state.last_game)]) if selected<0 else tr("DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby")%(selected+1)
+	if rush: hint = tr("Żółte strzałki • przyspieszenie      Różowy plus • szeroki pędzel")
 	if sumo and selected>=0: hint = tr("Strzałki • ruch     Spacja • szarża")
 	if tiles and state.floor.tiles.contains("w"):
 		hint = tr("Zejdź z pękających pól!   •   %.1f s")%(Tiles.until_drop(state.floor.ticks)/60.)

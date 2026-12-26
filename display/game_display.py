@@ -1,7 +1,7 @@
 import sys
 import pygame
 
-from display.constants import WIN_W, WIN_H, FPS, ARENA_W, ARENA_H, C
+from display.constants import WIN_W, WIN_H, FPS, ARENA_W, ARENA_H, C, PLAYER_RGB
 from display.fonts import Fonts
 from display.network import NetworkClient
 from display.podium import PodiumRenderer
@@ -97,6 +97,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 10:
+                self._draw_rush(state)
             elif phase == 9:
                 self._draw_sumo(state)
             elif phase == 8:
@@ -168,6 +170,18 @@ class GameDisplay:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
 
+    def _draw_rush(self, state):
+        rush = state['rush']
+        colors = {str(p['id']): PLAYER_RGB[p['color']] for p in state['match']['standings']}
+        for i, owner in enumerate(rush['cells']):
+            x, y = i % 16 * 50, i // 16 * 50
+            pygame.draw.rect(self.screen, colors.get(owner, (38, 53, 90)), (x, y, 48, 48))
+            if i == rush['pickup']:
+                color = C['gold'] if rush['kind'] > 0 else (255, 84, 215)
+                pygame.draw.circle(self.screen, color, (x + 25, y + 25), 18)
+        for player in state['players']:
+            self._player_r.draw_player(player, tick=self._tick)
+
     def _draw_sumo(self, state):
         radius = round(state['sumo']['radius'])
         pygame.draw.circle(self.screen, (44, 42, 87), (400, 300), radius)
@@ -192,6 +206,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 6:
+            self._draw_rush(state)
         elif last_game == 5:
             self._draw_sumo(state)
         elif last_game == 4:
