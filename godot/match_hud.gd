@@ -169,7 +169,8 @@ func arena_hud():
 	var tiles = state.last_game==4
 	var timer = "%d s"%seconds
 	var rush = state.last_game==6
-	var fill = clampf(seconds/(45. if rush else 30.),0.,1.)
+	var battle = state.last_game==8
+	var fill = clampf(seconds/(60. if battle else (45. if rush else 30.)),0.,1.)
 	var sumo = state.last_game==5
 	if sumo:
 		fill = state.sumo.radius/275.
@@ -198,7 +199,15 @@ func arena_hud():
 		draw_circle(Vector2(x,y),24,accent,true,-1,true)
 		text(id+1,x,y,27,INK)
 		text(p.name,x,y+48,30,accent,188)
-		if sumo:
+		if battle:
+			var gun = state.battle.guns[id]
+			text("%d KO"%p.score,x,y+96,36,GOLD,180,true)
+			for j in 4:
+				draw_rect(Rect2(x-76+39*j,y+126,35,12),accent if gun.hp>j else LINE)
+			if gun.out:
+				text("%.1f s"%(gun.out/60.),x,y+164,23,ICE)
+				continue
+		elif sumo:
 			var f = state.sumo.fighters[id]
 			for life in 3:
 				draw_circle(Vector2(x+(life-1)*38,y+92),12,accent if life<f.lives else LINE,true,-1,true)
@@ -222,6 +231,7 @@ func arena_hud():
 		for row in state.match.standings:
 			if row.id==p.id: text(tr("Mecz   •   %d pkt")%row.points,x,y+162,21,MUTED)
 	var hint = tr(Map.RULES[int(state.last_game)]) if selected<0 else tr("DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby")%(selected+1)
+	if battle and selected>=0: hint = tr("Strzałki • ruch     Spacja • strzał     Shift • unik")
 	if rush: hint = tr("Żółte strzałki • przyspieszenie      Różowy plus • szeroki pędzel")
 	if sumo and selected>=0: hint = tr("Strzałki • ruch     Spacja • szarża")
 	if tiles and state.floor.tiles.contains("w"):

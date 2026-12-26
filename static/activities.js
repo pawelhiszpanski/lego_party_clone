@@ -116,7 +116,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -155,7 +155,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     const next = match.completed === match.total ? 'Podium' : localize('Next round');
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
-  if (phase === PHASE.COINS || phase === PHASE.RUSH) {
+  if (phase === PHASE.COINS || phase === PHASE.RUSH || phase === PHASE.BLASTER) {
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
   }
   if (phase === PHASE.VOTING) return wording(`${round} · ${vote_left}s left to vote`, `${round} · Głosowanie ${vote_left} s`);
@@ -212,6 +212,22 @@ function drawSpectatorArena(canvas, state) {
     arenaDot(ctx, bx, by, 10, '#fff6df');
     return;
   }
+  if (state.phase === PHASE.BLASTER) {
+    for (const [x,y,r] of state.battle.cover) {
+      arenaDot(ctx,x,y,r,'#ff496c');
+      arenaDot(ctx,x,y,r-4,'#252845');
+    }
+    for (const p of state.players) {
+      const g=state.battle.guns[p.id];
+      if (!g.beam) continue;
+      ctx.strokeStyle=COLOR_CSS[p.color];
+      ctx.lineWidth=6;
+      ctx.beginPath();
+      ctx.moveTo(g.ray[0],g.ray[1]);
+      ctx.lineTo(g.ray[2],g.ray[3]);
+      ctx.stroke();
+    }
+  }
   if (state.phase === PHASE.RACE) {
     const points=state.race.track;
     ctx.save();
@@ -267,6 +283,13 @@ function drawSpectatorArena(canvas, state) {
   ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'center';
   for (const player of state.players) {
+    if (state.phase===PHASE.BLASTER) {
+      const gun=state.battle.guns[player.id];
+      if (gun.out) continue;
+      if (gun.shield || gun.dodge) arenaDot(ctx,player.x,player.y,29,'#39eaff');
+      ctx.fillStyle='#6affbb';
+      ctx.fillRect(player.x-20,player.y+25,gun.hp*10,5);
+    }
     if (state.phase === PHASE.SUMO && state.sumo.fighters[player.id].out) continue;
     if (state.phase === PHASE.FLOOR && !(floor?.alive & (1 << player.id))) continue;
     if (state.phase === PHASE.BOMB && player.id === state.bomb.holder) {

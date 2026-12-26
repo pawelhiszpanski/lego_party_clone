@@ -1,6 +1,8 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Przytrzymaj STRZAŁ. Chowaj się za osłonami. Zdobądź najwięcej eliminacji!": "Hold FIRE. Use cover. Get the most KOs in 60 seconds!",
+	"Strzałki • ruch     Spacja • strzał     Shift • unik": "Arrows • move     Space • fire     Shift • dodge",
 	"Rakieta": "Rocket",
 	"Mina": "Mine",
 	"Olej": "Oil",

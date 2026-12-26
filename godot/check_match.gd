@@ -169,6 +169,29 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
+	demo.state.choices = [8,7,5,3]
+	key(KEY_A)
+	key(KEY_SPACE)
+	await check_preview(game.battle,"battle")
+	var spawns = demo.battle_demo.spawn.values()
+	for a in spawns:
+		for b in spawns:
+			if a!=b and demo.battle_demo.visible_target(a,b):
+				push_error("Exposed Blaster Battle spawn")
+				failed = true
+	demo.elapsed = 3.
+	await snap("blaster-battle")
+	if not game.battle.visible or game.battle.beams.any(func(beam): return beam.visible):
+		push_error("Unexpected beam at spawn")
+		failed = true
+	demo.elapsed = 63.
+	await snap("battle-end")
+	if demo.state.phase!=4 or demo.state.result.winners.is_empty():
+		push_error("Missing battle results")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
 	demo.state.choices = [7,5,0,3]
 	await create_timer(1.3).timeout
 	await snap("race-vote")

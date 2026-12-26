@@ -95,6 +95,10 @@
     <div id="joy-outer">
       <div id="joy-knob" class="idle"></div>
     </div>
+    <div id="blaster-actions">
+      <button id="evade" type="button">DODGE</button>
+      <button id="fire" type="button">FIRE</button>
+    </div>
     <button id="dash" type="button" aria-label="Dash">DASH</button>
     <div class="joy-dir-indicator" id="joy-dir">●</div>
   </div>
@@ -185,7 +189,7 @@ const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e'
 const editor = document.getElementById('figurine');
 const avatarStatus = document.getElementById('avatar-status');
 let avatarKey = '', savedAvatar, draft, colorMask = 0;
-const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11};
+const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12};
 const MODE = {PONG:1,BOMB:2,FLOOR:4};
 const ROUND_TABLE_TICK = 100;
 const ROUND_GAIN_TICK = 128;
@@ -194,10 +198,10 @@ const PONG_TEAMS = [
   {name:'Blue', color:'#83bdff'},
   {name:'Red', color:'#ff8074'},
 ];
-const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong'];
-const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers'];
-const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁'];
-const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821'];
+const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong'];
+const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle'];
+const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯'];
+const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459'];
 const dash = document.getElementById('dash');
 let fighter;
 
@@ -231,6 +235,7 @@ function disconnect(socket) {
   clearTimeout(joinRetry);
   releaseDrive();
   releasePad();
+  stopFire();
   stopJoystick();
   if (editor.open) editor.close();
   currentPhase = null;
@@ -390,7 +395,7 @@ function vote(opt) {
 let horizontalPad = false, pongOut = false, previousLives = 3;
 function canMove() {
   if (currentPhase === PHASE.PONG && pongOut) return false;
-  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE].includes(currentPhase)
+  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER].includes(currentPhase)
     || (currentPhase === PHASE.SUMO && fighter?.lives && !fighter.out)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
@@ -461,6 +466,34 @@ function sendAction(dir) {
 }
 
 
+const fireButton = document.getElementById('fire');
+const evade = document.getElementById('evade');
+let fireId = null, fireLoop, gun;
+function stopFire() {
+  if (fireId===null) return;
+  clearInterval(fireLoop);
+  fireId=null;
+  fireButton.classList.remove('firing');
+  if (currentPhase===PHASE.BLASTER) sendAction('stop');
+}
+fireButton.addEventListener('pointerdown',e=>{
+  if (fireId!==null || currentPhase!==PHASE.BLASTER || !canMove() || gun?.out) return;
+  e.preventDefault();
+  fireId=e.pointerId;
+  fireButton.setPointerCapture(fireId);
+  fireButton.classList.add('firing');
+  sendAction('fire');
+  fireLoop=setInterval(()=>sendAction('fire'),65);
+});
+for (const event of ['pointerup','pointercancel','lostpointercapture'])
+  fireButton.addEventListener(event,e=>{if(e.pointerId===fireId)stopFire();});
+evade.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if (currentPhase===PHASE.BLASTER && canMove() && !gun.out && !gun.cooldown) {
+    sendAction('dodge');
+    vibrate(18);
+  }
+});
 const stopJoystick = (function setupJoystick() {
   const outer = document.getElementById('joy-outer');
   const knob  = document.getElementById('joy-knob');
@@ -503,7 +536,7 @@ const stopJoystick = (function setupJoystick() {
       dirEl.textContent  = '●';
       dirEl.style.transform = '';
     } else {
-      const scale = Math.min(1,(mag - DEAD) / (currentPhase === PHASE.SUMO ? .55 : 1 - DEAD));
+      const scale = Math.min(1,(mag - DEAD) / ([PHASE.BLASTER, PHASE.SUMO].includes(currentPhase) ? .55 : 1 - DEAD));
       curX = (nx / mag) * scale;
       curY = (ny / mag) * scale;
       const angle = Math.atan2(ny, nx) * 180 / Math.PI;
@@ -520,7 +553,7 @@ const stopJoystick = (function setupJoystick() {
     dirEl.textContent = '●';
   }
 
-  const continuous = () => currentPhase === PHASE.SUMO || currentPhase === PHASE.RUSH;
+  const continuous = () => currentPhase === PHASE.SUMO || currentPhase === PHASE.RUSH || currentPhase === PHASE.BLASTER;
   function sendJoystick() {
     if (active && (continuous() || Math.hypot(curX, curY) > 0.05))
       sendAction(`x=${curX.toFixed(3)},y=${curY.toFixed(3)}`);
@@ -813,15 +846,29 @@ function updateUI(state) {
 
   if (phase !== currentPhase) {
     releasePad();
+    stopFire();
     stopJoystick();
     if (currentPhase===PHASE.RACE) releaseDrive();
     charged = false;
     currentPhase = phase;
     cockpit.hidden=phase!==PHASE.RACE;
     document.getElementById('score-icon').textContent = phase === PHASE.RUSH ? '🎨' : '🪙';
-    document.getElementById('score-icon').hidden = phase === PHASE.SUMO;
-    document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO);
+    document.getElementById('score-icon').hidden = phase === PHASE.SUMO || phase === PHASE.BLASTER;
+    document.getElementById('panel-joystick').classList.toggle('battle',phase===PHASE.BLASTER);
+    document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER);
     showPanel(phase);
+  }
+  const oldGun=gun;
+  gun=state.battle?.guns[myId];
+  if (phase===PHASE.BLASTER && gun) {
+    if (gun.hp<oldGun?.hp) vibrate(gun.out?[60,40,60]:30);
+    if (gun.out && !oldGun?.out) { stopFire(); stopJoystick(); }
+    document.getElementById('disp-score').textContent='♥'.repeat(gun.hp)+'  '+me.score+' KO';
+    fireButton.disabled=!!(startingIn || gun.out);
+    fireButton.textContent=wording('FIRE','STRZAŁ');
+    fireButton.classList.toggle('locked',gun.aim>=0);
+    evade.disabled=!!(startingIn || gun.cooldown || gun.out);
+    evade.textContent=gun.cooldown?(Math.ceil(gun.cooldown/6)/10).toFixed(1)+' s':wording('DODGE','UNIK');
   }
   if (phase===PHASE.RACE && me) renderRace(state.race.cars[myId],state.race);
   if (phase === PHASE.FLOOR) {
@@ -913,6 +960,11 @@ function updateUI(state) {
   bot.classList.toggle('is-result', Boolean(startingIn) || phase === PHASE.ENDED || phase === PHASE.PODIUM);
   if      (phase === PHASE.PONG) bot.textContent = pg.sides?.length > 2
     ? wording('3 lives · Last player standing wins','3 życia · Wygrywa ostatni gracz') : localize('First to 3 points');
+  else if (phase===PHASE.BLASTER && gun) bot.textContent = gun.out ?
+    wording('Respawn','Powrót')+' · '+(Math.ceil(gun.out/6)/10).toFixed(1)+' s' :
+    state.time_left+' s · '+(gun.shield?wording('Shield active','Ochrona aktywna'):
+    gun.aim>=0?wording('Target','Cel')+' · '+players.find(p=>p.id===gun.aim)?.name:
+    wording('No clear shot','Brak celu w zasięgu wzroku'));
   else if (phase === PHASE.SUMO) bot.textContent = !fighter?.lives ? wording('Out · Watch the arena','Odpadasz · Obserwuj arenę') :
     fighter.shield ? wording('Shield active','Ochrona aktywna') : wording('Aim with the stick · Tap DASH to charge','Celuj joystickiem · DASH uruchamia szarżę');
   else if (phase === PHASE.RUSH) {
@@ -989,7 +1041,7 @@ function showPanel(phase) {
 
   if      (phase === PHASE.LOBBY)  pLobby.style.display = 'flex';
   else if (phase === PHASE.VOTING) pVote.style.display  = 'flex';
-  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH].includes(phase)) pJoy.style.display = 'flex';
+  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.BLASTER].includes(phase)) pJoy.style.display = 'flex';
   else if (phase === PHASE.PONG)   pDpad.style.display  = 'flex';
   else if ([PHASE.ENDED, PHASE.PODIUM, PHASE.PAUSED].includes(phase)) pResults.style.display = 'flex';
 }
@@ -1026,7 +1078,7 @@ document.addEventListener('keydown', e => {
   if (d) press(d, e);
 });
 document.addEventListener('keyup', e => { const d = KMAP[e.key]; if (d && !activity) release(d); });
-function releaseControls() { releaseDrive(); releasePad(); stopJoystick(); }
+function releaseControls() { stopFire(); releaseDrive(); releasePad(); stopJoystick(); }
 window.addEventListener('blur', releaseControls);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseControls(); });
 document.getElementById('player-name').addEventListener('keydown', e => {

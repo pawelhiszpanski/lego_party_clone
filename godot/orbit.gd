@@ -1,10 +1,10 @@
 extends "res://parts.gd"
 
-const POOL = [0,1,2,4,5,6,7]
-const ORDER = [0,1,2,3,4,5,6,7]
-const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a"]
-const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers"]
-const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7}
+const POOL = [0,1,2,4,5,6,7,8]
+const ORDER = [0,1,2,3,4,5,6,7,8]
+const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a","ff386d"]
+const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers","Blaster Battle"]
+const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7,12:8}
 const RULES = [
 	"Zbierz najwięcej monet w 30 sekund.",
 	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.",
@@ -13,7 +13,8 @@ const RULES = [
 	"Uciekaj z pomarańczowych pól. Przetrwaj do końca.",
 	"Zepchnij rywali z areny. Masz 3 życia. Szarża co 2,5 s.",
 	"Zamaluj jak najwięcej pól w 45 sekund. Przejmuj też pola rywali!",
-	"3 okrążenia. Trzymaj DRIFT na zakręcie i puść, gdy naładujesz turbo!"
+	"3 okrążenia. Trzymaj DRIFT na zakręcie i puść, gdy naładujesz turbo!",
+	"Przytrzymaj STRZAŁ. Chowaj się za osłonami. Zdobądź najwięcej eliminacji!"
 ]
 var lens = Camera3D.new()
 var worlds = {}
@@ -68,6 +69,11 @@ func build(texture):
 					var a = j*TAU/13
 					var debris = box(orbit,Vector3(sin(a)*1.37,0,cos(a)*1.37),Vector3.ONE*(.06+j%4*.035),bright if j%3 else "704380")
 					debris.rotation = Vector3(a,a*.45,a)
+			8:
+				for side in [-1,1]:
+					var laser = mount(orbit,Vector3(0,0,1.34*side))
+					box(laser,Vector3.ZERO,Vector3(.82,.08,.08),bright)
+					box(laser,Vector3.ZERO,Vector3(.68,.1,.04),paint("ffffff",true))
 			7:
 				halo(axis,.12,1.31,.04,bright)
 				halo(axis,-.12,1.31,.04,bright)

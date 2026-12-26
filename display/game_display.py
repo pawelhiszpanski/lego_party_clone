@@ -97,6 +97,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 12:
+                self._draw_battle(state)
             elif phase == 11:
                 self._draw_race(state)
             elif phase == 10:
@@ -172,6 +174,22 @@ class GameDisplay:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
 
+    def _draw_battle(self, state):
+        battle = state['battle']
+        self._arena_r.draw(state)
+        for x, y, radius in battle['cover']:
+            pygame.draw.circle(self.screen, (36, 44, 71), (x, y), radius)
+            pygame.draw.circle(self.screen, (255, 65, 108), (x, y), radius, 4)
+        for p in state['players']:
+            g = battle['guns'][p['id']]
+            if g['beam']:
+                pygame.draw.line(self.screen, PLAYER_RGB[p['color']], g['ray'][:2], g['ray'][2:], 6)
+            if not g['out']:
+                if g['dodge'] or g['shield']:
+                    pygame.draw.circle(self.screen, (90, 234, 255), (p['x'], p['y']), 30, 3)
+                self._player_r.draw_player(p)
+                pygame.draw.rect(self.screen, C['green'], (p['x']-20,p['y']+24,g['hp']*10,5))
+
     def _draw_race(self, state):
         race = state['race']
         knots = list(map(pygame.Vector2, race['track']))
@@ -230,6 +248,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 8:
+            self._draw_battle(state)
         elif last_game == 7:
             self._draw_race(state)
         elif last_game == 6:
