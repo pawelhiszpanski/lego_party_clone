@@ -115,7 +115,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = state.practice ? localize('PRACTICE')+' · '+players.filter(p=>p.ready).length+'/'+players.length : spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY || state.practice ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -154,6 +154,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     const next = match.completed === match.total ? 'Podium' : localize('Next round');
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
+  if (phase === PHASE.PIXEL) return [round,...players.map(p=>p.name+' '+p.score+'/3')].join(' · ');
   if (phase === PHASE.COINS || phase === PHASE.RUSH || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN) {
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
   }
@@ -209,6 +210,30 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillStyle = COLOR_CSS.red;
     ctx.fillRect(772, py1 - 44, 14, 88);
     arenaDot(ctx, bx, by, 10, '#fff6df');
+    return;
+  }
+  if (state.phase === PHASE.PIXEL) {
+    ctx.textAlign='center';
+    ctx.font='bold 21px sans-serif';
+    state.players.forEach((p,i)=>{
+      const x=400+196*(i-(state.players.length-1)/2);
+      const a=state.pixel[p.id], color=COLOR_CSS[p.color];
+      ctx.fillStyle=color;
+      ctx.fillText(p.name,x,539,178);
+      for (let j=0;j<3;j++) arenaDot(ctx,x+(j-1)*25,245,8,j<a.stage?color:'#354576');
+      for (const [mask,y,size] of [[a.target,73,28],[a.board,290,36]]) {
+        for (let k=0;k<25;k++) {
+          const left=x+(k%5-2.5)*size, top=y+Math.floor(k/5)*size;
+          ctx.fillStyle=mask&(1<<k)?color:'#243154';
+          ctx.fillRect(left,top,size-2,size-2);
+          if (y===290 && k===a.cursor) {
+            ctx.lineWidth=4;
+            ctx.strokeStyle='#fff';
+            ctx.strokeRect(left,top,size-2,size-2);
+          }
+        }
+      }
+    });
     return;
   }
   if (state.phase === PHASE.RUN) {

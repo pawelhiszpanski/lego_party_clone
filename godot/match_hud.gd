@@ -241,6 +241,12 @@ func trail_hud():
 	text(hint,800,863,28,ICE)
 
 func arena_hud():
+	if state.last_game==12:
+		header("PIXEL PULSE",tr("3 WZORY"))
+		var hint = tr("Strzałki • ruch     Spacja • maluj lub wymaż") if selected>=0 else tr(Map.RULES[12])
+		if state.phase==4: hint = tr("Wygrywa   •   ")+", ".join(state.result.winners)
+		text(hint,800,863,26,ICE,1480)
+		return
 	if state.last_game==9:
 		trail_hud()
 		return

@@ -99,6 +99,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 16:
+                self._draw_pixel(state)
             elif phase == 15:
                 self._draw_run(state)
             elif phase == 14:
@@ -181,6 +183,23 @@ class GameDisplay:
         elif viewport.width and viewport.height:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
+
+    def _draw_pixel(self, state):
+        self._arena_r.draw(state)
+        for i, p in enumerate(state['players']):
+            x = 400 + 196*i - 98*(len(state['players'])-1)
+            a = state['pixel'][p['id']]
+            color = PLAYER_RGB[p['color']]
+            label = self._fonts.sm.render(p['name'], True, color)
+            self.screen.blit(label, label.get_rect(center=(x, 520)))
+            for j in range(3):
+                pygame.draw.circle(self.screen, color if j < a['stage'] else '#354576', (x+25*(j-1), 245), 8)
+            for key, y, size in [('target', 73, 28), ('board', 290, 36)]:
+                for k in range(25):
+                    cell = pygame.Rect(x+(k%5-2.5)*size, y+k//5*size, size-2, size-2)
+                    pygame.draw.rect(self.screen, color if a[key] & (1<<k) else '#243154', cell)
+                    if key == 'board' and a['cursor'] == k:
+                        pygame.draw.rect(self.screen, C['white'], cell, 3)
 
     def _draw_run(self, state):
         self._arena_r.draw(state)
@@ -313,6 +332,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 12:
+            self._draw_pixel(state)
         elif last_game == 11:
             self._draw_run(state)
         elif last_game == 10:

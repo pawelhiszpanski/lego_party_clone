@@ -8,6 +8,7 @@ var fresh_round
 var controlled = -1
 var held = 0.
 var fuse_seconds = 20
+var pixel_demo
 var run_demo
 var tower_demo
 var trail_demo
@@ -68,6 +69,9 @@ func load_mode(chosen):
 	if chosen==1:
 		pong_demo = preload("res://pong_demo.gd").new()
 		pong_demo.start(state)
+	if chosen==12:
+		pixel_demo = preload("res://pixel_demo.gd").new()
+		pixel_demo.start(state)
 	if chosen==11:
 		run_demo = preload("res://run_demo.gd").new()
 		run_demo.start(state)
@@ -132,6 +136,9 @@ func step(dt,selected):
 		if state.phase==5:
 			if u>0: move_bomb(dt,selected)
 			if u>=fuse_seconds and not state.practice: finish_bomb()
+			return
+		if state.phase==16:
+			if u>0 and pixel_demo.advance(state,u): finish_by_score()
 			return
 		if state.phase==15:
 			if run_demo.advance(state,u,selected): finish_by_score()

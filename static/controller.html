@@ -127,6 +127,13 @@
     </div>
   </div>
 
+  <section id="pixel-controls" hidden>
+    <div id="pixel-pad">
+      <button data-step="U">▲</button><button data-step="L">◀</button>
+      <button data-step="R">▶</button><button data-step="D">▼</button>
+    </div>
+    <button id="paint-cell" data-step="paint">PAINT</button>
+  </section>
   <section id="trail-controls" hidden>
     <button type="button" data-turn="left"><b>↶</b><span></span></button>
     <div><strong id="heading"></strong><small id="pace"></small></div>
@@ -186,7 +193,7 @@ const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e'
 const editor = document.getElementById('figurine');
 const avatarStatus = document.getElementById('avatar-status');
 let avatarKey = '', savedAvatar, draft, colorMask = 0;
-const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12,TRAILS:13,TOWER:14,RUN:15};
+const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12,TRAILS:13,TOWER:14,RUN:15,PIXEL:16};
 const MODE = {PONG:1,BOMB:2,FLOOR:4};
 const ROUND_TABLE_TICK = 100;
 const ROUND_GAIN_TICK = 128;
@@ -195,10 +202,10 @@ const PONG_TEAMS = [
   {name:'Blue', color:'#83bdff'},
   {name:'Red', color:'#ff8074'},
 ];
-const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong','bn-coins','bn-coins','bn-coins'];
-const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails','Tower Trouble','Cosmic Run'];
-const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡','Tower Trouble 🧱','Cosmic Run 🏃'];
-const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86','#c67213','#417502'];
+const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong','bn-coins','bn-coins','bn-coins','bn-coins'];
+const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails','Tower Trouble','Cosmic Run','Pixel Pulse'];
+const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡','Tower Trouble 🧱','Cosmic Run 🏃','Pixel Pulse 💠'];
+const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86','#c67213','#417502','#ad367c'];
 const dash = document.getElementById('dash');
 let fighter;
 
@@ -391,7 +398,7 @@ function vote(opt) {
 let horizontalPad = false, pongOut = false, previousLives = 3;
 function canMove() {
   if (currentPhase === PHASE.PONG && pongOut) return false;
-  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN].includes(currentPhase)
+  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL].includes(currentPhase)
     || (currentPhase === PHASE.SUMO && fighter?.lives && !fighter.out)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
@@ -400,6 +407,13 @@ function press(dir, ev) {
   if (ev) ev.preventDefault();
   if (intervals[dir]) return;
   sendAction(dir);
+  if (currentPhase===PHASE.PIXEL) {
+    intervals[dir]=setTimeout(()=>{
+      sendAction(dir);
+      intervals[dir]=setInterval(()=>sendAction(dir),145);
+    },320);
+    return;
+  }
   intervals[dir] = setInterval(() => sendAction(dir), currentPhase === PHASE.PONG ? 32 : REPEAT);
 }
 // The full width is active. Beyond either end of the marked track, aim at the rail.
@@ -847,6 +861,21 @@ for (const [button,action] of [[fireButton,'grab'],[evade,'dash']]) {
   });
 }
 
+const pixelPanel=document.getElementById('pixel-controls');
+const paintCell=document.getElementById('paint-cell');
+for (const button of pixelPanel.querySelectorAll('button')) {
+  const cmd=button.dataset.step;
+  button.addEventListener('pointerdown',e=>{
+    if (e.button!==0 || currentPhase!==PHASE.PIXEL || !canMove()) return;
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    if (cmd==='paint') sendAction(cmd);
+    else press(cmd,e);
+    vibrate(cmd==='paint'?18:7);
+  });
+  for (const evt of ['pointerup','pointercancel','lostpointercapture'])
+    button.addEventListener(evt,()=>release(cmd));
+}
 const practiceReady=document.getElementById('practice-ready');
 practiceReady.addEventListener('click',()=>{
   if (!practiceReady.hidden && !practiceReady.disabled) {
@@ -902,10 +931,11 @@ function updateUI(state) {
     if (currentPhase===PHASE.RACE) releaseDrive();
     charged = false;
     currentPhase = phase;
+    pixelPanel.hidden=phase!==PHASE.PIXEL;
     cockpit.hidden=phase!==PHASE.RACE;
     trailPanel.hidden=phase!==PHASE.TRAILS;
     rider=null;
-    document.getElementById('score-icon').textContent = phase === PHASE.RUN ? '🏁' : phase === PHASE.TOWER ? '🧱' : phase === PHASE.RUSH ? '🎨' : '🪙';
+    document.getElementById('score-icon').textContent = phase === PHASE.PIXEL ? '💠' : phase === PHASE.RUN ? '🏁' : phase === PHASE.TOWER ? '🧱' : phase === PHASE.RUSH ? '🎨' : '🪙';
     document.getElementById('score-icon').hidden = phase === PHASE.SUMO || phase === PHASE.BLASTER;
     document.getElementById('panel-joystick').classList.toggle('battle',phase===PHASE.BLASTER);
     document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN);
@@ -913,6 +943,15 @@ function updateUI(state) {
     dash.setAttribute('aria-label',phase===PHASE.RUN ? wording('Jump','Skok') : 'Dash');
     document.getElementById('panel-joystick').classList.toggle('tower', phase === PHASE.TOWER);
     showPanel(phase);
+  }
+  if (phase===PHASE.PIXEL && me) {
+    const a=state.pixel[myId];
+    const filled=!!(a.board & (1<<a.cursor));
+    paintCell.textContent=filled ? wording('ERASE','WYMAŻ') : wording('PAINT','MALUJ');
+    pixelPanel.style.setProperty('--ink',COLOR_CSS[me.color]);
+    pixelPanel.classList.toggle('filled',filled);
+    document.getElementById('disp-score').textContent=a.stage+'/3';
+    pixelPanel.inert=!!startingIn;
   }
   const sprinter=state.run?.runners[myId];
   if (phase===PHASE.RUN && me && sprinter) {
@@ -1038,6 +1077,7 @@ function updateUI(state) {
     wording('Practice · Tap READY to start','Trening · Kliknij GOTOWY, aby zacząć');
   else if (phase === PHASE.PONG) bot.textContent = pg.sides?.length > 2
     ? wording('3 lives · Last player standing wins','3 życia · Wygrywa ostatni gracz') : localize('First to 3 points');
+  else if (phase===PHASE.PIXEL) bot.textContent=wording('Copy the top pattern · Hold an arrow to repeat','Odtwórz górny wzór · Przytrzymaj strzałkę, by iść dalej');
   else if (phase===PHASE.RUN && sprinter) bot.textContent = state.time_left+' s · '+(
     sprinter.stun ? wording('Hit!','Trafienie!') : sprinter.boost ? 'TURBO!' :
     wording('Auto-run · Steer ↑ ↓ and jump','Bieg automatyczny · Steruj ↑ ↓ i skacz'));
@@ -1161,6 +1201,11 @@ function setRoomStatus(txt, type) {
 const KMAP = { ArrowUp:'U', ArrowDown:'D', ArrowLeft:'L', ArrowRight:'R' };
 document.addEventListener('keydown', e => {
   if (activity) return;
+  if (currentPhase===PHASE.PIXEL && e.code==='Space') {
+    e.preventDefault();
+    if (!e.repeat) sendAction('paint');
+    return;
+  }
   const d = KMAP[e.key];
   if (d) press(d, e);
 });

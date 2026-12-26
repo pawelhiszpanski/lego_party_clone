@@ -179,6 +179,22 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
+	demo.state.choices = [12,9,7,3]
+	key(KEY_A)
+	key(KEY_SPACE)
+	await check_preview(game.pixel,"pixel")
+	demo.elapsed = 3.
+	for i in 45: demo.advance(.11,game.selected)
+	await snap("pixel-pulse")
+	for i in 260:
+		if demo.state.phase==4: break
+		demo.advance(.31,game.selected)
+	if demo.state.phase!=4 or demo.state.result.winners.is_empty():
+		push_error("Pixel Pulse result missing")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
 	demo.state.choices = [11,9,7,3]
 	key(KEY_A)
 	key(KEY_SPACE)

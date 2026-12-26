@@ -1,6 +1,9 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Odtwórz 3 wzory jako pierwszy. Strzałki przesuwają kursor, przycisk maluje lub wymazuje pole.": "Be first to copy 3 patterns. Use arrows to move and tap to paint or erase.",
+	"Strzałki • ruch     Spacja • maluj lub wymaż": "Arrows • move     Space • paint or erase",
+	"3 WZORY": "3 PATTERNS",
 	"R • Gotowość": "R • Ready",
 	"Poruszaj się joystickiem i zbieraj monety. Wygrywa gracz z największą liczbą monet.": "Use the joystick to collect coins. Whoever collects the most wins.",
 	"Zamaluj jak najwięcej pól swoim kolorem. Przejmuj też pola rywali!": "Paint as many tiles as you can. Steal tiles from your rivals!",
