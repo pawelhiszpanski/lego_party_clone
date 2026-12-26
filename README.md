@@ -72,6 +72,10 @@ To run the components separately, build with `make`, then run `python3 bridge.py
 3. Pick a unique name and tap **Join Game**. Use **Edit astronaut** to choose a suit color and facial expression, then tap **Save**.
 4. The first player is the host and chooses **3, 5, or 8 rounds**. The default is 5. The match starts when at least two players are connected and everyone is ready.
 
+Keep the phone upright to join and customize your astronaut. Turn it sideways when voting starts. If auto-rotation is locked, tap **Rotation locked? Rotate controls** and hold the phone with its top edge on the left. The controller stays in landscape through practice, play and the podium. It returns to the lobby layout automatically.
+
+[Movement controls](screenshots/controller/realjoy.png) are on the left and actions are on the right. In Coins, Hot Potato, Falling Floor and Color Rush, either stick moves your astronaut. Buttons use your astronaut’s color, and supported phones give short vibration feedback.
+
 On the join screen, **Watch** opens a spectator view with the room PIN. After each vote, everyone can [practice the selected game](screenshots/match/practice.png) together using the regular controls. Practice has no time limit or match points. Tap **Ready** on your phone when comfortable. You can keep playing or tap again to cancel. Once everyone is ready, the arena expands and the scored round starts from scratch after a three-second countdown.
 
 ### If the phone cannot connect

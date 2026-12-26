@@ -29,6 +29,10 @@
   <div id="room-availability" hidden></div>
 </div>
 
+<aside id="rotate-prompt" hidden>
+  <div class="turn-phone" aria-hidden="true"><i></i></div>
+  <h2></h2><p></p><button class="btn btn-next" type="button"></button>
+</aside>
 <div id="screen-game" class="screen">
 
   <div class="player-bar">
@@ -36,8 +40,8 @@
     <span class="pname" id="disp-name">Player</span>
     <span id="score-icon" style="font-size:1rem">🪙</span>
     <span class="pscore" id="disp-score">0</span>
-    <button id="practice-ready" type="button" aria-pressed="false" hidden></button>
   </div>
+  <button id="practice-ready" type="button" aria-pressed="false" hidden></button>
 
   <div class="banner bn-lobby" id="phase-banner">⏳ Lobby…</div>
   <div id="match-round" class="match-round" hidden></div>
@@ -91,17 +95,19 @@
   </div>
 
   <div id="panel-joystick">
-    <div class="joy-label">DRAG TO MOVE</div>
-    <div id="joy-outer">
-      <div id="joy-knob" class="idle"></div>
+
+    <div id="joy-outer" class="stick">
+      <div id="joy-knob" class="knob idle"></div>
     </div>
+    <div class="stick-guide"><div id="joy-dir" aria-hidden="true">●</div><small id="stick-help"></small></div>
+    <div id="joy-right" class="stick"><div class="knob idle"></div></div>
     <div id="blaster-actions">
       <button id="evade" type="button">DODGE</button>
       <button id="fire" type="button">FIRE</button>
     </div>
     <div id="power-rail" hidden><i></i><b></b></div>
     <button id="dash" type="button" aria-label="Dash">DASH</button>
-    <div class="joy-dir-indicator" id="joy-dir">●</div>
+
   </div>
 
   <div id="panel-dpad">
@@ -246,6 +252,7 @@ function disconnect(socket) {
   stopJoystick();
   if (editor.open) editor.close();
   currentPhase = null;
+  layoutController();
   avatarKey = '';
   setJoinPending(Boolean(resumeToken));
   document.getElementById('screen-game').classList.remove('active');
@@ -395,7 +402,7 @@ async function refreshRoomAvailability() {
   }
 }
 function vote(opt) {
-  if (currentPhase === PHASE.VOTING) send(`VOTE:${opt}`);
+  if (currentPhase === PHASE.VOTING) { send(`VOTE:${opt}`); vibrate(12); }
 }
 
 let horizontalPad = false, pongOut = false, previousLives = 3;
@@ -429,9 +436,35 @@ function flushPaddle() {
   sendAction('pad=' + targetY);
   lastY = targetY;
 }
+const gameScreen=document.getElementById('screen-game');
+const turnPrompt=document.getElementById('rotate-prompt');
+const portrait=matchMedia('(orientation:portrait)');
+let manualRotation=false;
+function layoutController() {
+  const match=currentPhase!==null && currentPhase!==PHASE.LOBBY;
+  if (!match || !portrait.matches) manualRotation=false;
+  gameScreen.classList.toggle('gamepad',match);
+  gameScreen.classList.toggle('sideways',manualRotation);
+  turnPrompt.hidden=!(match && portrait.matches && !manualRotation);
+  gameScreen.inert=!turnPrompt.hidden;
+  if (!turnPrompt.hidden) {
+    turnPrompt.querySelector('h2').textContent=wording('Turn your phone','Obróć telefon');
+    turnPrompt.querySelector('p').textContent=wording('Play in landscape with both thumbs.','Trzymaj telefon poziomo i graj obiema rękami.');
+    turnPrompt.querySelector('button').textContent=wording('Rotation locked? Rotate controls','Blokada obrotu? Obróć kontroler');
+  }
+}
+turnPrompt.querySelector('button').onclick=()=>{ manualRotation=true; layoutController(); };
+portrait.addEventListener('change',()=>{ releaseControls(); layoutController(); });
+
+// In manual landscape, screen Y is the controller's X and screen X runs backwards.
+function localTouch(el,e) {
+  const r=el.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+  return manualRotation ? {x:y,y:1-x,width:r.height} : {x,y,width:r.width};
+}
 function aimPaddle(ev) {
-  const box = padAxis.getBoundingClientRect();
-  const progress = horizontalPad ? (ev.clientX-box.left)/box.width : (ev.clientY-box.top)/box.height;
+  const point=localTouch(padAxis,ev);
+  const progress=horizontalPad ? point.x : point.y;
   const fraction = Math.max(0, Math.min(1, progress));
   targetY = Math.round(44 + 512*fraction);
   paddle.style.setProperty('--target', (fraction*100)+'%');
@@ -444,9 +477,10 @@ function resetPaddle() {
   paddle.classList.remove('aiming');
 }
 paddle.addEventListener('pointerdown', ev => {
-  if (pongOut || padPointer !== null || ev.button !== 0 || currentPhase !== PHASE.PONG) return;
+  if (pongOut || padPointer !== null || ev.button !== 0 || currentPhase !== PHASE.PONG || !canMove()) return;
   ev.preventDefault();
   padPointer = ev.pointerId;
+  vibrate(8);
   paddle.setPointerCapture(padPointer);
   paddle.classList.add('aiming');
   aimPaddle(ev);
@@ -495,6 +529,7 @@ fireButton.addEventListener('pointerdown',e=>{
   fireId=e.pointerId;
   fireButton.setPointerCapture(fireId);
   fireButton.classList.add('firing');
+  vibrate(12);
   sendAction('fire');
   fireLoop=setInterval(()=>sendAction('fire'),65);
 });
@@ -508,8 +543,8 @@ evade.addEventListener('pointerdown',e=>{
   }
 });
 const stopJoystick = (function setupJoystick() {
-  const outer = document.getElementById('joy-outer');
-  const knob  = document.getElementById('joy-knob');
+  const sticks=document.querySelectorAll('#panel-joystick .stick');
+  let outer=sticks[0], knob=outer.firstElementChild;
   const dirEl = document.getElementById('joy-dir');
 
   let active   = false;
@@ -520,13 +555,9 @@ const stopJoystick = (function setupJoystick() {
   const MAX_R = 0.22;
 
   function getPos(ev) {
-    const t = ev;
-    const r   = outer.getBoundingClientRect();
-    const cx  = r.left + r.width  / 2;
-    const cy  = r.top  + r.height / 2;
-    let dx    = t.clientX - cx;
-    let dy    = t.clientY - cy;
-    const rad = r.width / 2;
+    const point=localTouch(outer,ev);
+    const rad=point.width/2;
+    let dx=(point.x-.5)*point.width, dy=(point.y-.5)*point.width;
     if (currentPhase===PHASE.RUN) dx=0;
     const dist = Math.hypot(dx, dy);
     if (dist > rad) { dx *= rad / dist; dy *= rad / dist; }
@@ -576,6 +607,8 @@ const stopJoystick = (function setupJoystick() {
   let pointer = null;
   function startJoy(ev) {
     if (active || ev.button !== 0 || !canMove()) return;
+    outer=ev.currentTarget;
+    knob=outer.firstElementChild;
     pointer = ev.pointerId;
     outer.setPointerCapture(pointer);
     ev.preventDefault(); active = true;
@@ -600,9 +633,11 @@ const stopJoystick = (function setupJoystick() {
     active = false; clearInterval(joyTimer); resetKnob();
   }
 
-  outer.addEventListener('pointerdown', startJoy);
-  outer.addEventListener('pointermove', moveJoy);
-  for (const event of ['pointerup','pointercancel','lostpointercapture']) outer.addEventListener(event,endJoy);
+  for (const stick of sticks) {
+    stick.addEventListener('pointerdown',startJoy);
+    stick.addEventListener('pointermove',moveJoy);
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) stick.addEventListener(event,endJoy);
+  }
   dash.addEventListener('pointerdown', ev => {
     ev.preventDefault();
     if (currentPhase===PHASE.ICE && canMove() && !dash.disabled) {
@@ -651,7 +686,7 @@ function showStandings(standings, ticks) {
   if (key === standingsKey) return;
   standingsKey = key;
   const list = document.getElementById('match-standings');
-  const motion = ticks !== undefined && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = !manualRotation && ticks !== undefined && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const oldRows = new Map(Array.from(list.children, row => [row.dataset.player, {
     y: row.getBoundingClientRect().top, gained: Boolean(row.querySelector('.round-gain')),
   }]));
@@ -758,8 +793,7 @@ function syncDrive() {
   if (steeringId!==null || driftId!==null) driveTimer=setInterval(driveNow,40);
 }
 function aimWheel(e) {
-  const box=wheel.getBoundingClientRect();
-  const x=(e.clientX-box.left)/box.width*2-1;
+  const x=localTouch(wheel,e).x*2-1;
   steering=Math.sign(x)*Math.min(1,Math.max(0,(Math.abs(x)-.08)/.59));
   wheel.style.setProperty('--pos',(50+steering*36)+'%');
 }
@@ -775,11 +809,11 @@ function releaseDrive(id) {
 for (const el of [wheel,driftButton]) {
   el.addEventListener('pointerdown',e=>{
     if (e.button!==0 || currentPhase!==PHASE.RACE) return;
-    if ((el===wheel?steeringId:driftId)!==null) return;
+    if (!canMove() || (el===wheel?steeringId:driftId)!==null) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
     if (el===wheel) {steeringId=e.pointerId; aimWheel(e);}
-    else {driftId=e.pointerId; el.classList.add('held');}
+    else {driftId=e.pointerId; el.classList.add('held'); vibrate(12);}
     syncDrive();
   });
   for (const event of ['pointerup','pointercancel','lostpointercapture']) {
@@ -833,8 +867,6 @@ function renderRace(car,race) {
     car.shield ? wording('Shield','Tarcza')+' · '+(Math.ceil(car.shield/6)/10).toFixed(1)+' s' :
     blocked ? wording('No target ahead','Brak celu z przodu') :
     item ? wording('Tap to use','Dotknij, aby użyć')+' · '+wording(en,pl) :
-    matchMedia('(orientation:portrait)').matches ?
-    wording('Rotate your phone for two-thumb steering','Obróć telefon poziomo, żeby sterować dwoma kciukami') :
     wording('Auto throttle · Hold drift in turns, then release','Gaz automatyczny · Trzymaj drift w zakręcie i puść');
 }
 
@@ -931,6 +963,10 @@ function updateUI(state) {
   if (me) {
     if (phase !== PHASE.SUMO) document.getElementById('disp-score').textContent = me.score;
     updateAvatar(me, state.reserved_colors ?? 0);
+    if(gameScreen.dataset.color!==me.color) {
+      gameScreen.dataset.color=me.color;
+      gameScreen.style.setProperty('--accent',COLOR_CSS[me.color] || '#83f6ff');
+    }
   }
 
   if (phase !== currentPhase) {
@@ -940,6 +976,11 @@ function updateUI(state) {
     if (currentPhase===PHASE.RACE) releaseDrive();
     charged = false;
     currentPhase = phase;
+    gameScreen.dataset.phase=phase;
+    if (phase===PHASE.PODIUM || phase===PHASE.LOBBY) {
+      document.getElementById(phase===PHASE.PODIUM?'panel-results':'panel-lobby').append(document.getElementById('player-card'));
+    }
+    layoutController();
     pixelPanel.hidden=phase!==PHASE.PIXEL;
     cockpit.hidden=phase!==PHASE.RACE;
     trailPanel.hidden=phase!==PHASE.TRAILS;
@@ -949,10 +990,10 @@ function updateUI(state) {
     document.getElementById('panel-joystick').classList.toggle('battle',phase===PHASE.BLASTER);
     document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN || phase === PHASE.ICE);
     rail.hidden=phase!==PHASE.ICE;
-    document.getElementById('panel-joystick').classList.toggle('icy',phase===PHASE.ICE);
     document.getElementById('panel-joystick').classList.toggle('running',phase===PHASE.RUN);
     dash.setAttribute('aria-label',phase===PHASE.RUN ? wording('Jump','Skok') : 'Dash');
     document.getElementById('panel-joystick').classList.toggle('tower', phase === PHASE.TOWER);
+    document.getElementById('stick-help').textContent=wording('Use either stick','Wybierz joystick');
     showPanel(phase);
   }
   iceState=state.ice;
@@ -1097,8 +1138,7 @@ function updateUI(state) {
   bot.classList.toggle('is-result', Boolean(startingIn) || phase === PHASE.ENDED || phase === PHASE.PODIUM);
   if (practicing) bot.textContent=me?.ready ? wording('✓ Ready · Tap again to cancel','✓ Gotowy · Dotknij ponownie, aby cofnąć') :
     wording('Practice · Tap READY to start','Trening · Kliknij GOTOWY, aby zacząć');
-  else if (phase === PHASE.PONG) bot.textContent = pg.sides?.length > 2
-    ? wording('3 lives · Last player standing wins','3 życia · Wygrywa ostatni gracz') : localize('First to 3 points');
+  else if (phase === PHASE.PONG) bot.textContent=document.querySelector('.pong-hint').textContent;
   else if (phase===PHASE.ICE) bot.textContent=wording('Slide ','Ślizg ')+iceState.turn+'/3 · '+
     (iceState.mode===2?wording('Landing','Lądowanie'):iceState.mode===1?wording('Sliding','Ślizg'):
      iceState.skaters[myId]?.locked?wording('Waiting for others','Czekamy na innych'):wording('Aim and lock power','Wyceluj i zablokuj moc'));
@@ -1153,6 +1193,15 @@ function updateUI(state) {
       : isHost ? localize('Play again marks you ready') : localize('Host chooses the rematch');
     bot.textContent = wording(`${action} · Lobby in ${seconds}s`, `${action} · Lobby za ${seconds} s`);
   } else bot.textContent = '';
+
+  if (phase===PHASE.RACE) {
+    const tip=document.getElementById('drive-tip');
+    bot.textContent=tip.textContent;
+    bot.classList.toggle('danger',tip.classList.contains('danger'));
+  } else bot.classList.remove('danger');
+  if (phase===PHASE.VOTING) bot.textContent=wording('Tap a game to vote or change your pick','Dotknij gry, aby zagłosować lub zmienić wybór');
+  if (phase===PHASE.BOMB && !startingIn && !practicing) bot.textContent=wording('Move close to pass the bomb','Podejdź do rywala, aby przekazać bombę');
+  if (phase===PHASE.ENDED && !countdown.hidden) bot.textContent += ' · '+countdown.textContent;
 
   // ── haptic vibration ────────────────────────────────────────────────────
   const bomb = state.bomb ?? {};

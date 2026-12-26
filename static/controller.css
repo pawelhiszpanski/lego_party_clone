@@ -136,21 +136,19 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 .vcnt { border-radius:20px; background:#050b286e; padding:2px 14px }
 .vote-btn.selected { border-color:var(--mint); box-shadow:inset 0 0 0 2px var(--mint) }
 #panel-joystick,#panel-dpad { flex:1; justify-content:center; user-select:none; -webkit-user-select:none }
-.joy-label { color:var(--muted); letter-spacing:.18em; font-size:.84rem }
-#joy-outer {
+.stick {
   width:min(80vw,49dvh,330px); aspect-ratio:1; position:relative; border-radius:50%; touch-action:none;
   background:radial-gradient(circle,#172e5a 34%,#09112c 35% 58%,transparent 59%),
     repeating-conic-gradient(#63b7f1 0deg 1deg,#101d40 1deg 10deg);
   border:3px solid #519fdb; box-shadow:0 0 32px #1979ff59,inset 0 0 0 8px #111f42;
 }
-#joy-knob {
+.knob {
   position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none;
   border-radius:50%; width:40%; aspect-ratio:1; border:3px solid #bdfaff;
   background:radial-gradient(circle at 35% 20%,#fff,#59e9ff 22%,#2274cc 67%,#142f74);
   box-shadow:0 7px 0 #0c225c,0 12px 25px #000b;
 }
-#joy-knob.idle { transition:top .13s,left .13s }
-.joy-dir-indicator { color:var(--ice); font-size:1.6rem }
+.knob.idle { transition:top .13s,left .13s }
 .pong-score-bar { justify-content:space-around }
 .team-score,#match-standings,#spectator-standings { display:grid; gap:8px }
 #panel-results.final #match-standings li[data-rank="1"] {
@@ -225,22 +223,12 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 }
 #pixel-controls.filled #paint-cell { background:#151f44; color:white; border-color:var(--ink) }
 #pixel-controls button:active { transform:translateY(3px); filter:brightness(1.3) }
-@media (orientation:landscape) and (max-height:520px) {
-  #screen-game.active:has(#pixel-controls:not([hidden])) { gap:3px; padding-block:5px; max-width:860px; width:100% }
-  #screen-game:has(#pixel-controls:not([hidden])) #match-round { display:none }
-}
 #practice-ready:not([hidden]) {
   display:block; min-height:44px; margin-left:auto; padding:6px 14px; touch-action:manipulation;
   border:2px solid #affaff; border-radius:14px; background:#68eaff; color:#091732;
   font:inherit; font-size:clamp(13px,3.8vw,18px); font-weight:900; white-space:nowrap;
 }
 #practice-ready[aria-pressed="true"] { background:#65ffae; border-color:#c5ffde }
-#screen-game.practicing:has(#cockpit:not([hidden])) .player-bar { width:auto; padding:0; z-index:2 }
-#screen-game.practicing:has(#cockpit:not([hidden])) .player-bar :is(.avatar,.pname) { display:none }
-@media (orientation:landscape) and (max-height:520px) {
-  #screen-game.practicing .player-bar { padding-block:2px }
-  #screen-game.practicing #practice-ready { min-height:40px; font-size:15px }
-}
 .bottom:empty { display:none }
 @media (max-height:690px) {
   .screen,#panel-lobby,#panel-vote,#panel-dpad { gap:7px }
@@ -248,16 +236,6 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
   .btn,.player-bar,.pin-badge,#crew,.vote-btn { padding-block:7px }
   li { min-height:28px }
   .planet { width:56px }
-}
-@media (orientation:landscape) and (max-height:520px) {
-  #screen-game.active:has(#panel-joystick[style*="flex"],#panel-dpad[style*="flex"]) {
-    display:grid; grid-template-columns:1fr 1.2fr; max-width:800px; align-content:center;
-  }
-  #panel-joystick,#panel-dpad { grid-column:2; grid-row:1/5 }
-  #joy-outer { width:min(40vw,70dvh) }
-  #panel-dpad { height:calc(100dvh - 24px) }
-  #pong-touch { min-height:110px }
-  .pong-hint { display:none }
 }
 #dash,#blaster-actions,.sumo:is(.battle,.tower) #dash { display:none }
 :is(.battle,.tower) #blaster-actions { display:flex; flex-direction:column; align-items:center; gap:16px }
@@ -270,36 +248,24 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
   aspect-ratio:1; border-radius:50%; border-color:#ffabbe;
   background:radial-gradient(circle at 50% 25%,#ff715d,#ba104b 72%)
 }
-#blaster-actions #fire.locked { box-shadow:0 0 0 5px #ffe875,0 0 26px #ff5b56 }
 #blaster-actions .firing { transform:scale(.94) }
-@media (orientation:landscape) {
-  :is(.battle,.tower) #blaster-actions { flex-direction:row; gap:4vw }
-  #blaster-actions #evade { width:min(17vw,124px); min-height:76px }
-  #blaster-actions #fire { width:min(24vw,39dvh,180px) }
-}
 #panel-joystick.sumo { flex-direction:row; justify-content:space-around; gap:4vw; touch-action:none }
-.sumo .joy-label,.sumo #joy-dir { display:none }
-.sumo #joy-outer { width:min(49vw,44dvh,214px); flex-shrink:0 }
 .sumo #dash {
   display:block; width:min(32vw,32dvh,140px); aspect-ratio:1; padding:0;
   touch-action:none; border-radius:50%; font-weight:900; font-size:clamp(17px,5vw,25px);
   border:3px solid #ffdb9d; box-shadow:0 6px #86264c,0 0 24px #fa623953;
   background:radial-gradient(circle at 50% 32%,#ffb742,#e54030 63%,#9f1949);
 }
-.running #joy-outer::before,.running #joy-outer::after {
+.running .stick::before,.running .stick::after {
   position:absolute; left:50%; transform:translateX(-50%); color:#a4ff33;
   font-size:clamp(20px,6vw,32px); pointer-events:none; line-height:1;
 }
-.running #joy-outer::before { content:"▲"; top:6% }
-.running #joy-outer::after { content:"▼"; bottom:6% }
+.running .stick::before { content:"▲"; top:6% }
+.running .stick::after { content:"▼"; bottom:6% }
 .running #dash:enabled {
   background:radial-gradient(circle at 50% 32%,#d7ff71,#81d528 65%,#288643);
   border-color:#efffc6; color:#102442; box-shadow:0 6px #196948,0 0 24px #a4ff3350;
 }
-#panel-joystick.icy { gap:3vw; padding-inline:1vw }
-#panel-joystick.icy #joy-outer { width:min(42vw,44dvh,218px) }
-#panel-joystick.icy #dash { width:min(31vw,36dvh,164px); font-size:clamp(15px,4vw,25px) }
-#panel-joystick.icy #dash:enabled { background:radial-gradient(circle at 50% 28%,#57e5ff,#176ac8 62%,#122968); border-color:#c3ffff; box-shadow:0 6px #18376d,0 0 24px #62dfff70 }
 #power-rail { position:relative; flex:none; height:min(38dvh,224px); width:18px; border:2px solid #defaff; border-radius:12px; background:linear-gradient(#ffbd38,#4afae2 36%,#2b65cd) }
 #power-rail i { position:absolute; bottom:var(--power); left:50%; transform:translate(-50%,50%); width:42px; height:7px; background:white; border-radius:5px; box-shadow:0 0 7px #122040 }
 #power-rail b { position:absolute; left:50%; transform:translateX(-50%); bottom:-30px; color:#affaff; font-size:16px }
@@ -309,19 +275,6 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
   opacity:1; border-color:#52638b; box-shadow:none;
   background:radial-gradient(closest-side,#142445 87%,transparent 89%),conic-gradient(#63edff var(--ready),#33456f 0);
 }
-@media (orientation:landscape) and (max-height:520px) {
-  #screen-game.active:has(#panel-joystick.sumo) { display:flex; gap:4px; padding-block:6px; max-width:860px; width:100% }
-  #panel-joystick.sumo { justify-content:space-between; padding-inline:6vw }
-  .sumo #joy-outer { width:min(32vw,48dvh) }
-  .sumo #dash { width:min(25vw,37dvh) }
-}
-#screen-game.active:has(#cockpit:not([hidden])) {
-  width:100%; max-width:1100px; gap:4px; padding:8px max(5vw,env(safe-area-inset-left),env(safe-area-inset-right));
-  touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
-}
-#screen-game:has(#cockpit:not([hidden])) :is(#match-round,#game-bottom,#disp-score,#score-icon) { display:none }
-#screen-game:has(#cockpit:not([hidden])) .player-bar { position:absolute; top:10px; left:5vw; width:24vw; max-width:180px; padding:4px 8px }
-#screen-game:has(#cockpit:not([hidden])) .avatar { font-size:28px }
 #cockpit:not([hidden]) { display:flex; flex:1; flex-direction:column; width:100%; align-items:center }
 #race-stats { white-space:pre; color:#c2ff52; font-size:clamp(18px,6dvh,28px); font-weight:900; font-style:italic }
 .wheel-row { display:flex; width:100%; flex:1; align-items:center; justify-content:space-between; padding-inline:1vw 2vw }
@@ -351,14 +304,6 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 #drive-tip.danger { color:#ffb293; font-weight:900 }
 #drift.held { transform:translateY(5px); box-shadow:0 0 24px #ff8a30 }
 #drive-tip { color:var(--muted); font-size:clamp(12px,4dvh,17px); padding-bottom:env(safe-area-inset-bottom) }
-@media (orientation:portrait) {
-  #screen-game:has(#cockpit:not([hidden])) .player-bar { position:static; width:100% }
-  .wheel-row { padding:0 }
-  #steering { width:52vw; height:26vw }
-  .wheel-row { position:relative }
-  #race-item { position:absolute; right:3vw; bottom:calc(50% + 20vw); width:25vw }
-  #drift { width:31vw; font-size:4vw }
-}
 #screen-game:has(#trail-controls:not([hidden])) :is(#disp-score,#score-icon) { display:none }
 #trail-controls:not([hidden]) {
   flex:1; display:grid; grid-template-columns:1fr 18% 1fr; align-items:center;
@@ -374,11 +319,128 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 #trail-controls button:active { transform:scale(.96); background:#29497b }
 #trail-controls strong { color:var(--bike); font:800 clamp(32px,8vw,60px)/1 system-ui }
 #trail-controls small { display:block; font-size:1rem }
-@media (orientation:landscape) {
-  #screen-game.active:has(#trail-controls:not([hidden])) {
-    width:min(100%,950px); gap:5px; padding:8px max(5vw,env(safe-area-inset-left),env(safe-area-inset-right));
-  }
-  #screen-game:has(#trail-controls:not([hidden])) #match-round { display:none }
-  #trail-controls button { min-height:min(50dvh,260px) }
+/* The play surface has one coordinate system, including on rotation-locked phones. */
+body:has(.gamepad.active) { overflow:hidden; overscroll-behavior:none }
+#rotate-prompt:not([hidden]) {
+  position:fixed; inset:0; z-index:5; display:grid; justify-items:center; align-content:center;
+  text-align:center; gap:16px; padding:24px; background:radial-gradient(ellipse at top,#273970,#080d29 72%);
+}
+#rotate-prompt h2 { font-size:clamp(24px,6vw,36px) }
+#rotate-prompt p { max-width:270px; color:var(--muted) }
+#rotate-prompt button { margin-top:20px; max-width:330px; font-size:16px }
+.turn-phone {
+  width:62px; height:108px; border:5px solid var(--ice); border-radius:15px; position:relative;
+  margin-bottom:16px; box-shadow:0 0 42px #28cffa44,inset 0 0 30px #28cffa33;
+  transform:rotate(90deg); animation:turn 2.4s ease-in-out infinite;
+}
+.turn-phone::after { content:""; position:absolute; width:45%; left:27%; height:4px; background:white; bottom:6px; border-radius:9px }
+.turn-phone i { position:absolute; inset:32% 16%; border-radius:50%; background:var(--gold); box-shadow:0 0 20px #ffc25955 }
+@keyframes turn { 0%,15% { transform:rotate(0) } 60%,100% { transform:rotate(90deg) } }
+@media (prefers-reduced-motion:reduce) { .turn-phone { animation:none } }
+#screen-game.active.gamepad {
+  --side:max(2.8vw,env(safe-area-inset-left),env(safe-area-inset-right));
+  --trim:color-mix(in srgb,var(--accent) 45%,#202e5b);
+  position:fixed; inset:0; width:100%; height:100dvh; min-height:0;
+  display:grid; grid-template-columns:29% 42% 29%; grid-template-rows:clamp(46px,15dvmin,72px) minmax(0,1fr) clamp(28px,10dvmin,54px);
+  gap:0; padding:max(5px,env(safe-area-inset-top)) var(--side) max(4px,env(safe-area-inset-bottom));
+  container-type:size; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none;
+  background:radial-gradient(ellipse at 5% 48%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 55%);
+}
+#screen-game.active.gamepad.sideways {
+  width:100dvh; height:100dvw; inset:0 auto auto 100%; transform-origin:0 0; transform:rotate(90deg);
+  padding:6px max(3dvh,env(safe-area-inset-top),env(safe-area-inset-bottom));
+}
+.gamepad[inert] { visibility:hidden }
+.gamepad .player-bar {
+  grid-area:1/1; padding:4px 9px; gap:6px; border-radius:50px; border-color:var(--trim);
+  background:linear-gradient(100deg,var(--trim),#0d1536 65%); max-width:330px; height:90%;
+}
+.gamepad #color-dot { font-size:clamp(24px,9cqh,46px) }
+.gamepad .pname { font-size:clamp(13px,4.6cqh,21px) }
+.gamepad .pscore { flex:none; font-size:clamp(13px,4.6cqh,21px); white-space:nowrap; color:var(--accent) }
+.gamepad #phase-banner { grid-area:1/2; color:white; font-size:clamp(14px,min(3.2cqw,5.6cqh),30px); line-height:1.08; font-weight:900; padding-inline:5px }
+.gamepad #phase-banner.has-bomb { font-size:clamp(12px,4.1cqh,21px); padding:4px }
+.gamepad :is(#match-round,#practice-ready) { grid-area:1/3; justify-self:end; font-size:clamp(12px,min(2.45cqw,4.5cqh),20px) }
+.gamepad #match-round { color:#d5e5ff; font-variant-numeric:tabular-nums }
+.gamepad #practice-ready { min-height:40px; padding:5px 13px; border-radius:50px }
+.gamepad #game-bottom {
+  grid-area:3/1/4/-1; align-self:center; font-size:clamp(12px,min(2.5cqw,4.4cqh),20px);
+  color:#d6e5ff; line-height:1.1; font-weight:650;
+}
+.gamepad #game-bottom.danger { color:#ff967a }
+.gamepad :is(#panel-vote,#panel-joystick,#panel-results,#panel-dpad,#trail-controls,#cockpit,#pixel-controls) {
+  grid-area:2/1/3/-1; height:100%; min-height:0; min-width:0; align-self:center;
+}
+.gamepad:is([data-phase="1"],[data-phase="3"],[data-phase="4"],[data-phase="5"],[data-phase="6"],[data-phase="7"],[data-phase="8"],[data-phase="11"]) :is(#score-icon,#disp-score),
+.gamepad:is([data-phase="12"],[data-phase="9"]) #score-icon { display:none }
+.gamepad[data-phase="12"] .pscore { font-size:clamp(11px,2.1cqw,17px) }
+.gamepad #panel-joystick,.gamepad #pixel-controls:not([hidden]) {
+  flex-direction:row; justify-content:space-between; padding-inline:clamp(6px,5cqw,90px); gap:2cqw;
+}
+.gamepad #panel-joystick .stick {
+  width:min(32cqw,54cqh,320px); flex:none; border-color:var(--accent);
+  background:radial-gradient(circle,#172e5a 34%,#09112c 35% 58%,transparent 59%),
+    repeating-conic-gradient(var(--accent) 0deg 1deg,#101d40 1deg 10deg);
+  box-shadow:0 0 32px var(--trim),inset 0 0 0 7px #101939;
+}
+.gamepad .knob { border-color:white; background:radial-gradient(circle at 35% 20%,white,var(--accent) 27%,var(--trim) 78%) }
+.gamepad #joy-dir { font:900 clamp(28px,9cqh,56px)/1 system-ui; color:var(--accent); text-shadow:0 0 18px var(--accent) }
+.sumo :is(#joy-right,.stick-guide) { display:none }
+.stick-guide { display:grid; justify-items:center; gap:3cqh; color:var(--muted) }
+.stick-guide small { font-size:clamp(11px,3.8cqh,17px) }
+.stick-guide #joy-dir {
+  display:grid; place-items:center; width:clamp(40px,16cqh,80px); aspect-ratio:1;
+  background:#101e42; border:1px solid var(--trim); border-radius:50%;
+}
+.gamepad #panel-joystick #dash,.gamepad #blaster-actions #fire,.gamepad #pixel-controls #paint-cell {
+  width:min(25cqw,45cqh,244px); min-height:0; font-size:clamp(15px,min(4cqw,6cqh),32px);
+  border-radius:50%; font-weight:900;
+}
+.gamepad #panel-joystick #dash:enabled,.gamepad #blaster-actions #fire:enabled,.gamepad #pixel-controls:not(.filled) #paint-cell {
+  background:radial-gradient(circle at 48% 18%,white -35%,var(--accent) 62%,var(--trim) 120%);
+  border:3px solid #fff; color:#081535; box-shadow:0 6px var(--trim),0 0 30px var(--trim),inset 0 0 0 5px #ffffff38;
+}
+.gamepad #blaster-actions { flex-direction:row; gap:3cqw }
+.gamepad #blaster-actions #fire.locked:enabled { box-shadow:0 0 0 5px var(--gold),0 0 30px #ffc25988 }
+.gamepad #blaster-actions #evade { width:min(18cqw,165px); min-height:clamp(50px,21cqh,110px); font-size:clamp(13px,4.9cqh,24px) }
+.gamepad #power-rail { height:min(42cqh,250px) }
+.gamepad #pixel-pad { width:min(38cqw,60cqh,320px) }
+.gamepad #pixel-pad button { min-height:0; font-size:clamp(17px,6cqh,37px); border-color:var(--accent) }
+.gamepad #trail-controls button { min-height:min(51cqh,300px); font-size:clamp(14px,4.5cqh,22px) }
+.gamepad #trail-controls b { font-size:clamp(45px,18cqh,96px) }
+.gamepad #cockpit { justify-content:center }
+.gamepad .wheel-row { flex:none; gap:2cqw; padding:0 3cqw }
+.gamepad #steering { width:min(43cqw,480px); height:min(43cqh,205px); border-color:var(--accent); padding-inline:5cqw }
+.gamepad #steering i { background:linear-gradient(white,var(--accent)); box-shadow:0 4px var(--trim) }
+.gamepad #drift { width:min(24cqw,42cqh,220px); font-size:clamp(14px,5cqh,26px) }
+.gamepad #race-item { width:min(19cqw,33cqh,166px); font-size:clamp(11px,4cqh,19px) }
+.gamepad #race-stats { font-size:clamp(14px,5cqh,24px); margin-bottom:2cqh }
+.gamepad #drive-tip,.gamepad .pong-hint { display:none }
+.gamepad #panel-dpad { justify-content:center; gap:2cqh; padding-block:2cqh }
+.gamepad #pong-touch { min-height:0; width:94%; border-color:var(--team) }
+.gamepad #pong-score-bar { width:auto; padding:3px 14px; gap:16px; font-size:clamp(11px,4cqh,18px) }
+.gamepad .team-score { display:flex; align-items:center }
+.gamepad #pong-lives { font-size:clamp(15px,5cqh,24px) }
+.gamepad #panel-vote { justify-content:center; gap:3cqh }
+.gamepad .vote-title,.gamepad #voted-label,.gamepad #result-countdown { display:none !important }
+.gamepad .vote-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.6cqw }
+.gamepad .vote-btn { height:min(44cqh,230px); padding:5px 2px; grid-template-rows:1fr 1.5fr 1fr; border-radius:22px; gap:0; border-top:3px solid #ffffff66 }
+.gamepad .vote-btn.selected { border-color:var(--mint) }
+.gamepad .vname { font-size:clamp(12px,2.55cqw,24px); line-height:1.1 }
+.gamepad .vletter,.gamepad .vote-timer { font-size:clamp(18px,7cqh,36px) }
+.gamepad .vcnt { font-size:clamp(12px,4cqh,20px) }
+.gamepad #panel-results { justify-content:center; gap:2cqh }
+.gamepad #match-standings { grid-template-columns:repeat(2,minmax(0,1fr)); gap:2cqh; font-size:clamp(13px,4.8cqh,22px) }
+.gamepad #match-standings li { padding:5px 12px; height:min(14cqh,68px) }
+.gamepad #panel-results.final { flex-flow:row wrap; align-content:center }
+.gamepad #panel-results .btn,.gamepad #player-card { width:31%; padding:4px; min-height:42px; margin:0; font-size:clamp(12px,4cqh,17px) }
+.gamepad #panel-results.final #match-standings { margin-bottom:1cqh }
+@container (height < 265px) {
+  .gamepad #panel-results.final { gap:3px }
+  .gamepad #panel-results.final #match-standings { margin-bottom:0; gap:3px }
+  .gamepad #panel-results .btn,.gamepad #player-card { min-height:36px }
+  .gamepad #game-bottom { font-size:11px }
+  .gamepad #pixel-pad { gap:2px }
+  .gamepad #power-rail { height:36cqh }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important } }
