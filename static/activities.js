@@ -116,7 +116,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -210,6 +210,24 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillStyle = COLOR_CSS.red;
     ctx.fillRect(772, py1 - 44, 14, 88);
     arenaDot(ctx, bx, by, 10, '#fff6df');
+    return;
+  }
+  if (state.phase === PHASE.TRAILS) {
+    for (const p of state.players) {
+      const r=state.trails.riders[p.id];
+      let x=r.sx*20+10, y=r.sy*20+10;
+      ctx.strokeStyle=COLOR_CSS[p.color];
+      ctx.lineWidth=7;
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      for (const d of r.path) {
+        x+=[20,0,-20,0][d]; y+=[0,20,0,-20][d];
+        ctx.lineTo(x,y);
+      }
+      ctx.lineTo(p.x,p.y);
+      ctx.stroke();
+      if (r.alive) arenaDot(ctx,p.x,p.y,11,COLOR_CSS[p.color]);
+    }
     return;
   }
   if (state.phase === PHASE.BLASTER) {

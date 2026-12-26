@@ -156,7 +156,32 @@ func race_hud():
 	if state.phase==4: hint = tr("Wygrywa   •   ")+", ".join(state.result.winners)
 	text(hint,800,860,29,ICE)
 
+func trail_hud():
+	var race = state.trails
+	header("LIGHT TRAILS","%.1f×"%(10./race.period))
+	for p in state.players:
+		var id = int(p.id)
+		var rider = race.riders[id]
+		var x = 119 if id%2==0 else 1481
+		var y = 232+int(id/2)*245
+		var accent = player_color(p)
+		card(x-101,y,202,160,accent if rider.alive else LINE)
+		text(p.name,x,y+41,30,accent,184)
+		if rider.alive:
+			var dir = Vector2.from_angle(PI*.5*rider.dir)
+			var pos = Vector2(x,y+105)
+			draw_line(pos-dir*24,pos+dir*24,accent,7,true)
+			for side in [-1,1]: draw_line(pos+dir*24,pos+dir*4+dir.orthogonal()*side*20,accent,7,true)
+		else: text(tr("ODPADA"),x,y+105,25,MUTED)
+	var hint = tr("Strzałki • skręcaj względem motocykla") if selected>=0 else tr(Map.RULES[9])
+	if state.phase==4:
+		hint = (tr("Remis   •   ") if state.result.winners.size()>1 else tr("Wygrywa   •   "))+", ".join(state.result.winners)
+	text(hint,800,863,28,ICE)
+
 func arena_hud():
+	if state.last_game==9:
+		trail_hud()
+		return
 	if state.last_game==7:
 		race_hud()
 		return

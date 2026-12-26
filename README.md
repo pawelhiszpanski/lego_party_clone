@@ -100,7 +100,7 @@ The launcher passes the selected Python interpreter to Godot for QR code generat
 
 Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the arena so you can spot your starting position and read the rules during the **3–2–1** countdown. Controls and the game clock start together after the countdown.
 
-Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all eight games, including the five missing from the ballot.
+Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all nine games, including the six missing from the ballot.
 
 ![Cosmic Sumo](screenshots/match/sumo.png)
 
@@ -114,7 +114,18 @@ Each round offers **three distinct games** in slots A–C. Everyone sees the sam
 | A–C | [Color Rush](screenshots/match/color-rush.png) | Paint the floor with your suit color. Cross a rival's trail to take their tiles. The most tiles after **45 seconds** wins. |
 | A–C | [Cosmic Racers](screenshots/match/moon-circuit.png) | Race three laps of Moon Circuit. Cut inside on bends, slide through turns and hit blue boost pads. |
 | A–C | [Blaster Battle](screenshots/match/blaster-battle.png) | Hold FIRE and use cover. Score the most eliminations in 60 seconds. |
-| **D** | Random | Pick from the entire pool of eight games. |
+| A–C | [Light Trails](screenshots/match/light-trails.png) | Ride a neon bike, cut off rivals and be the last rider standing. |
+| **D** | Random | Pick from the entire pool of nine games. |
+
+### Light Trails
+
+![Light Trails arena](screenshots/match/light-trails.png)
+
+Bikes accelerate automatically on a 40 × 30 grid. Tap **Left** or **Right** to turn 90° at the next grid point, relative to the bike. The middle arrow shows your current heading. Only the first tap per grid step counts. The demo uses **←** and **→**.
+
+Avoid the outer rails and every trail, including your own. Trails stay on the board after a crash. Riders entering the same cell simultaneously or swapping cells both crash. If the last riders crash together, they share the win.
+
+![Light Trails controls](screenshots/match/trail-controller.png)
 
 ### Blaster Battle
 
@@ -229,6 +240,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `AVATAR:<color>:<face>` | Save both astronaut settings in the lobby. Individual `COLOR:<color>` and `FACE:<face>` commands are also supported. |
 | `VOTE:<letter>` | Cast or change a vote. A–C select the corresponding entries in `choices`. D selects Random. |
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, Falling Floor, Cosmic Sumo, or Color Rush. |
+| `ACTION:left`, `ACTION:right` | Queue a relative turn in Light Trails. |
 | `ACTION:fire`, `ACTION:stop`, `ACTION:dodge` | Refresh held fire every 65 ms, release fire, or dodge in Blaster Battle. Movement uses analog joystick input. |
 | `ACTION:item` | Use the held race item once. |
 | `ACTION:steer=-0.65,drift=1` | Hold left steering and drift. Steering ranges from -1 to 1. Input expires after 12 simulation ticks. |
@@ -259,11 +271,11 @@ The bridge also sends `ROOM:<pin>` to the phone before forwarding `WELCOME` or `
 
 `phase` identifies the current screen or game. The vote codes inside `votes` and the game IDs in `last_game` use a separate numbering scheme.
 
-| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers | Blaster Battle |
+| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers | Blaster Battle | Light Trails |
 
-- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers, 8 Blaster Battle). Random resolves to a playable game before `last_game` is set.
+- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers, 8 Blaster Battle, 9 Light Trails). Random resolves to a playable game before `last_game` is set.
 - `match` holds the host ID, current round, round limit, completed rounds, and standings. Use `match.standings[].points` for match points and `players[].score` for the individual round score.
 - `result.winners` lists the round winners by name. `result.eliminated` names the player holding the bomb when it exploded, or is `null`. `pong.win` identifies the winning side, or `-1` while the outcome is undecided.
 
@@ -288,6 +300,8 @@ Example of a **partial** JSON payload during voting, with the `STATE:` prefix an
 }
 ```
 
+During Light Trails, `trails.period` counts simulation ticks per cell. Each entry of `trails.riders` gives the start cell, heading, survival state, crash tick and path. Each path digit encodes a completed step (0 right, 1 down, 2 left, 3 up).
+
 During Cosmic Racers, `race.track` contains the closed Catmull-Rom control polygon. `race.cars` is indexed by player ID and carries heading in radians, speed, rank, lap, drift, charge, boost, item ID (0 empty, 1 rocket, 2 mine, 3 oil, 4 shield, 5 nitro), shield ticks and collision feedback. `race.objects` contains active projectiles and traps. The server simulates motion at 60 Hz.
 
 During Color Rush, `rush.cells` is a row-major string of 192 player IDs or dots for neutral tiles. `pickup` is a tile index or -1. `kind` is 1 for speed or -1 for a wide brush. The absolute value of each player's `boost` gives the remaining ticks, with the same sign convention.
@@ -300,12 +314,13 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 
 | Command | Purpose |
 | --- | --- |
+| `make check-trails` | Check relative turns, self-collisions, opposing trails, ties and speed changes. |
 | `make check-blaster` | Check cover, dodge, simultaneous KOs, respawn protection and ties. |
 | `make check-race` | Simulate three laps with two to four drivers, test input expiry, track limits, items, turbo, rank and match scoring. |
 | `make check-rush` | Test captures, contested tiles, bonus duration, bounds, timing and tied winners. |
 | `make check-sumo` | Test random ballots, the full random pool, dash collisions, respawns, ties and the round limit. |
 | `make check-pong` | Test paddle collisions, eliminations, reflecting walls, and 400 simulated polygon rounds on the C server. |
-| `make check-match` | Check language switching, audio cues, voting, all eight minigames, results, shared podiums, rematches, and the return to the lobby. |
+| `make check-match` | Check language switching, audio cues, voting, all nine minigames, results, shared podiums, rematches, and the return to the lobby. |
 | `make benchmark-3d` | Run the lobby demo without the normal 60 FPS cap and print frame rate samples to the terminal. |
 
 Both commands write screenshots to `captures/` and overwrite earlier files with the same names. The first benchmark sample includes startup. Later samples include the time taken to save the preceding screenshot.

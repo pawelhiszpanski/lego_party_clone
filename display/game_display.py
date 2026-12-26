@@ -97,6 +97,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 13:
+                self._draw_trails(state)
             elif phase == 12:
                 self._draw_battle(state)
             elif phase == 11:
@@ -174,6 +176,23 @@ class GameDisplay:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
 
+    def _draw_trails(self, state):
+        pygame.draw.rect(self.screen, (9, 15, 40), (0, 0, 800, 600))
+        for p in state['players']:
+            r = state['trails']['riders'][p['id']]
+            x, y = 10 + 20*r['sx'], 10 + 20*r['sy']
+            points = [(x, y)]
+            for step in r['path']:
+                dx, dy = ((20,0),(0,20),(-20,0),(0,-20))[int(step)]
+                x, y = x+dx, y+dy
+                points.append((x, y))
+            points.append((p['x'], p['y']))
+            color = PLAYER_RGB[p['color']]
+            pygame.draw.lines(self.screen, color, False, points, 7)
+            if r['alive']:
+                pygame.draw.circle(self.screen, color, points[-1], 10)
+                pygame.draw.circle(self.screen, (255,255,255), points[-1], 5)
+
     def _draw_battle(self, state):
         battle = state['battle']
         self._arena_r.draw(state)
@@ -248,6 +267,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 9:
+            self._draw_trails(state)
         elif last_game == 8:
             self._draw_battle(state)
         elif last_game == 7:

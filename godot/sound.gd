@@ -55,14 +55,15 @@ func update(state,dt):
 		if music_gain==0.: voices.lobby.stop()
 	if state and state.get("flight_ticks",0)>0:
 		count = 0
-	elif phase in [2,3,5,8,9,10,11,12]:
+	elif phase in [2,3,5,8,9,10,11,12,13]:
 		var next = ceili(state.countdown_ticks/60.)
 		if next>0 and (changed or next!=count): play("tick")
 		if next==0 and count>0 and not changed: play("go")
 		count = next
 		track(state,changed or next>0)
 	elif phase==4 and changed:
-		if previous==5: play("blast")
+		if previous==13: play("blast",1.2)
+		elif previous==5: play("blast")
 		elif previous==8: play("crack")
 		elif previous==11: play("go")
 		elif previous==3: play("go",1.14)
@@ -81,6 +82,9 @@ var last_pickup = -1
 var sumo_hits = 0
 func track(state,reset):
 	match int(state.phase):
+		13:
+			for rider in state.trails.riders:
+				if not reset and rider.crash==state.trails.ticks and rider.crash: play("blast",1.3)
 		12:
 			for g in state.battle.guns:
 				if not reset and g.beam==7: play("hit",1.65)

@@ -6,6 +6,7 @@ var elapsed = 0.
 var controlled = -1
 var held = 0.
 var fuse_seconds = 20
+var trail_demo
 var battle_demo
 var race_demo
 var rush_demo
@@ -49,6 +50,9 @@ func resolve():
 	if chosen==1:
 		pong_demo = preload("res://pong_demo.gd").new()
 		pong_demo.start(state)
+	if chosen==9:
+		trail_demo = preload("res://trail_demo.gd").new()
+		trail_demo.start(state)
 	if chosen==8:
 		battle_demo = preload("res://battle_demo.gd").new()
 		battle_demo.start(state)
@@ -91,6 +95,9 @@ func advance(dt,selected):
 		if state.phase==5:
 			if u>0: move_bomb(dt,selected)
 			if u>=fuse_seconds: finish_bomb()
+			return
+		if state.phase==13:
+			if trail_demo.advance(state,u,selected): finish_by_score()
 			return
 		if state.phase==12:
 			battle_demo.advance(state,u,selected)

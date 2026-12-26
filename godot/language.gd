@@ -1,6 +1,8 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Skręcaj w lewo i prawo. Unikaj band i wszystkich śladów, także własnego!": "Turn left or right. Avoid the edges and all trails, including yours!",
+	"Strzałki • skręcaj względem motocykla": "Arrow keys • turn relative to your bike",
 	"Przytrzymaj STRZAŁ. Chowaj się za osłonami. Zdobądź najwięcej eliminacji!": "Hold FIRE. Use cover. Get the most KOs in 60 seconds!",
 	"Strzałki • ruch     Spacja • strzał     Shift • unik": "Arrows • move     Space • fire     Shift • dodge",
 	"Rakieta": "Rocket",

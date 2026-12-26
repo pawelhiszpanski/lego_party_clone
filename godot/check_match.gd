@@ -169,6 +169,32 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
+	demo.state.choices = [9,7,5,3]
+	key(KEY_A)
+	key(KEY_SPACE)
+	await check_preview(game.trails,"trail")
+	demo.elapsed = 3.25
+	await snap("trail-start")
+	var bike = demo.state.trails.riders[game.selected]
+	var expected = (bike.dir+1)%4
+	key(KEY_RIGHT)
+	demo.elapsed = 4.
+	await snap("trail-turn")
+	if not game.trails.visible or demo.trail_demo.human!=game.selected or bike.dir!=expected:
+		push_error("Trail steering failed")
+		failed = true
+	demo.trail_demo.human = -1
+	demo.elapsed = 7.
+	await create_timer(3.).timeout
+	await snap("light-trails")
+	demo.elapsed = 210.
+	await snap("trail-end")
+	if demo.state.phase!=4 or demo.state.result.winners.is_empty():
+		push_error("Trail results missing")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
 	demo.state.choices = [8,7,5,3]
 	key(KEY_A)
 	key(KEY_SPACE)

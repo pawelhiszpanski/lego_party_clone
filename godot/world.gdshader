@@ -33,6 +33,10 @@ void fragment(){
 		float heat = 1.-smoothstep(.0,.064,abs(h-.5));
 		col = mix(vec3(.12,.035,.16),vec3(.84,.16,.09),heat+bands*.16);
 		lava = vec3(1.,.33,.012)*heat*heat;
+	}else if(mode==9){
+		vec2 grid = abs(fract(UV*vec2(32.,16.))-.5);
+		col = vec3(.035,.05,.18);
+		lava = smoothstep(.44,.49,max(grid.x,grid.y))*mix(vec3(.12,1.,.88),vec3(1.,.1,.65),bands);
 	}else if(mode==8){
 		float line = smoothstep(.8,1.,cos(p.y*38.+p.x*16.));
 		col = mix(vec3(.12,.06,.24),vec3(.82,.08,.29),h);
