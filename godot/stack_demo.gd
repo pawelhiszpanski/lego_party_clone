@@ -19,7 +19,9 @@ func advance(state,u,selected):
 			if s.cool:
 				s.cool -= 1
 				continue
-			s.travel = (s.travel+3+mini(4,int(s.height/6)))%480
+			var speed = 3+mini(4,int(s.height/6))
+			var center = 120 if s.travel<120 else 360
+			s.travel = center if s.travel<center and s.travel+speed>center else (s.travel+speed)%480
 			s.offset = (absi(s.travel-240)-120)*(-1 if s.side<2 else 1)
 			if action if p.id==human else (abs(s.offset)<7+p.id*4 and randf()<.24):
 				place(s)
@@ -39,14 +41,10 @@ func place(s):
 	if diff<row[size]:
 		if diff<=7:
 			s.hit = 2
-			row[size] = mini(100,row[size]+8)
-			var limit = int((100-row[size])/2)
-			row[axis] = clampi(row[axis],-limit,limit)
 		else:
 			s.hit = 1
-			var cut = mini(diff,row[size]-24)
-			row[axis] += signi(s.offset)*int(cut/2)
-			row[size] -= cut
+			row[axis] += s.offset/2.0
+			row[size] -= diff
 		s.rows.append(row)
 		if s.rows.size()>12: s.rows.pop_front()
 		s.height += 1

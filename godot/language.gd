@@ -2,7 +2,7 @@ extends RefCounted
 
 const ENGLISH = {
 	"Przejmij koronę szarżą. Wygrywa gracz z najdłuższym czasem w koronie.": "Dash into the carrier to steal the crown. Hold it longest to win.",
-	"Układaj piętra, gdy blok jest nad dachem. Celne trafienia poszerzają dach. Wygrywa najwyższy budynek.": "Drop each block over the roof. Perfect hits widen it. The tallest building wins.",
+	"Układaj piętra, gdy blok jest nad dachem. Idealne trafienie zachowuje rozmiar. Wygrywa najwyższy budynek.": "Drop each block over the roof. Perfect hits keep its size. The tallest building wins.",
 	"Spacja • połóż piętro": "Space • drop floor",
 	"IDEALNIE!": "PERFECT!",
 	"PUDŁO": "MISS",

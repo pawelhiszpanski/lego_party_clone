@@ -140,7 +140,7 @@ Grab the crown at the center and keep it for as much of the 60-second round as p
 
 ### Sky Stack
 
-Tap **Drop** (Space in the demo) when the incoming floor lines up with your roof. Blocks approach from four sides in rotation and speed up every six floors. An off-center landing narrows the next floor. A perfect drop recovers some width. A miss costs a short delay, then you can try again. The tallest building after 45 seconds wins.
+Tap **Drop** (Space in the demo) when the incoming floor lines up with your roof. Blocks approach from four sides in rotation and speed up every six floors. An off-center landing narrows the next floor. A perfect drop preserves the current dimensions. Only the overlapping part of an off-center floor remains. A miss costs a short delay, then you can try again. The tallest building after 45 seconds wins.
 
 ![Sky Stack](screenshots/match/sky-stack.png)
 

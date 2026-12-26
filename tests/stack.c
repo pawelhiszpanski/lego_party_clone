@@ -23,7 +23,21 @@ int main(void) {
         assert(s->height==k+1 && players[0].score==k+1);
         if (!k) assert(s->rows[1].w==70 && s->rows[1].x==-15);
     }
-    assert(s->rows[32%STACK_ROWS].w==100);
+    Slab roof=s->rows[32%STACK_ROWS];
+    assert(roof.w==70 && roof.x==-15 && roof.d==100 && roof.z==0);
+    // Odd cuts retain half-unit precision and can leave less than 24 units.
+    s->cooldown=0;
+    s->travel=51;
+    stack_place(0);
+    roof=s->rows[33%STACK_ROWS];
+    assert(roof.w==1 && roof.x==-49.5);
+    for(int k=0;k<4;k++) {
+        for(int t=0;t<60 && (s->cooldown || stack_offset(s));t++) stack_tick();
+        assert(stack_offset(s)==0);
+        stack_place(0);
+        Slab top=s->rows[s->height%STACK_ROWS];
+        assert(top.x==roof.x && top.w==1 && top.d==100 && top.z==0);
+    }
     while(stack_ticks<2700) stack_tick();
     assert(result.count==1 && result.winners[0]==0);
     puts("Sky Stack passed");

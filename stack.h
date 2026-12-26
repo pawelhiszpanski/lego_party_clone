@@ -1,6 +1,6 @@
 // The last 12 floors are the visible part of each building.
 enum { STACK_ROWS=12, STACK_TIME=45 };
-typedef struct { int x,z,w,d; } Slab;
+typedef struct { double x,z; int w,d; } Slab;
 typedef struct {
     Slab rows[STACK_ROWS];
     int height, side, travel, cooldown, feedback;
@@ -25,19 +25,16 @@ static void stack_place(int i) {
     if (s->cooldown) return;
     Slab next=s->rows[s->height%STACK_ROWS];
     int *width=s->side%2 ? &next.d : &next.w;
-    int *center=s->side%2 ? &next.z : &next.x;
+    double *center=s->side%2 ? &next.z : &next.x;
     int delta=stack_offset(s);
     s->feedback=-1;
     if (abs(delta)<*width) {
         if (abs(delta)<=7) {
             s->feedback=2;
-            *width+=fmin(8,100-*width);
-            *center=fmax((*width-100)/2,fmin((100-*width)/2,*center));
         } else {
             s->feedback=1;
-            int cut=fmin(abs(delta),*width-24);
-            *center+=(delta<0 ? -cut : cut)/2;
-            *width-=cut;
+            *center+=delta/2.0;
+            *width-=abs(delta);
         }
         s->rows[++s->height%STACK_ROWS]=next;
         if (!practice) players[i].score=s->height;
@@ -51,7 +48,13 @@ static void stack_tick(void) {
     for (int i=0;i<MAX_PLAYERS;i++) if (players[i].active) {
         Skyline *s=&skylines[i];
         if (s->cooldown) s->cooldown--;
-        else s->travel=(s->travel+3+(s->height<24?s->height/6:4))%480;
+        else {
+            // Even a one-unit roof must be reachable at every speed.
+            int step=3+(s->height<24?s->height/6:4);
+            int center=s->travel<120 ? 120 : 360;
+            if (s->travel<center && s->travel+step>center) s->travel=center;
+            else s->travel=(s->travel+step)%480;
+        }
     }
     if (!practice) {
         time_left=STACK_TIME-(++stack_ticks)/60;
@@ -68,7 +71,7 @@ static int stack_json(char *buf,int size) {
         int start=s->height>=STACK_ROWS?s->height-STACK_ROWS+1:0;
         for (int k=start;k<=s->height;k++) {
             Slab b=s->rows[k%STACK_ROWS];
-            n+=snprintf(buf+n,size-n,"%s[%d,%d,%d,%d]",k==start?"":",",b.x,b.z,b.w,b.d);
+            n+=snprintf(buf+n,size-n,"%s[%.1f,%.1f,%d,%d]",k==start?"":",",b.x,b.z,b.w,b.d);
         }
         n+=snprintf(buf+n,size-n,"]}");
     }

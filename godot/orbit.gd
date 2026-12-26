@@ -22,7 +22,7 @@ const RULES = [
 	"Wyceluj i zablokuj moc. Po 3 ślizgach wygrywa najwyższa suma punktów z pól lądowania.",
 	"Przejmij koronę szarżą. Wygrywa gracz z najdłuższym czasem w koronie.",
 	"Dotrzyj na 36. piętro lub przetrwaj najdłużej. Zielony kryształ wzmacnia skok, niebieski przyspiesza.",
-	"Układaj piętra, gdy blok jest nad dachem. Celne trafienia poszerzają dach. Wygrywa najwyższy budynek."
+	"Układaj piętra, gdy blok jest nad dachem. Idealne trafienie zachowuje rozmiar. Wygrywa najwyższy budynek."
 ]
 var lens = Camera3D.new()
 var worlds = {}
