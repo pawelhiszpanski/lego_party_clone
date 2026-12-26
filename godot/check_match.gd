@@ -46,7 +46,7 @@ func run():
 	key(KEY_SPACE)
 	var demo = game.rehearsal
 	key(KEY_1)
-	key(KEY_E)
+	demo.state.choices = [0,1,2,3]
 	key(KEY_A)
 	key(KEY_2)
 	key(KEY_B)
@@ -99,6 +99,7 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
+	demo.state.choices = [5,4,2,3]
 	key(KEY_C)
 	key(KEY_SPACE)
 	await check_preview(game.potato,"potato")
@@ -143,7 +144,33 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
-	key(KEY_E)
+	demo.state.choices = [5,2,4,3]
+	await create_timer(1.3).timeout
+	await snap("sumo-vote")
+	key(KEY_A)
+	key(KEY_SPACE)
+	await check_preview(game.sumo,"sumo")
+	demo.elapsed = 3.
+	await create_timer(.4).timeout
+	await snap("sumo")
+	demo.sumo_demo.queued = true
+	await create_timer(.08).timeout
+	await snap("dash")
+	if not demo.state.sumo.fighters[game.selected].cooldown:
+		push_error("Missing dash cooldown")
+		failed = true
+	var steps = 0
+	while demo.state.phase==9 and steps<4500:
+		steps += 1
+		demo.sumo_demo.step(demo.state,game.selected)
+	if demo.state.phase!=4 or demo.state.result.winners.is_empty():
+		push_error("Sumo result missing")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
+	demo.state.choices = [4,5,0,3]
+	key(KEY_A)
 	key(KEY_SPACE)
 	await check_preview(game.platforms,"platforms")
 	demo.elapsed = 3.
@@ -182,6 +209,7 @@ func run():
 	key(KEY_4)
 	key(KEY_3)
 	key(KEY_SPACE)
+	demo.state.choices = [5,1,4,3]
 	key(KEY_2)
 	key(KEY_B)
 	key(KEY_SPACE)
@@ -225,6 +253,7 @@ func run():
 		await process_frame
 		key(KEY_3 if n==3 else KEY_4)
 		key(KEY_SPACE)
+		demo.state.choices = [2,1,5,3]
 		key(KEY_B)
 		key(KEY_SPACE)
 		await create_timer(.95).timeout

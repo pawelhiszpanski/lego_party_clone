@@ -1,16 +1,17 @@
 extends "res://parts.gd"
 
-# Display order follows the phone. The server indexes Random before Floor.
-const ORDER = [0,1,2,4,3]
-const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff"]
-const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor"]
-const PHASE_MODE = {2:0,3:1,5:2,8:4}
+const POOL = [0,1,2,4,5]
+const ORDER = [0,1,2,3,4,5]
+const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940"]
+const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo"]
+const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5}
 const RULES = [
 	"Zbierz najwięcej monet w 30 sekund.",
 	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.",
 	"Dotknij rywala, żeby przekazać bombę przed wybuchem.",
 	"",
-	"Uciekaj z pomarańczowych pól. Przetrwaj do końca."
+	"Uciekaj z pomarańczowych pól. Przetrwaj do końca.",
+	"Zepchnij rywali z areny. Masz 3 życia. Szarża co 2,5 s."
 ]
 var lens = Camera3D.new()
 var worlds = {}
@@ -65,6 +66,9 @@ func build(texture):
 					var a = j*TAU/13
 					var debris = box(orbit,Vector3(sin(a)*1.37,0,cos(a)*1.37),Vector3.ONE*(.06+j%4*.035),bright if j%3 else "704380")
 					debris.rotation = Vector3(a,a*.45,a)
+			5:
+				for j in 3:
+					halo(axis,.12*(j-1),1.25+.09*j,.032,bright if j!=1 else paint("fff299",true))
 			3:
 				halo(axis,0,1.25,.025,bright)
 				var mark = Label3D.new()
@@ -86,13 +90,20 @@ func move(t,state):
 	if state.phase != 1 and state.countdown_ticks > 0:
 		zoom = smoothstep(0.,1.,float(FLIGHT_TICKS-state.get("flight_ticks",0))/(FLIGHT_TICKS-REVEAL_TICKS))
 	var voting = state.phase == 1
+	var slots = state.choices
 	for mode in ORDER:
 		var w = worlds[mode]
-		w.visible = voting or (state.countdown_ticks>0 and (mode==focus or zoom<.5))
+		var slot = slots.find(mode)
+		w.visible = slot>=0 and (voting or (state.countdown_ticks>0 and (mode==focus or zoom<.5)))
+		w.position.x = (slot-1.5)*3.76
 		w.position.y = .69+.065*sin(t*1.6+mode)
-		w.scale = Vector3.ONE*(.93+.022*state.votes.count(mode) if voting else (1. if mode==focus else maxf(.001,1.-2.*zoom)))
+		w.scale = Vector3.ONE*(.93+.022*state.votes.count(slot) if voting else (1. if mode==focus else maxf(.001,1.-2.*zoom)))
 		balls[mode].rotation.y = t*.21+mode
 		orbits[mode].rotation.y = t*.65+mode
+	if not voting and not slots.has(focus):
+		worlds[focus].position.x = 5.64
+		worlds[focus].visible = state.countdown_ticks>0
+		worlds[3].visible = false
 	var target = worlds.get(focus,worlds[0]).position
 	lens.position = Vector3(target.x*zoom,target.y*zoom,10.-6.15*zoom)
 	backdrop.position.x = lens.position.x

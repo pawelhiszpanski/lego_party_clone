@@ -329,14 +329,13 @@ class VotingRenderer:
         ts = self.fonts.xl.render(f'{vl}s', True, tc)
         self.screen.blit(ts, (ARENA_W//2 - ts.get_width()//2, 76))
 
-        options = [
-            ('A', 'Coins', 'va', C['vote_a']), ('B', 'Pong', 'vb', C['vote_b']),
-            ('C', 'Hot Potato', 'vc', C['vote_c']), ('E', 'Falling Floor', 've', C['vote_e']),
-            ('D', 'Random', 'vd', (77, 85, 107)),
-        ]
-        for i, (letter, name, key, color) in enumerate(options):
-            x = 70 + i * 226 if i < 3 else 183 + (i - 3) * 226
-            y = 158 if i < 3 else 286
+        games = [('Coins', C['vote_a']), ('Pong', C['vote_b']), ('Hot Potato', C['vote_c']),
+                 ('Random', (77, 85, 107)), ('Falling Floor', C['vote_e']), ('Cosmic Sumo', (177, 69, 31))]
+        for i, mode in enumerate(state['choices']):
+            letter, key = 'ABCD'[i], 'v' + 'abcd'[i]
+            name, color = games[mode]
+            x = 183 + (i % 2) * 226
+            y = 158 + (i // 2) * 128
             pygame.draw.rect(self.screen, C['border'], (x, y + 6, 208, 110), border_radius=16)
             pygame.draw.rect(self.screen, color, (x, y, 208, 110), border_radius=16)
             pygame.draw.circle(self.screen, C['panel'], (x + 31, y + 28), 16)
@@ -350,7 +349,7 @@ class VotingRenderer:
 
         players = state.get('players', [])
         votes   = state.get('votes', [-1,-1,-1,-1])
-        vote_letters = ('A', 'B', 'C', 'D', 'E')
+        vote_letters = ('A', 'B', 'C', 'D')
         y0 = 440
 
         for p in players:

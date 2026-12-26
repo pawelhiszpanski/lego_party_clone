@@ -116,7 +116,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -145,7 +145,7 @@ async function startWatching() {
   await poll();
 }
 
-function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, result_seconds, flight_ticks, countdown_ticks}) {
+function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, sumo, result_seconds, flight_ticks, countdown_ticks}) {
   if (phase === PHASE.LOBBY) return wording(`${players.length}/4 players`, `Gracze ${players.length}/4`);
   if (phase === PHASE.PODIUM) return wording(`${match.completed} of ${match.total} rounds played`, `Rozegrane rundy ${match.completed}/${match.total}`);
   const round = wording(`Round ${match.round}/${match.total}`, `Runda ${match.round}/${match.total}`);
@@ -164,6 +164,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     return [round, ...lives].join(' · ');
   }
   if (phase === PHASE.PONG) return wording(`${round} · Blue ${pong.s0} – ${pong.s1} Red`, `${round} · Niebiescy ${pong.s0} – ${pong.s1} Czerwoni`);
+  if (phase === PHASE.SUMO) return [round,...players.map(p => p.name+' ♥ '+sumo.fighters[p.id].lives)].join(' · ');
   if (phase === PHASE.FLOOR) {
     const remaining = players.filter(p => floor.alive & (1 << p.id)).length;
     return wording(`${round} · ${remaining} still on the floor`, `${round} · Na planszy ${remaining}`);
@@ -209,6 +210,10 @@ function drawSpectatorArena(canvas, state) {
     arenaDot(ctx, bx, by, 10, '#fff6df');
     return;
   }
+  if (state.phase === PHASE.SUMO) {
+    arenaDot(ctx,400,300,state.sumo.radius,'#ff9944');
+    arenaDot(ctx,400,300,state.sumo.radius-6,'#252845');
+  }
   if (state.phase === PHASE.COINS) drawCoins(ctx, state.coins);
   if (state.phase === PHASE.FLOOR && floor) {
     const width = canvas.width / floor.cols, height = canvas.height / floor.rows;
@@ -232,6 +237,7 @@ function drawSpectatorArena(canvas, state) {
   ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'center';
   for (const player of state.players) {
+    if (state.phase === PHASE.SUMO && state.sumo.fighters[player.id].out) continue;
     if (state.phase === PHASE.FLOOR && !(floor?.alive & (1 << player.id))) continue;
     if (state.phase === PHASE.BOMB && player.id === state.bomb.holder) {
       arenaDot(ctx, player.x, player.y, 31, '#fff6df');

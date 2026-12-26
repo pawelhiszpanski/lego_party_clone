@@ -33,6 +33,10 @@ void fragment(){
 		float heat = 1.-smoothstep(.0,.064,abs(h-.5));
 		col = mix(vec3(.12,.035,.16),vec3(.84,.16,.09),heat+bands*.16);
 		lava = vec3(1.,.33,.012)*heat*heat;
+	}else if(mode==5){
+		float stripe = smoothstep(.44,.55,sin(p.y*26.+h*5.));
+		col = mix(vec3(.32,.045,.18),vec3(1.,.38,.06),stripe);
+		lava = vec3(.6,.27,.03)*bands;
 	}else if(mode==4){
 		vec2 cell = UV*vec2(24.,12.);
 		float tile = hash(vec3(floor(cell),.5));

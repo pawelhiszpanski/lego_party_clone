@@ -1,6 +1,9 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Losowo": "Random",
+	"Strzałki • ruch     Spacja • szarża": "Arrows • move     Space • dash",
+	"Zepchnij rywali z areny. Masz 3 życia. Szarża co 2,5 s.": "Knock rivals off the ring. Three lives. Dash every 2.5 s.",
 	"Chroń swój bok. Masz 3 życia. Wygrywa ostatni gracz.": "Defend your side. Three lives. Last player standing wins.",
 	"TRÓJKĄT": "TRIANGLE",
 	"KWADRAT": "SQUARE",
@@ -18,7 +21,7 @@ const ENGLISH = {
 	"WYBIERZ PLANETĘ": "CHOOSE A PLANET",
 	"Wybiera…": "Choosing…",
 	"Wybierz grę na telefonie. Możesz zmienić głos do końca odliczania.": "Vote on your phone. You can change your vote until time runs out.",
-	"DEMO     1–4   gracz      A–E   głos      Spacja   wynik      Esc   lobby": "DEMO     1–4   player      A–E   vote      Space   results      Esc   lobby",
+	"DEMO     1–4   gracz      A–D   głos      Spacja   wynik      Esc   lobby": "DEMO     1–4   player      A–D   vote      Space   results      Esc   lobby",
 	"Zbierz najwięcej monet w 30 sekund.": "Collect the most coins in 30 seconds.",
 	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.": "Move your paddle up and down. First to 3 points wins.",
 	"Dotknij rywala, żeby przekazać bombę przed wybuchem.": "Get close to pass the bomb before it explodes.",

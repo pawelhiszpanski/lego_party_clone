@@ -65,10 +65,26 @@ typedef enum {
     PHASE_BOMB   = 5,
     PHASE_PODIUM = 6,
     PHASE_PAUSED = 7,
-    PHASE_FLOOR  = 8
+    PHASE_FLOOR  = 8,
+    PHASE_SUMO = 9
 } GamePhase;
 
-typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, VOTE_COUNT } GameMode;
+typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO } GameMode;
+enum { VOTE_COUNT = 4 };
+static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO};
+enum { POOL_SIZE = sizeof pool / sizeof pool[0] };
+static GameMode choices[VOTE_COUNT];
+
+static void draw_choices(void) {
+    GameMode bag[POOL_SIZE];
+    memcpy(bag, pool, sizeof bag);
+    for (int i=0; i<3; i++) {
+        int j = i + rand() % (POOL_SIZE-i);
+        choices[i] = bag[j];
+        bag[j] = bag[i];
+    }
+    choices[3] = GAME_RANDOM;
+}
 
 typedef struct {
     int  sock, active, is_display, player_id, closing;
@@ -168,7 +184,7 @@ static unsigned reserved_colors(int except) {
 
 static int is_game_phase(GamePhase current) {
     return current == PHASE_COINS || current == PHASE_PONG ||
-           current == PHASE_BOMB || current == PHASE_FLOOR;
+           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO;
 }
 
 static double monotonic_seconds(void) {
@@ -263,6 +279,14 @@ static void build_match_json(char *buf, int sz) {
     snprintf(buf+p, sz-p, "]}");
 }
 
+typedef struct {
+    int lives, cooldown, dash, shield, out, input;
+    float ax, ay, vx, vy;
+} Fighter;
+static Fighter fighters[MAX_PLAYERS];
+static int sumo_ticks, impacts;
+static float radius;
+
 static void count_votes(int counts[VOTE_COUNT]) {
     for (int i = 0; i < MAX_PLAYERS; i++)
         if (players[i].active && players[i].vote >= 0)
@@ -274,6 +298,7 @@ static void build_json(char *buf, int sz) {
         [PHASE_COINS] = "Collect the most coins before time runs out.",
         [PHASE_PONG] = "Move your paddle to help your team score three goals.",
         [PHASE_BOMB] = "Move close to another player to pass the bomb before it explodes.",
+        [PHASE_SUMO] = "Dash to knock rivals out. Three lives. Last one standing wins.",
         [PHASE_FLOOR] = "Move off cracked tiles to be the last player standing."
     };
     int counts[VOTE_COUNT] = {0};
@@ -284,7 +309,7 @@ static void build_json(char *buf, int sz) {
     int p = snprintf(buf, sz,
         "{\"phase\":%d,\"time_left\":%d,\"vote_left\":%d,"
         "\"result_seconds\":%d,\"result_ticks\":%d,\"flight_ticks\":%d,\"countdown_ticks\":%d,\"round_rule\":\"%s\",\"reserved_colors\":%u,"
-        "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,\"ve\":%d,"
+        "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,\"choices\":[%d,%d,%d,%d],"
         "\"votes\":[%d,%d,%d,%d],\"players\":[",
         phase, time_left, vote_left,
         phase == PHASE_ENDED ? (END_TICKS - end_ticks + 59) / 60 : 0,
@@ -294,7 +319,7 @@ static void build_json(char *buf, int sz) {
         phase==PHASE_PONG && pong.count>2 && countdown_ticks ? "Protect your side. Three lives. Last player standing wins." :
         countdown_ticks && is_game_phase(phase) ? rules[phase] : "",
         phase == PHASE_LOBBY ? reserved_colors(-1) : 0, last_game,
-        counts[0], counts[1], counts[2], counts[3], counts[4],
+        counts[0], counts[1], counts[2], counts[3], choices[0], choices[1], choices[2], choices[3],
         votes_arr[0], votes_arr[1], votes_arr[2], votes_arr[3]);
 
     int first = 1;
@@ -362,6 +387,15 @@ static void build_json(char *buf, int sz) {
             "\"ticks\":%d,\"fell_at\":[%d,%d,%d,%d]}",
             FLOOR_COLS, FLOOR_ROWS, floor_game.tiles, floor_game.alive, floor_game.ticks,
             floor_game.fell_at[0], floor_game.fell_at[1], floor_game.fell_at[2], floor_game.fell_at[3]);
+    }
+    if (phase==PHASE_SUMO || (phase==PHASE_ENDED && last_game==GAME_SUMO)) {
+        p += snprintf(buf+p, sz-p, ",\"sumo\":{\"radius\":%.2f,\"hits\":%d,\"fighters\":[",radius,impacts);
+        for (int i=0;i<MAX_PLAYERS;i++) {
+            Fighter f = fighters[i];
+            p += snprintf(buf+p, sz-p, "%s{\"lives\":%d,\"cooldown\":%d,\"dash\":%d,\"shield\":%d,\"out\":%d}",
+                          i?",":"",f.lives,f.cooldown,f.dash,f.shield,f.out);
+        }
+        p += snprintf(buf+p, sz-p, "]}");
     }
     char match_json[2560];
     build_match_json(match_json, sizeof match_json);
@@ -634,6 +668,20 @@ static void floor_init(void) {
     memset(floor_game.tiles, 's', FLOOR_TILES);
 }
 
+static void sumo_init(void) {
+    time_left = 75;
+    sumo_ticks = impacts = 0;
+    radius = 275;
+    memset(fighters,0,sizeof fighters);
+    int seat = 0, count = active_players();
+    for (int i=0;i<MAX_PLAYERS;i++) if (players[i].active) {
+        float angle = .785398f + 6.283185f * seat++ / count;
+        players[i].x = 400 + 165*cosf(angle);
+        players[i].y = 300 + 165*sinf(angle);
+        fighters[i].lives = 3;
+    }
+}
+
 static void resolve_vote(void) {
     int counts[VOTE_COUNT] = {0}, max_votes = 0;
     count_votes(counts);
@@ -642,15 +690,12 @@ static void resolve_vote(void) {
     int winners[VOTE_COUNT], nw = 0;
     for (int i = 0; i < VOTE_COUNT; i++)
         if (counts[i] == max_votes) winners[nw++] = i;
-    int chosen_mode = winners[rand() % nw];
-    if (chosen_mode == GAME_RANDOM) {
-        const GameMode modes[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR};
-        chosen_mode = modes[rand() % (sizeof modes / sizeof modes[0])];
-    }
+    GameMode chosen_mode = choices[winners[rand() % nw]];
+    if (chosen_mode == GAME_RANDOM) chosen_mode = pool[rand() % POOL_SIZE];
 
     last_game = chosen_mode;
-    fprintf(stderr, "[VOTE] A=%d B=%d C=%d D=%d E=%d -> game %d\n",
-            counts[0], counts[1], counts[2], counts[3], counts[4], chosen_mode);
+    fprintf(stderr, "[VOTE] A=%d B=%d C=%d D=%d -> game %d\n",
+            counts[0], counts[1], counts[2], counts[3], chosen_mode);
 
     countdown_ticks = ROUND_FLIGHT + ROUND_COUNTDOWN;
 
@@ -666,6 +711,9 @@ static void resolve_vote(void) {
     } else if (chosen_mode == GAME_BOMB) {
         phase = PHASE_BOMB;
         bomb_init();
+    } else if (chosen_mode == GAME_SUMO) {
+        phase = PHASE_SUMO;
+        sumo_init();
     } else {
         phase = PHASE_FLOOR;
         floor_init();
@@ -705,6 +753,7 @@ static void reset_to_lobby(void) {
 static void start_round(void) {
     reset_round();
     match.round = match.completed + 1;
+    draw_choices();
     phase = PHASE_VOTING;
     fprintf(stderr, "[MATCH] Round %d/%d\n", match.round, match.total);
 }
@@ -764,12 +813,17 @@ static void floor_tick(void) {
     finish_round();
 }
 
+#include "sumo.h"
+
 static void finish_match(void) {
     phase = PHASE_PODIUM;
     match.podium_ticks = 0;
 }
 
 static int enough_players_for(GamePhase next) {
+    if (next == PHASE_SUMO)
+        for (int i=0;i<MAX_PLAYERS;i++)
+            if (fighters[i].lives && !players[i].active) return 0;
     if (next != PHASE_PONG) return active_players() >= 2;
     for (int i=0; i<MAX_PLAYERS; i++) {
         int side = players[i].team;
@@ -904,6 +958,8 @@ static void *game_loop(void *arg) {
             }
         } else if (phase == PHASE_FLOOR) {
             floor_tick();
+        } else if (phase == PHASE_SUMO) {
+            sumo_tick();
         }
 
         if (phase == PHASE_ENDED) {
@@ -1187,7 +1243,7 @@ static void *connection_handler(void *arg) {
             } else if (strncmp(line, "VOTE:", 5) == 0) {
                 if (pid >= 0 && phase == PHASE_VOTING && ll == 6) {
                     char v = line[5];
-                    if (v >= 'A' && v <= 'E') {
+                    if (v >= 'A' && v < 'A' + VOTE_COUNT) {
                         players[pid].vote = v - 'A';
                         fprintf(stderr, "[VOTE] Player %d: %c\n", pid, v);
                     }
@@ -1203,7 +1259,9 @@ static void *connection_handler(void *arg) {
                 unsigned bit = 1u << pid;
                 int on_floor = phase == PHASE_FLOOR && (floor_game.alive & bit) &&
                                !(floor_game.falling & bit);
-                if (phase == PHASE_COINS || phase == PHASE_BOMB || on_floor) {
+                if (phase == PHASE_SUMO) {
+                    sumo_action(pid,payload);
+                } else if (phase == PHASE_COINS || phase == PHASE_BOMB || on_floor) {
                     if (strncmp(payload, "x=", 2) == 0) {
                         float ax = 0, ay = 0;
                         sscanf(payload, "x=%f,y=%f", &ax, &ay);

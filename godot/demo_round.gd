@@ -6,6 +6,7 @@ var elapsed = 0.
 var controlled = -1
 var held = 0.
 var fuse_seconds = 20
+var sumo_demo
 var floor_demo
 var pong_demo
 
@@ -23,6 +24,9 @@ func start(crew):
 		"time_left":30,"countdown_ticks":0,"result_seconds":5,
 		"coins":[],"pong":{"s0":0,"s1":1},"bomb":{"holder":players[0].id},
 		"floor":{"alive":15,"ticks":0,"tiles":"s".repeat(48)}}
+	var bag = Map.POOL.duplicate()
+	bag.shuffle()
+	state.choices = bag.slice(0,3)+[3]
 	for i in 6: state.coins.append({"x":185+i%3*215,"y":185+int(i/3)*230})
 	controlled = -1
 	elapsed = 0.
@@ -30,18 +34,22 @@ func start(crew):
 func resolve():
 	var options = []
 	var high = 0
-	for mode in Map.ORDER:
+	for mode in 4:
 		var n = state.votes.count(mode)
 		if n>high:
 			options.clear()
 			high = n
 		if n==high: options.append(mode)
-	var chosen = options.pick_random()
-	if chosen==3: chosen = [0,1,2,4].pick_random()
+	var chosen = state.choices[options.pick_random()]
+	if chosen==3: chosen = Map.POOL.pick_random()
 	state.last_game = chosen
 	if chosen==1:
 		pong_demo = preload("res://pong_demo.gd").new()
 		pong_demo.start(state)
+	if chosen==5:
+		state.time_left = 75
+		sumo_demo = preload("res://sumo_demo.gd").new()
+		sumo_demo.start(state)
 	if chosen==4:
 		floor_demo = preload("res://floor_demo.gd").new()
 		floor_demo.start(state)
@@ -71,6 +79,10 @@ func advance(dt,selected):
 		if state.phase==5:
 			if u>0: move_bomb(dt,selected)
 			if u>=fuse_seconds: finish_bomb()
+			return
+		if state.phase==9:
+			if u>0: sumo_demo.advance(state,minf(dt,u),selected)
+			if state.phase==4: elapsed = 0.
 			return
 		if state.phase==8:
 			floor_demo.advance(state,u,selected)

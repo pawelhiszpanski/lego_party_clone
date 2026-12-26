@@ -97,6 +97,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 9:
+                self._draw_sumo(state)
             elif phase == 8:
                 self.floor_r.draw(state)
 
@@ -166,6 +168,18 @@ class GameDisplay:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
 
+    def _draw_sumo(self, state):
+        radius = round(state['sumo']['radius'])
+        pygame.draw.circle(self.screen, (44, 42, 87), (400, 300), radius)
+        pygame.draw.circle(self.screen, (255, 158, 66), (400, 300), radius, 6)
+        for player in state['players']:
+            f = state['sumo']['fighters'][player['id']]
+            if f['out']:
+                continue
+            self._player_r.draw_player(player, tick=self._tick)
+            for i in range(f['lives']):
+                pygame.draw.circle(self.screen, (255, 210, 90), (player['x']+11*i-11, player['y']+30), 4)
+
     def _draw_ended(self, state: dict) -> None:
         ticks = state.get('result_ticks', 0)
         if ticks >= self.round_standings.START_TICK:
@@ -178,6 +192,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 5:
+            self._draw_sumo(state)
         elif last_game == 4:
             self.floor_r.draw(state)
             if ticks < 28:

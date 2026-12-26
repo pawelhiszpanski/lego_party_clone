@@ -131,7 +131,7 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 .vote-grid { display:grid; width:100%; grid-template-columns:repeat(2,1fr); gap:10px }
 .vote-btn { display:grid; gap:4px; place-items:center; padding:10px; background:linear-gradient(145deg,var(--tone,#334369),#141d45) }
 .va { --tone:#167878 }.vb { --tone:#284fb4 }.vc { --tone:#a43b49 }.ve { --tone:#803ba1 }
-.vd { grid-column:1/-1; grid-auto-flow:column }
+
 .vletter { font-size:1.45rem; font-weight:900 }
 .vcnt { border-radius:20px; background:#050b286e; padding:2px 14px }
 .vote-btn.selected { border-color:var(--mint); box-shadow:inset 0 0 0 2px var(--mint) }
@@ -222,5 +222,26 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
   #panel-dpad { height:calc(100dvh - 24px) }
   #pong-touch { min-height:110px }
   .pong-hint { display:none }
+}
+#dash { display:none }
+#panel-joystick.sumo { flex-direction:row; justify-content:space-around; gap:4vw; touch-action:none }
+.sumo .joy-label,.sumo #joy-dir { display:none }
+.sumo #joy-outer { width:min(49vw,44dvh,214px); flex-shrink:0 }
+.sumo #dash {
+  display:block; width:min(32vw,32dvh,140px); aspect-ratio:1; padding:0;
+  touch-action:none; border-radius:50%; font-weight:900; font-size:clamp(17px,5vw,25px);
+  border:3px solid #ffdb9d; box-shadow:0 6px #86264c,0 0 24px #fa623953;
+  background:radial-gradient(circle at 50% 32%,#ffb742,#e54030 63%,#9f1949);
+}
+.sumo #dash:active { transform:translateY(4px) }
+.sumo #dash:disabled {
+  opacity:1; border-color:#52638b; box-shadow:none;
+  background:radial-gradient(closest-side,#142445 87%,transparent 89%),conic-gradient(#63edff var(--ready),#33456f 0);
+}
+@media (orientation:landscape) and (max-height:520px) {
+  #screen-game.active:has(#panel-joystick.sumo) { display:flex; gap:4px; padding-block:6px; max-width:860px; width:100% }
+  #panel-joystick.sumo { justify-content:space-between; padding-inline:6vw }
+  .sumo #joy-outer { width:min(32vw,48dvh) }
+  .sumo #dash { width:min(25vw,37dvh) }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important } }

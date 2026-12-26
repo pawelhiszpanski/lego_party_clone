@@ -47,7 +47,7 @@ func player_color(p):
 
 func showing_arena():
 	return (int(state.phase) in Map.PHASE_MODE and state.get("flight_ticks",0)<=Map.REVEAL_TICKS) or (
-		state.phase==4 and (state.last_game==0 or state.last_game==1 or state.last_game==2 or state.last_game==4) and state.result_ticks<100)
+		state.phase==4 and (state.last_game==0 or state.last_game==1 or state.last_game==2 or state.last_game==4 or state.last_game==5) and state.result_ticks<100)
 
 func _draw():
 	if not state: return
@@ -74,15 +74,15 @@ func vote():
 	var left = clampf(state.vote_left/10.,0.,1.)
 	draw_line(Vector2(50,149),Vector2(1550,149),LINE,6)
 	draw_line(Vector2(50,149),Vector2(50+1500*left,149),ICE if left>.3 else Color.CORAL,6)
-	for i in 5:
-		var mode = Map.ORDER[i]
+	for i in 4:
+		var mode = state.choices[i]
 		var accent = Color(Map.COLORS[mode])
-		var x = 180+310*i
-		var n = state.votes.count(mode)
+		var x = 236+376*i
+		var n = state.votes.count(i)
 		card(x-142,539,284,117,accent if n else LINE)
 		draw_circle(Vector2(x,539),28,accent,true,-1,true)
-		text("ABCDE"[mode],x,538,32,INK)
-		text(Map.NAMES[mode],x,590,34,Color.WHITE,264,true)
+		text("ABCD"[i],x,538,32,INK)
+		text(tr("Losowo") if mode==3 else Map.NAMES[mode],x,590,34,Color.WHITE,264,true)
 		for j in 4:
 			var dot = Vector2(x+21*(j-1.5),632)
 			draw_circle(dot,6,accent if j<n else LINE,true,-1,true)
@@ -98,10 +98,11 @@ func vote():
 		card(x-177,705,354,100,GOLD if selected==int(p.id) else LINE)
 		text(p.name,x,735,30,player_color(p),325)
 		if choice>=0:
-			text("ABCDE"[choice]+"   •   "+Map.NAMES[choice],x,776,24,Color(Map.COLORS[choice]))
+			var mode = state.choices[choice]
+			text("ABCD"[choice]+"   •   "+(tr("Losowo") if mode==3 else Map.NAMES[mode]),x,776,24,Color(Map.COLORS[mode]))
 		else: text(tr("Wybiera…"),x,776,24,MUTED)
 	var hint = tr("Wybierz grę na telefonie. Możesz zmienić głos do końca odliczania.")
-	if selected>=0: hint = tr("DEMO     1–4   gracz      A–E   głos      Spacja   wynik      Esc   lobby")
+	if selected>=0: hint = tr("DEMO     1–4   gracz      A–D   głos      Spacja   wynik      Esc   lobby")
 	text(hint,800,851,26,ICE)
 
 func flight():
@@ -142,6 +143,10 @@ func arena_hud():
 	var tiles = state.last_game==4
 	var timer = "%d s"%seconds
 	var fill = clampf(seconds/30.,0.,1.)
+	var sumo = state.last_game==5
+	if sumo:
+		fill = state.sumo.radius/275.
+		timer = "%d s"%state.time_left
 	if bomb:
 		timer = "—"
 		for p in state.players:
@@ -166,7 +171,13 @@ func arena_hud():
 		draw_circle(Vector2(x,y),24,accent,true,-1,true)
 		text(id+1,x,y,27,INK)
 		text(p.name,x,y+48,30,accent,188)
-		if tiles:
+		if sumo:
+			var f = state.sumo.fighters[id]
+			for life in 3:
+				draw_circle(Vector2(x+(life-1)*38,y+92),12,accent if life<f.lives else LINE,true,-1,true)
+			var label = "DASH" if not f.cooldown else "%.1f s"%(f.cooldown/60.)
+			text(label if f.lives else tr("ODPADA"),x,y+128,24,ICE if f.cooldown else GOLD)
+		elif tiles:
 			var status = tr("UCIEKAJ!") if danger else tr("W GRZE")
 			if not alive(p): status = tr("ODPADA")
 			if ended and p.name in state.result.winners: status = tr("+1 PKT")
@@ -179,6 +190,7 @@ func arena_hud():
 		for row in state.match.standings:
 			if row.id==p.id: text(tr("Mecz   •   %d pkt")%row.points,x,y+162,21,MUTED)
 	var hint = tr(Map.RULES[int(state.last_game)]) if selected<0 else tr("DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby")%(selected+1)
+	if sumo and selected>=0: hint = tr("Strzałki • ruch     Spacja • szarża")
 	if tiles and state.floor.tiles.contains("w"):
 		hint = tr("Zejdź z pękających pól!   •   %.1f s")%(Tiles.until_drop(state.floor.ticks)/60.)
 	if ended:
