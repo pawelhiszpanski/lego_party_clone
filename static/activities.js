@@ -115,7 +115,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = state.practice ? localize('PRACTICE')+' · '+players.filter(p=>p.ready).length+'/'+players.length : spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY || state.practice ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -154,6 +154,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     const next = match.completed === match.total ? 'Podium' : localize('Next round');
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
+  if (phase === PHASE.ICE) return [round,...players.map(p=>p.name+' '+p.score)].join(' · ');
   if (phase === PHASE.PIXEL) return [round,...players.map(p=>p.name+' '+p.score+'/3')].join(' · ');
   if (phase === PHASE.COINS || phase === PHASE.RUSH || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN) {
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
@@ -211,6 +212,43 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillRect(772, py1 - 44, 14, 88);
     arenaDot(ctx, bx, by, 10, '#fff6df');
     return;
+  }
+  if (state.phase === PHASE.ICE) {
+    const {zones,skaters,mode}=state.ice;
+    ctx.textAlign='center';
+    ctx.font='bold 24px sans-serif';
+    for (const [x,y,value] of zones) {
+      // Clip the rink to the half-plane nearer this seed than each other seed.
+      let poly=[[0,0],[800,0],[800,600],[0,600]];
+      for (const [u,v] of zones) {
+        const side=([a,b])=>(2*a-x-u)*(u-x)+(2*b-y-v)*(v-y);
+        const next=[];
+        poly.forEach((p,i)=>{
+          const q=poly[(i+1)%poly.length], a=side(p), b=side(q);
+          if(a<=0) next.push(p);
+          if((a<=0)!==(b<=0)) next.push(p.map((c,j)=>c+(q[j]-c)*a/(a-b)));
+        });
+        poly=next;
+      }
+      ctx.fillStyle='hsl(213 77% '+(82-4*value)+'%)';
+      ctx.beginPath();
+      for (const p of poly) ctx.lineTo(...p);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle='#fff';
+      ctx.stroke();
+      ctx.fillStyle='#102040';
+      ctx.fillText(value,x,y);
+    }
+    if (!mode) for (const p of state.players) {
+      const s=skaters[p.id];
+      ctx.strokeStyle=COLOR_CSS[p.color];
+      ctx.lineWidth=8;
+      ctx.beginPath();
+      ctx.moveTo(p.x,p.y);
+      ctx.lineTo(p.x+s.dx*(40+s.power),p.y+s.dy*(40+s.power));
+      ctx.stroke();
+    }
   }
   if (state.phase === PHASE.PIXEL) {
     ctx.textAlign='center';

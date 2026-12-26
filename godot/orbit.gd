@@ -1,10 +1,10 @@
 extends "res://parts.gd"
 
-const POOL = [0,1,2,4,5,6,7,8,9,10,11,12]
-const ORDER = [0,1,2,3,4,5,6,7,8,9,10,11,12]
-const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a","ff386d","3effdd","ffa331","8cff32","ff78bf"]
-const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers","Blaster Battle","Light Trails","Tower Trouble","Cosmic Run","Pixel Pulse"]
-const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7,12:8,13:9,14:10,15:11,16:12}
+const POOL = [0,1,2,4,5,6,7,8,9,10,11,12,13]
+const ORDER = [0,1,2,3,4,5,6,7,8,9,10,11,12,13]
+const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a","ff386d","3effdd","ffa331","8cff32","ff78bf","79eaff"]
+const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers","Blaster Battle","Light Trails","Tower Trouble","Cosmic Run","Pixel Pulse","Frost Drift"]
+const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7,12:8,13:9,14:10,15:11,16:12,17:13}
 const RULES = [
 	"Zbierz najwięcej monet w 30 sekund.",
 	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.",
@@ -18,7 +18,8 @@ const RULES = [
 	"Skręcaj w lewo i prawo. Unikaj band i wszystkich śladów, także własnego!",
 	"Zbieraj lub kradnij klocki i wracaj na swoją platformę. Złoty klocek daje 3 piętra!",
 	"Bieg automatyczny • Steruj w górę i w dół. Skacz nad przeszkodami!",
-	"Odtwórz 3 wzory jako pierwszy. Strzałki przesuwają kursor, przycisk maluje lub wymazuje pole."
+	"Odtwórz 3 wzory jako pierwszy. Strzałki przesuwają kursor, przycisk maluje lub wymazuje pole.",
+	"Wyceluj i zablokuj moc. Po 3 ślizgach wygrywa najwyższa suma punktów z pól lądowania."
 ]
 var lens = Camera3D.new()
 var worlds = {}
@@ -73,6 +74,11 @@ func build(texture):
 					var a = j*TAU/13
 					var debris = box(orbit,Vector3(sin(a)*1.37,0,cos(a)*1.37),Vector3.ONE*(.06+j%4*.035),bright if j%3 else "704380")
 					debris.rotation = Vector3(a,a*.45,a)
+			13:
+				for j in 18:
+					var shard = mount(orbit,Vector3.ZERO)
+					shard.rotation.y = TAU*j/18
+					box(shard,Vector3(0,0,1.4),Vector3(.1,.24+(j%3)*.1,.12),bright).rotation.z = .56
 			12:
 				for j in 16:
 					var pixel = mount(orbit,Vector3.ZERO)

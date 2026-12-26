@@ -296,6 +296,14 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
   background:radial-gradient(circle at 50% 32%,#d7ff71,#81d528 65%,#288643);
   border-color:#efffc6; color:#102442; box-shadow:0 6px #196948,0 0 24px #a4ff3350;
 }
+#panel-joystick.icy { gap:3vw; padding-inline:1vw }
+#panel-joystick.icy #joy-outer { width:min(42vw,44dvh,218px) }
+#panel-joystick.icy #dash { width:min(31vw,36dvh,164px); font-size:clamp(15px,4vw,25px) }
+#panel-joystick.icy #dash:enabled { background:radial-gradient(circle at 50% 28%,#57e5ff,#176ac8 62%,#122968); border-color:#c3ffff; box-shadow:0 6px #18376d,0 0 24px #62dfff70 }
+#power-rail { position:relative; flex:none; height:min(38dvh,224px); width:18px; border:2px solid #defaff; border-radius:12px; background:linear-gradient(#ffbd38,#4afae2 36%,#2b65cd) }
+#power-rail i { position:absolute; bottom:var(--power); left:50%; transform:translate(-50%,50%); width:42px; height:7px; background:white; border-radius:5px; box-shadow:0 0 7px #122040 }
+#power-rail b { position:absolute; left:50%; transform:translateX(-50%); bottom:-30px; color:#affaff; font-size:16px }
+#power-rail.locked i { background:#80ff9d }
 .sumo #dash:active { transform:translateY(4px) }
 .sumo #dash:disabled {
   opacity:1; border-color:#52638b; box-shadow:none;

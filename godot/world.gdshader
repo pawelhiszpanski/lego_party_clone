@@ -33,6 +33,9 @@ void fragment(){
 		float heat = 1.-smoothstep(.0,.064,abs(h-.5));
 		col = mix(vec3(.12,.035,.16),vec3(.84,.16,.09),heat+bands*.16);
 		lava = vec3(1.,.33,.012)*heat*heat;
+	}else if(mode==13){
+		col = mix(vec3(.045,.31,.81),vec3(.69,.98,1.),h+bands*.32);
+		col = mix(col,vec3(.93,1.,1.),smoothstep(.48,.6,abs(p.y)+.22*h));
 	}else if(mode==12){
 		vec2 uv = UV*vec2(24.,12.);
 		col = mix(vec3(.09,.02,.22),tint.rgb,step(.51,hash(vec3(floor(uv),.7))));

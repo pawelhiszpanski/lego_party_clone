@@ -99,6 +99,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 17:
+                self._draw_ice(state)
             elif phase == 16:
                 self._draw_pixel(state)
             elif phase == 15:
@@ -183,6 +185,38 @@ class GameDisplay:
         elif viewport.width and viewport.height:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
+
+    def _draw_ice(self, state):
+        ice = state['ice']
+        if getattr(self, '_ice_zones', None) != ice['zones']:
+            self._ice_zones = ice['zones']
+            self._rink = pygame.Surface((800, 600))
+            for x, y, value in ice['zones']:
+                center = pygame.Vector2(x, y)
+                poly = [pygame.Vector2(p) for p in [(0,0), (800,0), (800,600), (0,600)]]
+                for u, v, _ in ice['zones']:
+                    normal = pygame.Vector2(u, v) - center
+                    mid = center + normal / 2
+                    clipped = []
+                    for p, q in zip(poly, poly[1:] + poly[:1]):
+                        a, b = (p-mid).dot(normal), (q-mid).dot(normal)
+                        if a <= 0:
+                            clipped.append(p)
+                        if (a <= 0) != (b <= 0):
+                            clipped.append(p.lerp(q, a/(a-b)))
+                    poly = clipped
+                pygame.draw.polygon(self._rink, (185-14*value, 235-10*value, 255), poly)
+                pygame.draw.polygon(self._rink, C['white'], poly, 2)
+                label = self._fonts.md.render(str(value), True, C['panel'])
+                self._rink.blit(label, label.get_rect(center=(x,y)))
+        self.screen.blit(self._rink, (0,0))
+        for p in state['players']:
+            s = ice['skaters'][p['id']]
+            if not ice['mode']:
+                pos = pygame.Vector2(p['x'], p['y'])
+                tip = pos + pygame.Vector2(s['dx'], s['dy']) * (40+s['power'])
+                pygame.draw.line(self.screen, PLAYER_RGB[p['color']], pos, tip, 8)
+            self._player_r.draw_player(p)
 
     def _draw_pixel(self, state):
         self._arena_r.draw(state)
@@ -332,6 +366,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 13:
+            self._draw_ice(state)
         elif last_game == 12:
             self._draw_pixel(state)
         elif last_game == 11:

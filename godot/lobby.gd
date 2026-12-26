@@ -16,6 +16,7 @@ var coins = preload("res://coins.gd").new()
 var pong = preload("res://pong.gd").new()
 var polygon = preload("res://polygon_pong.gd").new()
 var potato = preload("res://hot_potato.gd").new()
+var frost = preload("res://frost.gd").new()
 var pixel = preload("res://pixel.gd").new()
 var course = preload("res://course.gd").new()
 var tower = preload("res://tower.gd").new()
@@ -62,6 +63,8 @@ func _ready():
 	polygon.build(sky.albedo_texture,camera.environment)
 	add_child(potato)
 	potato.build(sky.albedo_texture,camera.environment)
+	add_child(frost)
+	frost.build(sky.albedo_texture,camera.environment)
 	add_child(pixel)
 	pixel.build(sky.albedo_texture,camera.environment)
 	add_child(course)
@@ -215,6 +218,8 @@ func _unhandled_key_input(e):
 			rehearsal.start(crew)
 		elif rehearsal.state.get("practice",false) and e.keycode==KEY_R and not rehearsal.state.flight_ticks:
 			rehearsal.restart_attempt(true)
+		elif rehearsal.state.phase==17 and not rehearsal.state.countdown_ticks:
+			if e.keycode==KEY_SPACE: rehearsal.ice_demo.lock = true
 		elif rehearsal.state.phase==16 and not rehearsal.state.countdown_ticks:
 			var moves = {KEY_UP:-5,KEY_DOWN:5,KEY_LEFT:-1,KEY_RIGHT:1,KEY_SPACE:0}
 			if moves.has(e.keycode):
@@ -317,10 +322,10 @@ func _process(dt):
 	var in_space = phase!=0 and (launch<0 or elapsed>=2.16)
 	var arena = null
 	if in_space and overlay.showing_arena():
-		arena = {0:coins,1:pong,2:potato,4:platforms,5:sumo,6:rush,7:racers,8:battle,9:trails,10:tower,11:course,12:pixel}[int(overlay.state.last_game)]
+		arena = {0:coins,1:pong,2:potato,4:platforms,5:sumo,6:rush,7:racers,8:battle,9:trails,10:tower,11:course,12:pixel,13:frost}[int(overlay.state.last_game)]
 		if arena==pong and overlay.multi_pong(): arena = polygon
 	if in_space and overlay.showing_podium(): arena = podium
-	for board in [coins,pong,polygon,potato,platforms,sumo,rush,racers,battle,trails,tower,course,pixel,podium]:
+	for board in [coins,pong,polygon,potato,platforms,sumo,rush,racers,battle,trails,tower,course,pixel,frost,podium]:
 		if board.visible and board!=arena: board.leave()
 		board.visible = board==arena
 	orbit.visible = in_space and not arena

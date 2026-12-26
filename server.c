@@ -73,12 +73,13 @@ typedef enum {
     PHASE_TRAILS = 13,
     PHASE_TOWER = 14,
     PHASE_RUN = 15,
-    PHASE_PIXEL = 16
+    PHASE_PIXEL = 16,
+    PHASE_ICE = 17
 } GamePhase;
 
-typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE, GAME_BLASTER, GAME_TRAILS, GAME_TOWER, GAME_RUN, GAME_PIXEL } GameMode;
+typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE, GAME_BLASTER, GAME_TRAILS, GAME_TOWER, GAME_RUN, GAME_PIXEL, GAME_ICE } GameMode;
 enum { VOTE_COUNT = 4 };
-static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE, GAME_BLASTER, GAME_TRAILS, GAME_TOWER, GAME_RUN, GAME_PIXEL};
+static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE, GAME_BLASTER, GAME_TRAILS, GAME_TOWER, GAME_RUN, GAME_PIXEL, GAME_ICE};
 enum { POOL_SIZE = sizeof pool / sizeof pool[0] };
 static GameMode choices[VOTE_COUNT];
 
@@ -193,7 +194,7 @@ static unsigned reserved_colors(int except) {
 
 static int is_game_phase(GamePhase current) {
     return current == PHASE_COINS || current == PHASE_PONG ||
-           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO || current == PHASE_RUSH || current == PHASE_RACE || current == PHASE_BLASTER || current == PHASE_TRAILS || current == PHASE_TOWER || current == PHASE_RUN || current == PHASE_PIXEL;
+           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO || current == PHASE_RUSH || current == PHASE_RACE || current == PHASE_BLASTER || current == PHASE_TRAILS || current == PHASE_TOWER || current == PHASE_RUN || current == PHASE_PIXEL || current == PHASE_ICE;
 }
 
 static double monotonic_seconds(void) {
@@ -311,6 +312,7 @@ static void finish_by_score(void);
 #include "tower.h"
 #include "run.h"
 #include "pixel.h"
+#include "ice.h"
 
 static void count_votes(int counts[VOTE_COUNT]) {
     for (int i = 0; i < MAX_PLAYERS; i++)
@@ -323,6 +325,7 @@ static void build_json(char *buf, int sz) {
         [PHASE_COINS] = "Collect the most coins before time runs out.",
         [PHASE_PONG] = "Move your paddle to help your team score three goals.",
         [PHASE_BOMB] = "Move close to another player to pass the bomb before it explodes.",
+        [PHASE_ICE] = "Aim and lock your power. Score where you stop over three slides.",
         [PHASE_PIXEL] = "Copy the top grid. Use arrows to move and tap to paint or erase. Finish three first!",
         [PHASE_RUN] = "Auto-run! Steer up or down. Jump over barriers and dodge the hammers.",
         [PHASE_TOWER] = "Grab bricks or steal from rivals. Return home to build. Gold counts triple!",
@@ -440,6 +443,8 @@ static void build_json(char *buf, int sz) {
         p+=blaster_json(buf+p,sz-p);
     if (phase==PHASE_TRAILS || (phase==PHASE_ENDED && last_game==GAME_TRAILS))
         p+=trails_json(buf+p,sz-p);
+    if (phase==PHASE_ICE || (phase==PHASE_ENDED && last_game==GAME_ICE))
+        p+=ice_json(buf+p,sz-p);
     if (phase==PHASE_PIXEL || (phase==PHASE_ENDED && last_game==GAME_PIXEL))
         p+=pixel_json(buf+p,sz-p);
     if (phase==PHASE_RUN || (phase==PHASE_ENDED && last_game==GAME_RUN))
@@ -766,6 +771,9 @@ static void init_mode(GameMode chosen_mode) {
     } else if (chosen_mode == GAME_BOMB) {
         phase = PHASE_BOMB;
         bomb_init();
+    } else if (chosen_mode == GAME_ICE) {
+        phase=PHASE_ICE;
+        ice_init();
     } else if (chosen_mode == GAME_PIXEL) {
         phase=PHASE_PIXEL;
         pixel_init();
@@ -934,6 +942,9 @@ static int enough_players_for(GamePhase next) {
             if (players[i].in_match && !players[i].active) return 0;
         return active_players()>=2;
     }
+    if (next==PHASE_ICE)
+        for (int i=0;i<MAX_PLAYERS;i++)
+            if (players[i].in_match && !players[i].active) return 0;
     if (next==PHASE_TRAILS)
         for (int i=0;i<MAX_PLAYERS;i++)
             if (riders[i].alive && !players[i].active) return 0;
@@ -1083,6 +1094,8 @@ static void *game_loop(void *arg) {
             }
         } else if (phase == PHASE_FLOOR) {
             floor_tick();
+        } else if (phase == PHASE_ICE) {
+            ice_tick();
         } else if (phase == PHASE_RUN) {
             run_tick();
         } else if (phase == PHASE_TOWER) {
@@ -1399,7 +1412,9 @@ static void *connection_handler(void *arg) {
                 unsigned bit = 1u << pid;
                 int on_floor = phase == PHASE_FLOOR && (floor_game.alive & bit) &&
                                !(floor_game.falling & bit);
-                if (phase == PHASE_PIXEL) {
+                if (phase == PHASE_ICE) {
+                    ice_input(pid,payload);
+                } else if (phase == PHASE_PIXEL) {
                     pixel_input(pid,payload);
                 } else if (phase == PHASE_RUN) {
                     run_input(pid,payload);

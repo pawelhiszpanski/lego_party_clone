@@ -1,6 +1,9 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Wyceluj i zablokuj moc. Po 3 ślizgach wygrywa najwyższa suma punktów z pól lądowania.": "Aim and lock your power. The highest total from three landing zones wins.",
+	"ŚLIZG %d/3": "SLIDE %d/3",
+	"Strzałki • celowanie     Spacja • zablokuj kierunek i moc": "Arrows • aim     Space • lock direction and power",
 	"Odtwórz 3 wzory jako pierwszy. Strzałki przesuwają kursor, przycisk maluje lub wymazuje pole.": "Be first to copy 3 patterns. Use arrows to move and tap to paint or erase.",
 	"Strzałki • ruch     Spacja • maluj lub wymaż": "Arrows • move     Space • paint or erase",
 	"3 WZORY": "3 PATTERNS",

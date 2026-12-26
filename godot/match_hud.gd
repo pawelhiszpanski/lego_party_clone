@@ -261,6 +261,7 @@ func arena_hud():
 	var seconds = state.time_left
 	var tiles = state.last_game==4
 	var timer = "%d s"%seconds
+	if state.last_game==13: timer = tr("ŚLIZG %d/3")%state.ice.turn
 	var rush = state.last_game==6
 	var battle = state.last_game==8
 	var fill = clampf(seconds/(60. if battle or state.last_game==10 else (45. if rush or state.last_game==11 else 30.)),0.,1.)
@@ -278,7 +279,7 @@ func arena_hud():
 		timer = tr("POLA   %d / 48")%count
 		fill = remaining/float(Tiles.WARNING) if state.floor.tiles.contains("w") else 1.
 	header(tr("KONIEC RUNDY") if ended else Map.NAMES[int(state.last_game)].to_upper(),timer)
-	if not bomb:
+	if not bomb and state.last_game!=13:
 		draw_line(Vector2(312,108),Vector2(1288,108),LINE,5)
 		draw_line(Vector2(312,108),Vector2(312+976*fill,108),Color.CORAL if fill<=.17 or (tiles and fill<1.) else GOLD,5)
 	for p in state.players:
@@ -292,7 +293,12 @@ func arena_hud():
 		draw_circle(Vector2(x,y),24,accent,true,-1,true)
 		text(id+1,x,y,27,INK)
 		text(p.name,x,y+48,30,accent,188)
-		if state.last_game==11:
+		if state.last_game==13:
+			var skater = state.ice.skaters[id]
+			text(int(p.score),x,y+94,40,GOLD,180,true)
+			var status = ("+"+str(int(skater.award))) if state.ice.mode==2 else ("OK  " if skater.locked else "")+str(int(skater.power))+"%"
+			text(status,x,y+131,21,ICE,180)
+		elif state.last_game==11:
 			var r = state.run.runners[id]
 			text("%d%%"%int(p.score/23.),x,y+97,43,GOLD,180,true)
 			draw_rect(Rect2(x-81,y+129,162,9),LINE)
@@ -335,6 +341,7 @@ func arena_hud():
 		for row in state.match.standings:
 			if row.id==p.id: text(tr("Mecz   •   %d pkt")%row.points,x,y+162,21,MUTED)
 	var hint = tr(Map.RULES[int(state.last_game)]) if selected<0 else tr("DEMO   •   Strzałki przejmują sterowanie graczem %d   •   Esc   lobby")%(selected+1)
+	if state.last_game==13 and selected>=0: hint = tr("Strzałki • celowanie     Spacja • zablokuj kierunek i moc")
 	if state.last_game==11 and selected>=0: hint = tr("Góra / dół • zmiana toru     Spacja • skok     Zielone strzałki • turbo")
 	if state.last_game==10 and selected>=0: hint = tr("Strzałki • ruch     E • podnieś lub ukradnij     Spacja • szarża")
 	if battle and selected>=0: hint = tr("Strzałki • ruch     Spacja • strzał     Shift • unik")

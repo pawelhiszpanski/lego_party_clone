@@ -99,6 +99,7 @@
       <button id="evade" type="button">DODGE</button>
       <button id="fire" type="button">FIRE</button>
     </div>
+    <div id="power-rail" hidden><i></i><b></b></div>
     <button id="dash" type="button" aria-label="Dash">DASH</button>
     <div class="joy-dir-indicator" id="joy-dir">●</div>
   </div>
@@ -193,7 +194,7 @@ const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e'
 const editor = document.getElementById('figurine');
 const avatarStatus = document.getElementById('avatar-status');
 let avatarKey = '', savedAvatar, draft, colorMask = 0;
-const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12,TRAILS:13,TOWER:14,RUN:15,PIXEL:16};
+const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12,TRAILS:13,TOWER:14,RUN:15,PIXEL:16,ICE:17};
 const MODE = {PONG:1,BOMB:2,FLOOR:4};
 const ROUND_TABLE_TICK = 100;
 const ROUND_GAIN_TICK = 128;
@@ -202,10 +203,12 @@ const PONG_TEAMS = [
   {name:'Blue', color:'#83bdff'},
   {name:'Red', color:'#ff8074'},
 ];
-const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong','bn-coins','bn-coins','bn-coins','bn-coins'];
-const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails','Tower Trouble','Cosmic Run','Pixel Pulse'];
-const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡','Tower Trouble 🧱','Cosmic Run 🏃','Pixel Pulse 💠'];
-const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86','#c67213','#417502','#ad367c'];
+const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong','bn-coins','bn-coins','bn-coins','bn-coins','bn-coins'];
+const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails','Tower Trouble','Cosmic Run','Pixel Pulse','Frost Drift'];
+const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡','Tower Trouble 🧱','Cosmic Run 🏃','Pixel Pulse 💠','Frost Drift ❄️'];
+const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86','#c67213','#417502','#ad367c','#2364bd'];
+let iceState=null;
+const rail=document.getElementById('power-rail');
 const dash = document.getElementById('dash');
 let fighter;
 
@@ -398,7 +401,7 @@ function vote(opt) {
 let horizontalPad = false, pongOut = false, previousLives = 3;
 function canMove() {
   if (currentPhase === PHASE.PONG && pongOut) return false;
-  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL].includes(currentPhase)
+  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE].includes(currentPhase)
     || (currentPhase === PHASE.SUMO && fighter?.lives && !fighter.out)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
@@ -602,6 +605,12 @@ const stopJoystick = (function setupJoystick() {
   for (const event of ['pointerup','pointercancel','lostpointercapture']) outer.addEventListener(event,endJoy);
   dash.addEventListener('pointerdown', ev => {
     ev.preventDefault();
+    if (currentPhase===PHASE.ICE && canMove() && !dash.disabled) {
+      sendJoystick();
+      sendAction('lock='+iceState.turn+','+iceState.ticks);
+      vibrate(24);
+      return;
+    }
     if (currentPhase===PHASE.RUN && canMove() && !dash.disabled) {
       sendAction('jump');
       vibrate(14);
@@ -935,14 +944,27 @@ function updateUI(state) {
     cockpit.hidden=phase!==PHASE.RACE;
     trailPanel.hidden=phase!==PHASE.TRAILS;
     rider=null;
-    document.getElementById('score-icon').textContent = phase === PHASE.PIXEL ? '💠' : phase === PHASE.RUN ? '🏁' : phase === PHASE.TOWER ? '🧱' : phase === PHASE.RUSH ? '🎨' : '🪙';
+    document.getElementById('score-icon').textContent = phase === PHASE.ICE ? '❄️' : phase === PHASE.PIXEL ? '💠' : phase === PHASE.RUN ? '🏁' : phase === PHASE.TOWER ? '🧱' : phase === PHASE.RUSH ? '🎨' : '🪙';
     document.getElementById('score-icon').hidden = phase === PHASE.SUMO || phase === PHASE.BLASTER;
     document.getElementById('panel-joystick').classList.toggle('battle',phase===PHASE.BLASTER);
-    document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN);
+    document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN || phase === PHASE.ICE);
+    rail.hidden=phase!==PHASE.ICE;
+    document.getElementById('panel-joystick').classList.toggle('icy',phase===PHASE.ICE);
     document.getElementById('panel-joystick').classList.toggle('running',phase===PHASE.RUN);
     dash.setAttribute('aria-label',phase===PHASE.RUN ? wording('Jump','Skok') : 'Dash');
     document.getElementById('panel-joystick').classList.toggle('tower', phase === PHASE.TOWER);
     showPanel(phase);
+  }
+  iceState=state.ice;
+  if (phase===PHASE.ICE && me) {
+    const s=iceState.skaters[myId];
+    dash.disabled=!!(startingIn || s.locked || iceState.mode);
+    dash.textContent=iceState.mode===2?'+'+s.award:s.locked?'✓':wording('LOCK','BLOKUJ');
+    dash.setAttribute('aria-label',wording('Lock direction and power','Zablokuj kierunek i moc'));
+    dash.style.setProperty('--ready',s.power*3.6+'deg');
+    rail.style.setProperty('--power',s.power+'%');
+    rail.querySelector('b').textContent=s.power+'%';
+    rail.classList.toggle('locked',!!s.locked);
   }
   if (phase===PHASE.PIXEL && me) {
     const a=state.pixel[myId];
@@ -1077,6 +1099,9 @@ function updateUI(state) {
     wording('Practice · Tap READY to start','Trening · Kliknij GOTOWY, aby zacząć');
   else if (phase === PHASE.PONG) bot.textContent = pg.sides?.length > 2
     ? wording('3 lives · Last player standing wins','3 życia · Wygrywa ostatni gracz') : localize('First to 3 points');
+  else if (phase===PHASE.ICE) bot.textContent=wording('Slide ','Ślizg ')+iceState.turn+'/3 · '+
+    (iceState.mode===2?wording('Landing','Lądowanie'):iceState.mode===1?wording('Sliding','Ślizg'):
+     iceState.skaters[myId]?.locked?wording('Waiting for others','Czekamy na innych'):wording('Aim and lock power','Wyceluj i zablokuj moc'));
   else if (phase===PHASE.PIXEL) bot.textContent=wording('Copy the top pattern · Hold an arrow to repeat','Odtwórz górny wzór · Przytrzymaj strzałkę, by iść dalej');
   else if (phase===PHASE.RUN && sprinter) bot.textContent = state.time_left+' s · '+(
     sprinter.stun ? wording('Hit!','Trafienie!') : sprinter.boost ? 'TURBO!' :
@@ -1168,7 +1193,7 @@ function showPanel(phase) {
 
   if      (phase === PHASE.LOBBY)  pLobby.style.display = 'flex';
   else if (phase === PHASE.VOTING) pVote.style.display  = 'flex';
-  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.BLASTER, PHASE.TOWER, PHASE.RUN].includes(phase)) pJoy.style.display = 'flex';
+  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.BLASTER, PHASE.TOWER, PHASE.RUN, PHASE.ICE].includes(phase)) pJoy.style.display = 'flex';
   else if (phase === PHASE.PONG)   pDpad.style.display  = 'flex';
   else if ([PHASE.ENDED, PHASE.PODIUM, PHASE.PAUSED].includes(phase)) pResults.style.display = 'flex';
 }

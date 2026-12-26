@@ -179,6 +179,26 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
+	demo.state.choices = [13,9,7,3]
+	key(KEY_A)
+	key(KEY_SPACE)
+	await check_preview(game.frost,"frost")
+	await create_timer(1.7).timeout
+	demo.elapsed = 3.92
+	await snap("frost-drift")
+	demo.elapsed = 6.1
+	await create_timer(.14).timeout
+	await snap("frost-slide")
+	await create_timer(1.15).timeout
+	await snap("frost-glide")
+	demo.elapsed = 36.
+	await snap("frost-result")
+	if demo.state.phase!=4 or demo.state.result.winners.is_empty():
+		push_error("Frost Drift result missing")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
 	demo.state.choices = [12,9,7,3]
 	key(KEY_A)
 	key(KEY_SPACE)
