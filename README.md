@@ -100,7 +100,7 @@ The launcher passes the selected Python interpreter to Godot for QR code generat
 
 Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the arena so you can spot your starting position and read the rules during the **3–2–1** countdown. Controls and the game clock start together after the countdown.
 
-Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all ten games, including the seven missing from the ballot.
+Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all eleven games, including the eight missing from the ballot.
 
 ![Cosmic Sumo](screenshots/match/sumo.png)
 
@@ -116,7 +116,16 @@ Each round offers **three distinct games** in slots A–C. Everyone sees the sam
 | A–C | [Blaster Battle](screenshots/match/blaster-battle.png) | Hold FIRE and use cover. Score the most eliminations in 60 seconds. |
 | A–C | [Light Trails](screenshots/match/light-trails.png) | Ride a neon bike, cut off rivals and be the last rider standing. |
 | A–C | [Tower Trouble](screenshots/match/tower-trouble.png) | Build the tallest tower and steal blocks from rivals. |
-| **D** | Random | Pick from the entire pool of ten games. |
+| A–C | [Cosmic Run](screenshots/match/cosmic-run.png) | Dodge swinging hammers and jump over rotating arms and hurdles. |
+| **D** | Random | Pick from the entire pool of eleven games. |
+
+### Cosmic Run
+
+Race across three straights. Your runner moves forward and turns automatically. Slide the joystick up or down to steer, even when running to the left. Tap **Jump** to clear obstacles. Cross the green arrows on foot for a speed boost. Rotating platforms pull you sideways, and hits briefly stun you. The first runner across the finish wins. If nobody finishes within 45 seconds, the furthest runner wins.
+
+In the desktop demo, use Up and Down to steer and Space to jump.
+
+![Cosmic Run](screenshots/match/cosmic-run.png)
 
 ### Tower Trouble
 
@@ -249,6 +258,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `AVATAR:<color>:<face>` | Save both astronaut settings in the lobby. Individual `COLOR:<color>` and `FACE:<face>` commands are also supported. |
 | `VOTE:<letter>` | Cast or change a vote. A–C select the corresponding entries in `choices`. D selects Random. |
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, Falling Floor, Cosmic Sumo, or Color Rush. |
+| `ACTION:jump` | Jump in Cosmic Run. The vertical joystick axis controls steering. |
 | `ACTION:grab`, `ACTION:dash` | Pick up or steal a block, or dash in Tower Trouble. |
 | `ACTION:left`, `ACTION:right` | Queue a relative turn in Light Trails. |
 | `ACTION:fire`, `ACTION:stop`, `ACTION:dodge` | Refresh held fire every 65 ms, release fire, or dodge in Blaster Battle. Movement uses analog joystick input. |
@@ -281,11 +291,11 @@ The bridge also sends `ROOM:<pin>` to the phone before forwarding `WELCOME` or `
 
 `phase` identifies the current screen or game. The vote codes inside `votes` and the game IDs in `last_game` use a separate numbering scheme.
 
-| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers | Blaster Battle | Light Trails | Tower Trouble |
+| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers | Blaster Battle | Light Trails | Tower Trouble | Cosmic Run |
 
-- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers, 8 Blaster Battle, 9 Light Trails, 10 Tower Trouble). Random resolves to a playable game before `last_game` is set.
+- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers, 8 Blaster Battle, 9 Light Trails, 10 Tower Trouble, 11 Cosmic Run). Random resolves to a playable game before `last_game` is set.
 - `match` holds the host ID, current round, round limit, completed rounds, and standings. Use `match.standings[].points` for match points and `players[].score` for the individual round score.
 - `result.winners` lists the round winners by name. `result.eliminated` names the player holding the bomb when it exploded, or is `null`. `pong.win` identifies the winning side, or `-1` while the outcome is undecided.
 
@@ -310,6 +320,8 @@ Example of a **partial** JSON payload during voting, with the `STATE:` prefix an
 }
 ```
 
+During Cosmic Run, `run.ticks` drives obstacle motion. `run.runners` contains jump, stun, protection and boost timers. Scores track distance from 0 to 2300.
+
 During Tower Trouble, `tower.bricks` lists block positions and kinds. `tower.builders` stores each base, stack, carried block and action timers. Kind 0 means empty and 5 means gold.
 
 During Light Trails, `trails.period` counts simulation ticks per cell. Each entry of `trails.riders` gives the start cell, heading, survival state, crash tick and path. Each path digit encodes a completed step (0 right, 1 down, 2 left, 3 up).
@@ -326,6 +338,7 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 
 | Command | Purpose |
 | --- | --- |
+| `make check-run` | Check steering, jumps, collisions, boosts and race completion. |
 | `make check-tower` | Check pickup, scoring, theft and dash interactions. |
 | `make check-trails` | Check relative turns, self-collisions, opposing trails, ties and speed changes. |
 | `make check-blaster` | Check cover, dodge, simultaneous KOs, respawn protection and ties. |
@@ -333,7 +346,7 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 | `make check-rush` | Test captures, contested tiles, bonus duration, bounds, timing and tied winners. |
 | `make check-sumo` | Test random ballots, the full random pool, dash collisions, respawns, ties and the round limit. |
 | `make check-pong` | Test paddle collisions, eliminations, reflecting walls, and 400 simulated polygon rounds on the C server. |
-| `make check-match` | Check language switching, audio cues, voting, all ten minigames, results, shared podiums, rematches, and the return to the lobby. |
+| `make check-match` | Check language switching, audio cues, voting, all eleven minigames, results, shared podiums, rematches, and the return to the lobby. |
 | `make benchmark-3d` | Run the lobby demo without the normal 60 FPS cap and print frame rate samples to the terminal. |
 
 Both commands write screenshots to `captures/` and overwrite earlier files with the same names. The first benchmark sample includes startup. Later samples include the time taken to save the preceding screenshot.

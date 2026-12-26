@@ -116,7 +116,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -155,7 +155,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     const next = match.completed === match.total ? 'Podium' : localize('Next round');
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
-  if (phase === PHASE.COINS || phase === PHASE.RUSH || phase === PHASE.BLASTER || phase === PHASE.TOWER) {
+  if (phase === PHASE.COINS || phase === PHASE.RUSH || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN) {
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
   }
   if (phase === PHASE.VOTING) return wording(`${round} · ${vote_left}s left to vote`, `${round} · Głosowanie ${vote_left} s`);
@@ -211,6 +211,28 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillRect(772, py1 - 44, 14, 88);
     arenaDot(ctx, bx, by, 10, '#fff6df');
     return;
+  }
+  if (state.phase === PHASE.RUN) {
+    const t=state.run.ticks;
+    for (let row=0;row<3;row++) {
+      const y=110+190*row, sign=row===1?-1:1;
+      ctx.fillStyle='#344c86';
+      ctx.fillRect(15,y-77,770,154);
+      if (row<2) ctx.fillRect(350+320*sign,y+77,100,36);
+      arenaDot(ctx,400-200*sign,y+52*Math.sin(t*.058+2*row),22,'#ff3257');
+      ctx.fillStyle='#a4ff33';
+      ctx.fillRect(380-98*sign,y-38*sign-20,40,40);
+      arenaDot(ctx,400,y,72,'#152643');
+      ctx.fillStyle='#ff3257';
+      ctx.fillRect(395+192*sign,y-70,10,140);
+      ctx.save();
+      ctx.translate(400,y);
+      ctx.rotate(-t*.044-row);
+      ctx.fillRect(-70,-6,140,12);
+      ctx.restore();
+    }
+    ctx.fillStyle='#ffcb27';
+    ctx.fillRect(716,420,8,140);
   }
   if (state.phase === PHASE.TOWER) {
     for (const p of state.players) {
@@ -322,6 +344,7 @@ function drawSpectatorArena(canvas, state) {
     }
     if (state.phase === PHASE.SUMO && state.sumo.fighters[player.id].out) continue;
     if (state.phase === PHASE.FLOOR && !(floor?.alive & (1 << player.id))) continue;
+    if (state.run?.runners[player.id].jump) arenaDot(ctx,player.x,player.y,29,'#fff6df');
     if (state.phase === PHASE.BOMB && player.id === state.bomb.holder) {
       arenaDot(ctx, player.x, player.y, 31, '#fff6df');
     }

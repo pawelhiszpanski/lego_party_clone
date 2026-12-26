@@ -348,6 +348,8 @@ def spectate():
         'countdown_ticks',
     )}
     view['bomb'] = {'holder': state['bomb']['holder']}
+    if 'run' in state:
+        view['run'] = state['run']
     if 'tower' in state:
         view['tower'] = state['tower']
     if 'trails' in state:

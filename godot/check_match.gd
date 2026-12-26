@@ -169,6 +169,24 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
+	demo.state.choices = [11,9,7,3]
+	key(KEY_A)
+	key(KEY_SPACE)
+	await check_preview(game.course,"run")
+	demo.elapsed = 14.
+	await create_timer(.5).timeout
+	await snap("cosmic-run")
+	if not game.course.visible or not demo.state.players.any(func(p): return p.score>0):
+		push_error("Missing runner progress")
+		failed = true
+	demo.elapsed = 48.
+	await snap("run-results")
+	if demo.state.phase!=4 or demo.state.result.winners.is_empty():
+		push_error("Missing run results")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
 	demo.state.choices = [10,9,7,3]
 	key(KEY_A)
 	key(KEY_SPACE)

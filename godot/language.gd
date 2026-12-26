@@ -1,6 +1,8 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Bieg automatyczny • Steruj w górę i w dół. Skacz nad przeszkodami!": "Auto-run • Steer up or down. Jump over obstacles!",
+	"Góra / dół • zmiana toru     Spacja • skok     Zielone strzałki • turbo": "Up / down • steer     Space • jump     Green arrows • boost",
 	"Zbieraj lub kradnij klocki i wracaj na swoją platformę. Złoty klocek daje 3 piętra!": "Collect or steal bricks and return home. Gold adds three floors!",
 	"Strzałki • ruch     E • podnieś lub ukradnij     Spacja • szarża": "Arrows • move     E • grab or steal     Space • dash",
 	"WRACAJ": "RETURN",

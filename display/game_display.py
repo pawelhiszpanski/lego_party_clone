@@ -1,3 +1,4 @@
+import math
 import sys
 import pygame
 
@@ -97,6 +98,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 15:
+                self._draw_run(state)
             elif phase == 14:
                 self._draw_tower(state)
             elif phase == 13:
@@ -177,6 +180,28 @@ class GameDisplay:
         elif viewport.width and viewport.height:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
+
+    def _draw_run(self, state):
+        self._arena_r.draw(state)
+        t = state['run']['ticks']
+        for row in range(3):
+            y = 110 + row * 190
+            sign = -1 if row == 1 else 1
+            pygame.draw.rect(self.screen, '#344c86', (15, y-77, 770, 154))
+            if row < 2:
+                pygame.draw.rect(self.screen, '#526395', (350+320*sign, y+77, 100, 36))
+            pygame.draw.circle(self.screen, '#ff3257', (400-200*sign, y+int(52*math.sin(t*.058+2*row))), 22)
+            pygame.draw.rect(self.screen, '#a4ff33', (380-98*sign, y-38*sign-20, 40, 40))
+            pygame.draw.circle(self.screen, '#152643', (400, y), 72)
+            angle = t*.044+row
+            dx, dy = 70*math.cos(angle), -70*math.sin(angle)
+            pygame.draw.line(self.screen, '#ff3257', (400-dx, y-dy), (400+dx, y+dy), 12)
+            pygame.draw.rect(self.screen, '#ff3257', (587 if row != 1 else 203, y-70, 10, 140))
+        pygame.draw.line(self.screen, C['gold'], (720, 420), (720, 560), 7)
+        for p in state['players']:
+            if state['run']['runners'][p['id']]['jump']:
+                pygame.draw.circle(self.screen, C['white'], (p['x'], p['y']), 30, 3)
+            self._player_r.draw_player(p, show_score=False)
 
     def _draw_tower(self, state):
         self._arena_r.draw(state)
@@ -287,6 +312,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 11:
+            self._draw_run(state)
         elif last_game == 10:
             self._draw_tower(state)
         elif last_game == 9:
