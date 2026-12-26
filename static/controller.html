@@ -123,6 +123,14 @@
     </div>
   </div>
 
+  <section id="cockpit" hidden>
+    <div id="race-stats"></div>
+    <div class="wheel-row">
+      <div id="steering"><b>❮</b><i></i><b>❯</b></div>
+      <button id="drift" type="button">DRIFT</button>
+    </div>
+    <div id="drive-tip"></div>
+  </section>
   <div id="panel-results">
     <ol id="match-standings" aria-label="Match standings"></ol>
     <p id="result-countdown" class="match-round" hidden></p>
@@ -173,7 +181,7 @@ const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e'
 const editor = document.getElementById('figurine');
 const avatarStatus = document.getElementById('avatar-status');
 let avatarKey = '', savedAvatar, draft, colorMask = 0;
-const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10};
+const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11};
 const MODE = {PONG:1,BOMB:2,FLOOR:4};
 const ROUND_TABLE_TICK = 100;
 const ROUND_GAIN_TICK = 128;
@@ -182,10 +190,10 @@ const PONG_TEAMS = [
   {name:'Blue', color:'#83bdff'},
   {name:'Red', color:'#ff8074'},
 ];
-const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins'];
-const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush'];
-const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨'];
-const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f'];
+const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong'];
+const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers'];
+const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁'];
+const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821'];
 const dash = document.getElementById('dash');
 let fighter;
 
@@ -217,6 +225,7 @@ function disconnect(socket) {
   ws = null;
   clearInterval(pingTimer);
   clearTimeout(joinRetry);
+  releaseDrive();
   releasePad();
   stopJoystick();
   if (editor.open) editor.close();
@@ -377,7 +386,7 @@ function vote(opt) {
 let horizontalPad = false, pongOut = false, previousLives = 3;
 function canMove() {
   if (currentPhase === PHASE.PONG && pongOut) return false;
-  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH].includes(currentPhase)
+  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE].includes(currentPhase)
     || (currentPhase === PHASE.SUMO && fighter?.lives && !fighter.out)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
@@ -674,6 +683,62 @@ function updatePaddle(pg, me) {
   if (padPointer !== null && !startingIn && lastY === null) flushPaddle();
 }
 
+const cockpit = document.getElementById('cockpit');
+const wheel = document.getElementById('steering');
+const driftButton = document.getElementById('drift');
+let steeringId = null, driftId = null, steering = 0, driveTimer, charged = false;
+function driveNow() {
+  if (currentPhase === PHASE.RACE) sendAction('steer='+steering.toFixed(3)+',drift='+Number(driftId!==null));
+}
+function syncDrive() {
+  clearInterval(driveTimer);
+  driveNow();
+  if (steeringId!==null || driftId!==null) driveTimer=setInterval(driveNow,40);
+}
+function aimWheel(e) {
+  const box=wheel.getBoundingClientRect();
+  const x=(e.clientX-box.left)/box.width*2-1;
+  steering=Math.sign(x)*Math.min(1,Math.max(0,(Math.abs(x)-.08)/.59));
+  wheel.style.setProperty('--pos',(50+steering*36)+'%');
+}
+function releaseDrive(id) {
+  if (id===undefined || id===steeringId) {
+    steeringId=null; steering=0; wheel.style.setProperty('--pos','50%');
+  }
+  if (id===undefined || id===driftId) {
+    driftId=null; driftButton.classList.remove('held');
+  }
+  syncDrive();
+}
+for (const el of [wheel,driftButton]) {
+  el.addEventListener('pointerdown',e=>{
+    if (e.button!==0 || currentPhase!==PHASE.RACE) return;
+    if ((el===wheel?steeringId:driftId)!==null) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    if (el===wheel) {steeringId=e.pointerId; aimWheel(e);}
+    else {driftId=e.pointerId; el.classList.add('held');}
+    syncDrive();
+  });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    el.addEventListener(event,e=>{
+      if (e.pointerId===steeringId || e.pointerId===driftId) releaseDrive(e.pointerId);
+    });
+  }
+}
+wheel.addEventListener('pointermove',e=>{ if(e.pointerId===steeringId) aimWheel(e); });
+function renderRace(car) {
+  document.getElementById('race-stats').textContent = 'P'+car.rank+'   /   '+wording('LAP ','OKR. ')+car.lap+' / 3';
+  const ready=car.charge>=15;
+  if (ready && !charged) vibrate(35);
+  charged=ready;
+  driftButton.style.setProperty('--load',Math.min(360,car.charge*24)+'deg');
+  driftButton.textContent=ready?wording('RELEASE','PUŚĆ'):car.boost?'TURBO':'DRIFT';
+  document.getElementById('drive-tip').textContent = matchMedia('(orientation:portrait)').matches ?
+    wording('Rotate your phone for two-thumb steering','Obróć telefon poziomo, żeby sterować dwoma kciukami') :
+    wording('Auto throttle · Hold drift in turns, then release','Gaz automatyczny · Trzymaj drift w zakręcie i puść');
+}
+
 function updateUI(state) {
   const phase   = state.phase   ?? 0;
   const players = state.players ?? [];
@@ -708,12 +773,16 @@ function updateUI(state) {
   if (phase !== currentPhase) {
     releasePad();
     stopJoystick();
+    if (currentPhase===PHASE.RACE) releaseDrive();
+    charged = false;
     currentPhase = phase;
+    cockpit.hidden=phase!==PHASE.RACE;
     document.getElementById('score-icon').textContent = phase === PHASE.RUSH ? '🎨' : '🪙';
     document.getElementById('score-icon').hidden = phase === PHASE.SUMO;
     document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO);
     showPanel(phase);
   }
+  if (phase===PHASE.RACE && me) renderRace(state.race.cars[myId]);
   if (phase === PHASE.FLOOR) {
     if (wasAlive && !floorAlive) {
       releasePad();
@@ -916,7 +985,7 @@ document.addEventListener('keydown', e => {
   if (d) press(d, e);
 });
 document.addEventListener('keyup', e => { const d = KMAP[e.key]; if (d && !activity) release(d); });
-function releaseControls() { releasePad(); stopJoystick(); }
+function releaseControls() { releaseDrive(); releasePad(); stopJoystick(); }
 window.addEventListener('blur', releaseControls);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseControls(); });
 document.getElementById('player-name').addEventListener('keydown', e => {

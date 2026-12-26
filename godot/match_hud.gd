@@ -133,7 +133,28 @@ func countdown():
 	if mode==1 and multi_pong(): rule = tr("Chroń swój bok. Masz 3 życia. Wygrywa ostatni gracz.")
 	text(rule,800,853,30,Color.WHITE,1300)
 
+func race_hud():
+	var r = state.race
+	header("MOON CIRCUIT","%02d:%05.2f"%[int(r.ticks/3600),fmod(r.ticks/60.,60.)])
+	for p in state.players:
+		var c = r.cars[int(p.id)]
+		var x = 119 if int(p.id)%2==0 else 1481
+		var y = 207+int(p.id/2)*260
+		var accent = player_color(p)
+		card(x-101,y,202,199,accent)
+		text(p.name,x,y+34,28,accent,180)
+		text("P%d"%c.rank,x,y+91,54,GOLD if c.rank==1 else Color.WHITE,180,true)
+		text(tr("OKR. %d/3")%c.lap,x,y+146,25,ICE)
+		draw_rect(Rect2(x-78,y+170,156,9),LINE)
+		draw_rect(Rect2(x-78,y+170,156*(c.boost/45. if c.boost else minf(c.charge/15.,1.)),9),ICE if c.boost else GOLD)
+	var hint = tr("Strzałki • skręt     Spacja • drift") if selected>=0 else tr("Niebieskie strzałki • turbo")
+	if state.phase==4: hint = tr("Wygrywa   •   ")+", ".join(state.result.winners)
+	text(hint,800,860,29,ICE)
+
 func arena_hud():
+	if state.last_game==7:
+		race_hud()
+		return
 	if state.last_game==1:
 		pong_hud()
 		return

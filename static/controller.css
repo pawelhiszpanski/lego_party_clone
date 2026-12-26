@@ -244,4 +244,31 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
   .sumo #joy-outer { width:min(32vw,48dvh) }
   .sumo #dash { width:min(25vw,37dvh) }
 }
+#screen-game.active:has(#cockpit:not([hidden])) {
+  width:100%; max-width:1100px; gap:4px; padding:8px max(5vw,env(safe-area-inset-left),env(safe-area-inset-right));
+  touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+#screen-game:has(#cockpit:not([hidden])) :is(#match-round,#game-bottom,#disp-score,#score-icon) { display:none }
+#screen-game:has(#cockpit:not([hidden])) .player-bar { position:absolute; top:10px; left:5vw; width:24vw; max-width:180px; padding:4px 8px }
+#screen-game:has(#cockpit:not([hidden])) .avatar { font-size:28px }
+#cockpit:not([hidden]) { display:flex; flex:1; flex-direction:column; width:100%; align-items:center }
+#race-stats { white-space:pre; color:#c2ff52; font-size:clamp(18px,6dvh,28px); font-weight:900; font-style:italic }
+.wheel-row { display:flex; width:100%; flex:1; align-items:center; justify-content:space-between; padding-inline:2vw 5vw }
+#steering,#drift { touch-action:none; border:3px solid #78eaff; box-shadow:0 6px #193872,0 0 25px #3cdfff38 }
+#steering { display:flex; position:relative; align-items:center; justify-content:space-between; width:min(45vw,430px);
+  height:min(42dvh,170px); padding:0 8%; border-radius:60px; font-size:clamp(28px,8dvh,60px); color:#94faff;
+  background:linear-gradient(90deg,#174780,#081332 45% 55%,#174780) }
+#steering i { position:absolute; left:var(--pos,50%); transform:translateX(-50%); width:21%; height:73%; border-radius:40px;
+  background:linear-gradient(#aaffff,#2fa5e2); box-shadow:0 4px #1769ac }
+#drift { width:min(46dvh,25vw,220px); aspect-ratio:1; border-radius:50%; font-size:clamp(15px,5dvh,26px);
+  font-weight:900; color:white; padding:0; border-color:#ffa962; box-shadow:0 6px #86264c;
+  background:radial-gradient(closest-side,#ff8230,#be203b 83%,transparent 84%),conic-gradient(#dbff51 var(--load,0deg),#581941 0) }
+#drift.held { transform:translateY(5px); box-shadow:0 0 24px #ff8a30 }
+#drive-tip { color:var(--muted); font-size:clamp(12px,4dvh,17px); padding-bottom:env(safe-area-inset-bottom) }
+@media (orientation:portrait) {
+  #screen-game:has(#cockpit:not([hidden])) .player-bar { position:static; width:100% }
+  .wheel-row { padding:0 }
+  #steering { width:52vw; height:26vw }
+  #drift { width:31vw; font-size:4vw }
+}
 @media (prefers-reduced-motion:reduce) { * { transition:none !important } }

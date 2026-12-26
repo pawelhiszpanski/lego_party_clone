@@ -331,7 +331,7 @@ class VotingRenderer:
 
         games = [('Coins', C['vote_a']), ('Pong', C['vote_b']), ('Hot Potato', C['vote_c']),
                  ('Random', (77, 85, 107)), ('Falling Floor', C['vote_e']), ('Cosmic Sumo', (177, 69, 31)),
-                 ('Color Rush', (172, 40, 127))]
+                 ('Color Rush', (172, 40, 127)), ('Cosmic Racers', (63, 117, 34))]
         for i, mode in enumerate(state['choices']):
             letter, key = 'ABCD'[i], 'v' + 'abcd'[i]
             name, color = games[mode]

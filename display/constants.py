@@ -54,5 +54,5 @@ PLAYER_RGB: dict[str, tuple[int, int, int]] = {
 
 PLAYER_R = 22
 
-PHASE_LBL = ['LOBBY', 'VOTING', 'COINS', 'PONG', 'ROUND RESULTS', 'HOT POTATO', 'PODIUM', 'PAUSED', 'FALLING FLOOR', 'COSMIC SUMO', 'COLOR RUSH']
-PHASE_COL = [C['gold'], C['vote_c'], C['green'], C['vote_b'], C['red'], (220, 100, 20), C['gold'], C['dim'], C['white'], C['gold'], C['green']]
+PHASE_LBL = ['LOBBY', 'VOTING', 'COINS', 'PONG', 'ROUND RESULTS', 'HOT POTATO', 'PODIUM', 'PAUSED', 'FALLING FLOOR', 'COSMIC SUMO', 'COLOR RUSH', 'COSMIC RACERS']
+PHASE_COL = [C['gold'], C['vote_c'], C['green'], C['vote_b'], C['red'], (220, 100, 20), C['gold'], C['dim'], C['white'], C['gold'], C['green'], C['gold']]

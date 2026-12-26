@@ -5,7 +5,7 @@ PYTHON ?= $(or $(if $(VIRTUAL_ENV),$(VIRTUAL_ENV)/bin/python),$(wildcard .venv/b
 
 all: $(TARGET)
 
-$(TARGET): server.c sumo.h color_rush.h
+$(TARGET): server.c sumo.h color_rush.h racers.h
 	$(CC) $(CFLAGS) -o $(TARGET) server.c -lm
 	@echo "OK: ./$(TARGET)"
 
@@ -27,6 +27,11 @@ benchmark-3d:
 check-match:
 	"$(GODOT)" --path godot --script res://check_match.gd
 
+check-race:
+	mkdir -p captures
+	$(CC) $(CFLAGS) -o captures/test-race tests/race.c -lm
+	./captures/test-race
+
 check-rush:
 	mkdir -p captures
 	$(CC) $(CFLAGS) -o captures/test-rush tests/rush.c -lm
@@ -45,4 +50,4 @@ check-pong:
 run-3d: $(TARGET)
 	GODOT="$(GODOT)" "$(PYTHON)" run_game.py --3d
 
-.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-pong check-sumo check-rush
+.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-pong check-sumo check-rush check-race

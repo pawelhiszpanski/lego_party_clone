@@ -116,7 +116,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -145,7 +145,7 @@ async function startWatching() {
   await poll();
 }
 
-function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, sumo, result_seconds, flight_ticks, countdown_ticks}) {
+function spectatorSummary({phase, match, players, time_left, vote_left, pong, bomb, floor, sumo, race, result_seconds, flight_ticks, countdown_ticks}) {
   if (phase === PHASE.LOBBY) return wording(`${players.length}/4 players`, `Gracze ${players.length}/4`);
   if (phase === PHASE.PODIUM) return wording(`${match.completed} of ${match.total} rounds played`, `Rozegrane rundy ${match.completed}/${match.total}`);
   const round = wording(`Round ${match.round}/${match.total}`, `Runda ${match.round}/${match.total}`);
@@ -164,6 +164,8 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     return [round, ...lives].join(' · ');
   }
   if (phase === PHASE.PONG) return wording(`${round} · Blue ${pong.s0} – ${pong.s1} Red`, `${round} · Niebiescy ${pong.s0} – ${pong.s1} Czerwoni`);
+  if (phase === PHASE.RACE) return players.slice().sort((a,b)=>race.cars[a.id].rank-race.cars[b.id].rank)
+    .map(p=>'P'+race.cars[p.id].rank+' '+p.name+' '+race.cars[p.id].lap+'/3').join(' · ');
   if (phase === PHASE.SUMO) return [round,...players.map(p => p.name+' ♥ '+sumo.fighters[p.id].lives)].join(' · ');
   if (phase === PHASE.FLOOR) {
     const remaining = players.filter(p => floor.alive & (1 << p.id)).length;
@@ -209,6 +211,22 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillRect(772, py1 - 44, 14, 88);
     arenaDot(ctx, bx, by, 10, '#fff6df');
     return;
+  }
+  if (state.phase === PHASE.RACE) {
+    const points=state.race.track;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    points.forEach(([x,y],i)=>{
+      const [a,b]=points[(i+points.length-1)%points.length];
+      const [c,d]=points[(i+1)%points.length], [e,f]=points[(i+2)%points.length];
+      ctx.bezierCurveTo(x+(c-a)/6,y+(d-b)/6,c-(e-x)/6,d-(f-y)/6,c,d);
+    });
+    ctx.closePath();
+    for(const [w,color] of [[104,'#beff44'],[94,'#303954']]) {
+      ctx.lineWidth=w; ctx.strokeStyle=color; ctx.stroke();
+    }
+    ctx.restore();
   }
   if (state.phase === PHASE.RUSH) {
     const {cells,pickup,kind} = state.rush;

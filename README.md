@@ -100,7 +100,7 @@ The launcher passes the selected Python interpreter to Godot for QR code generat
 
 Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the arena so you can spot your starting position and read the rules during the **3–2–1** countdown. Controls and the game clock start together after the countdown.
 
-Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all six games, including the three missing from the ballot.
+Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all seven games, including the four missing from the ballot.
 
 ![Cosmic Sumo](screenshots/match/sumo.png)
 
@@ -112,11 +112,28 @@ Each round offers **three distinct games** in slots A–C. Everyone sees the sam
 | A–C | [Falling Floor](screenshots/match/Falling%20Floor.png) | Use the joystick to stay on an **8 × 6** platform grid. You have **1.5 seconds** to leave orange, cracking tiles. More tiles fall each wave. Stepping into an existing hole also eliminates you. The last player standing wins. |
 | A–C | [Cosmic Sumo](screenshots/match/sumo.png) | Knock rivals off a shrinking ring. Use the left stick to aim and tap **DASH** with your right thumb. With the stick centered, dash toward the nearest unshielded rival. |
 | A–C | [Color Rush](screenshots/match/color-rush.png) | Paint the floor with your suit color. Cross a rival's trail to take their tiles. The most tiles after **45 seconds** wins. |
-| **D** | Random | Pick from the entire pool of six games. |
+| A–C | [Cosmic Racers](screenshots/match/moon-circuit.png) | Race three laps of Moon Circuit. Cut inside on bends, slide through turns and hit blue boost pads. |
+| **D** | Random | Pick from the entire pool of seven games. |
+
+### Cosmic Racers
+
+![Moon Circuit](screenshots/match/moon-circuit.png)
+
+Turn your phone sideways. The kart accelerates automatically and follows the road with steering assistance. Tap or slide on the left pad to steer relative to the kart. The closer you move to the edge of the pad, the harder you steer. Release to center the steering.
+
+Hold **DRIFT** with your right thumb while steering into a bend. Release when the ring fills for a short turbo boost. Blue arrows also boost your speed. Contact can push you off line, and scraping the barriers costs speed. The first kart across the line after three laps wins.
+
+![Landscape controller](screenshots/match/race-controller.png)
+
+In demo mode select the letter next to Cosmic Racers, press **Space**, then steer with **← →** and hold **Space** to drift. The other karts drive themselves.
+
+### Color Rush
 
 In Color Rush, the **16 × 12** board tracks current ownership. Each captured tile adds one to your score and removes one from its previous owner. A tile contested on the same tick keeps its color. Tied leaders each earn a match point.
 
 Yellow arrows give extra speed. A pink plus also paints the four adjacent tiles. Walk over a pickup to activate it for **four seconds**. The first appears after three seconds, then a new one appears every seven seconds.
+
+### Cosmic Sumo
 
 In Cosmic Sumo, each player starts with **three lives**. Dash recharges in **2.5 seconds**. After a fall, you return near the center with one second of protection. Dashing ends protection early. The last player standing wins. If the last players fall together, they share the point. At **75 seconds**, players with the most lives share the win.
 
@@ -191,6 +208,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `AVATAR:<color>:<face>` | Save both astronaut settings in the lobby. Individual `COLOR:<color>` and `FACE:<face>` commands are also supported. |
 | `VOTE:<letter>` | Cast or change a vote. A–C select the corresponding entries in `choices`. D selects Random. |
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, Falling Floor, Cosmic Sumo, or Color Rush. |
+| `ACTION:steer=-0.65,drift=1` | Hold left steering and drift. Steering ranges from -1 to 1. Input expires after 12 simulation ticks. |
 | `ACTION:x=1,y=0,dash=1` | Dash right in Cosmic Sumo. Use both axes at zero for automatic targeting. |
 | `ACTION:<directions>` | Send directional input using L, R, U, or D, for example `ACTION:U` or `ACTION:RD`. |
 | `ACTION:pad=300` | Target the center of the Pong paddle. The 44–556 range maps to the full travel along the assigned side. The maximum step is 18 units in duels and 22 on polygons. |
@@ -218,11 +236,11 @@ The bridge also sends `ROOM:<pin>` to the phone before forwarding `WELCOME` or `
 
 `phase` identifies the current screen or game. The vote codes inside `votes` and the game IDs in `last_game` use a separate numbering scheme.
 
-| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush |
+| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers |
 
-- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush). Random resolves to a playable game before `last_game` is set.
+- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers). Random resolves to a playable game before `last_game` is set.
 - `match` holds the host ID, current round, round limit, completed rounds, and standings. Use `match.standings[].points` for match points and `players[].score` for the individual round score.
 - `result.winners` lists the round winners by name. `result.eliminated` names the player holding the bomb when it exploded, or is `null`. `pong.win` identifies the winning side, or `-1` while the outcome is undecided.
 
@@ -247,6 +265,8 @@ Example of a **partial** JSON payload during voting, with the `STATE:` prefix an
 }
 ```
 
+During Cosmic Racers, `race.track` contains the closed Catmull-Rom control polygon. `race.cars` is indexed by player ID and carries heading in radians, speed, rank, lap, drift, charge, boost and collision feedback. The server simulates motion at 60 Hz.
+
 During Color Rush, `rush.cells` is a row-major string of 192 player IDs or dots for neutral tiles. `pickup` is a tile index or -1. `kind` is 1 for speed or -1 for a wide brush. The absolute value of each player's `boost` gives the remaining ticks, with the same sign convention.
 
 During Cosmic Sumo, `sumo.radius` gives the ring radius and `sumo.fighters` contains lives, cooldown, dash, shield and respawn ticks indexed by player ID.
@@ -257,10 +277,11 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 
 | Command | Purpose |
 | --- | --- |
+| `make check-race` | Simulate three laps with two to four drivers, test input expiry, track limits, turbo, rank and match scoring. |
 | `make check-rush` | Test captures, contested tiles, bonus duration, bounds, timing and tied winners. |
 | `make check-sumo` | Test random ballots, the full random pool, dash collisions, respawns, ties and the round limit. |
 | `make check-pong` | Test paddle collisions, eliminations, reflecting walls, and 400 simulated polygon rounds on the C server. |
-| `make check-match` | Check language switching, audio cues, voting, all six minigames, results, shared podiums, rematches, and the return to the lobby. |
+| `make check-match` | Check language switching, audio cues, voting, all seven minigames, results, shared podiums, rematches, and the return to the lobby. |
 | `make benchmark-3d` | Run the lobby demo without the normal 60 FPS cap and print frame rate samples to the terminal. |
 
 Both commands write screenshots to `captures/` and overwrite earlier files with the same names. The first benchmark sample includes startup. Later samples include the time taken to save the preceding screenshot.

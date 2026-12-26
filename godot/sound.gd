@@ -55,7 +55,7 @@ func update(state,dt):
 		if music_gain==0.: voices.lobby.stop()
 	if state and state.get("flight_ticks",0)>0:
 		count = 0
-	elif phase in [2,3,5,8,9,10]:
+	elif phase in [2,3,5,8,9,10,11]:
 		var next = ceili(state.countdown_ticks/60.)
 		if next>0 and (changed or next!=count): play("tick")
 		if next==0 and count>0 and not changed: play("go")
@@ -64,6 +64,7 @@ func update(state,dt):
 	elif phase==4 and changed:
 		if previous==5: play("blast")
 		elif previous==8: play("crack")
+		elif previous==11: play("go")
 		elif previous==3: play("go",1.14)
 		elif previous==2: play("coin",1.2)
 	elif phase==6:
@@ -74,10 +75,22 @@ func update(state,dt):
 	previous = phase
 
 # Keep scalar values because the demo mutates its state in place.
+var racing = {}
+var last_impact = -60
 var last_pickup = -1
 var sumo_hits = 0
 func track(state,reset):
 	match int(state.phase):
+		11:
+			if reset: last_impact = -60
+			for p in state.players:
+				var car = state.race.cars[int(p.id)]
+				var prev = racing.get(p.id,[0,0])
+				if not reset and car.boost and not prev[0]: play("pass",1.3)
+				elif not reset and car.bump and not prev[1] and state.race.ticks-last_impact>20:
+					play("hit",.82)
+					last_impact = state.race.ticks
+				racing[p.id] = [car.boost,car.bump]
 		10:
 			if not reset and last_pickup>=0 and state.rush.pickup<0: play("coin",1.3)
 			last_pickup = state.rush.pickup

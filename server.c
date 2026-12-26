@@ -67,12 +67,13 @@ typedef enum {
     PHASE_PAUSED = 7,
     PHASE_FLOOR  = 8,
     PHASE_SUMO = 9,
-    PHASE_RUSH = 10
+    PHASE_RUSH = 10,
+    PHASE_RACE = 11
 } GamePhase;
 
-typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO, GAME_RUSH } GameMode;
+typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE } GameMode;
 enum { VOTE_COUNT = 4 };
-static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO, GAME_RUSH};
+static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE};
 enum { POOL_SIZE = sizeof pool / sizeof pool[0] };
 static GameMode choices[VOTE_COUNT];
 
@@ -185,7 +186,7 @@ static unsigned reserved_colors(int except) {
 
 static int is_game_phase(GamePhase current) {
     return current == PHASE_COINS || current == PHASE_PONG ||
-           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO || current == PHASE_RUSH;
+           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO || current == PHASE_RUSH || current == PHASE_RACE;
 }
 
 static double monotonic_seconds(void) {
@@ -295,6 +296,9 @@ static struct {
     float dx[MAX_PLAYERS], dy[MAX_PLAYERS];
 } rush;
 
+static void finish_round(void);
+#include "racers.h"
+
 static void count_votes(int counts[VOTE_COUNT]) {
     for (int i = 0; i < MAX_PLAYERS; i++)
         if (players[i].active && players[i].vote >= 0)
@@ -306,6 +310,7 @@ static void build_json(char *buf, int sz) {
         [PHASE_COINS] = "Collect the most coins before time runs out.",
         [PHASE_PONG] = "Move your paddle to help your team score three goals.",
         [PHASE_BOMB] = "Move close to another player to pass the bomb before it explodes.",
+        [PHASE_RACE] = "Three laps. Steer into turns and release drift for a boost.",
         [PHASE_RUSH] = "Paint the most tiles in 45 seconds. Steal your rivals' colors!",
         [PHASE_SUMO] = "Dash to knock rivals out. Three lives. Last one standing wins.",
         [PHASE_FLOOR] = "Move off cracked tiles to be the last player standing."
@@ -411,6 +416,8 @@ static void build_json(char *buf, int sz) {
             ",\"rush\":{\"cells\":\"%s\",\"pickup\":%d,\"kind\":%d,\"boost\":[%d,%d,%d,%d]}",
             rush.cells,rush.pickup,rush.kind,rush.boost[0],rush.boost[1],rush.boost[2],rush.boost[3]);
     }
+    if (phase==PHASE_RACE || (phase==PHASE_ENDED && last_game==GAME_RACE))
+        p += race_json(buf+p,sz-p);
     char match_json[2560];
     build_match_json(match_json, sizeof match_json);
     snprintf(buf+p, sz-p, ",\"match\":%s}", match_json);
@@ -725,6 +732,9 @@ static void resolve_vote(void) {
     } else if (chosen_mode == GAME_BOMB) {
         phase = PHASE_BOMB;
         bomb_init();
+    } else if (chosen_mode == GAME_RACE) {
+        phase = PHASE_RACE;
+        race_init();
     } else if (chosen_mode == GAME_RUSH) {
         phase = PHASE_RUSH;
         time_left = RUSH_SECONDS;
@@ -841,6 +851,9 @@ static void finish_match(void) {
 }
 
 static int enough_players_for(GamePhase next) {
+    if (next==PHASE_RACE)
+        for (int i=0;i<MAX_PLAYERS;i++)
+            if (cars[i].rank && !players[i].active) return 0;
     if (next == PHASE_SUMO)
         for (int i=0;i<MAX_PLAYERS;i++)
             if (fighters[i].lives && !players[i].active) return 0;
@@ -980,6 +993,8 @@ static void *game_loop(void *arg) {
             }
         } else if (phase == PHASE_FLOOR) {
             floor_tick();
+        } else if (phase == PHASE_RACE) {
+            race_tick();
         } else if (phase == PHASE_RUSH) {
             rush_tick();
         } else if (phase == PHASE_SUMO) {
@@ -1283,7 +1298,9 @@ static void *connection_handler(void *arg) {
                 unsigned bit = 1u << pid;
                 int on_floor = phase == PHASE_FLOOR && (floor_game.alive & bit) &&
                                !(floor_game.falling & bit);
-                if (phase == PHASE_RUSH) {
+                if (phase == PHASE_RACE) {
+                    race_input(pid,payload);
+                } else if (phase == PHASE_RUSH) {
                     rush_input(pid,payload);
                 } else if (phase == PHASE_SUMO) {
                     sumo_action(pid,payload);

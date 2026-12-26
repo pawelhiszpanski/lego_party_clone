@@ -1,10 +1,10 @@
 extends "res://parts.gd"
 
-const POOL = [0,1,2,4,5,6]
-const ORDER = [0,1,2,3,4,5,6]
-const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8"]
-const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush"]
-const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6}
+const POOL = [0,1,2,4,5,6,7]
+const ORDER = [0,1,2,3,4,5,6,7]
+const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a"]
+const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers"]
+const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7}
 const RULES = [
 	"Zbierz najwięcej monet w 30 sekund.",
 	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.",
@@ -12,7 +12,8 @@ const RULES = [
 	"",
 	"Uciekaj z pomarańczowych pól. Przetrwaj do końca.",
 	"Zepchnij rywali z areny. Masz 3 życia. Szarża co 2,5 s.",
-	"Zamaluj jak najwięcej pól w 45 sekund. Przejmuj też pola rywali!"
+	"Zamaluj jak najwięcej pól w 45 sekund. Przejmuj też pola rywali!",
+	"3 okrążenia. Trzymaj DRIFT na zakręcie i puść, gdy naładujesz turbo!"
 ]
 var lens = Camera3D.new()
 var worlds = {}
@@ -67,6 +68,13 @@ func build(texture):
 					var a = j*TAU/13
 					var debris = box(orbit,Vector3(sin(a)*1.37,0,cos(a)*1.37),Vector3.ONE*(.06+j%4*.035),bright if j%3 else "704380")
 					debris.rotation = Vector3(a,a*.45,a)
+			7:
+				halo(axis,.12,1.31,.04,bright)
+				halo(axis,-.12,1.31,.04,bright)
+				for j in 8:
+					var arm = mount(orbit,Vector3.ZERO)
+					arm.rotation.y = TAU*j/8
+					box(arm,Vector3(0,0,1.31),Vector3(.34,.06,.065),paint("ffffff",true))
 			6:
 				for j in 12:
 					var spin = mount(orbit,Vector3.ZERO)

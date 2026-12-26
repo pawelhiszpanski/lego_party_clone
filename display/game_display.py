@@ -97,6 +97,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 11:
+                self._draw_race(state)
             elif phase == 10:
                 self._draw_rush(state)
             elif phase == 9:
@@ -170,6 +172,21 @@ class GameDisplay:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
 
+    def _draw_race(self, state):
+        race = state['race']
+        knots = list(map(pygame.Vector2, race['track']))
+        for i, b in enumerate(knots):
+            a, c, d = knots[i-1], knots[(i+1) % len(knots)], knots[(i+2) % len(knots)]
+            for j in range(12):
+                t = j / 12
+                pos = b + .5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*b-a-3*c+d)))
+                pygame.draw.circle(self.screen, (48, 57, 84), pos, 51)
+        for p in state['players']:
+            car = race['cars'][p['id']]
+            self._player_r.draw_player(p, show_score=False)
+            text = self._fonts.xs.render(f"P{car['rank']}  {car['lap']}/3", True, C['white'])
+            self.screen.blit(text, text.get_rect(center=(p['x'], p['y']-30)))
+
     def _draw_rush(self, state):
         rush = state['rush']
         colors = {str(p['id']): PLAYER_RGB[p['color']] for p in state['match']['standings']}
@@ -206,6 +223,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 7:
+            self._draw_race(state)
         elif last_game == 6:
             self._draw_rush(state)
         elif last_game == 5:
