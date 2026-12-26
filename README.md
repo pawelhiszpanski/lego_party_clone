@@ -104,7 +104,7 @@ The launcher passes the selected Python interpreter to Godot for QR code generat
 
 Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the practice arena. After everyone confirms readiness, the arena expands to full screen for the **3–2–1** countdown.
 
-Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all fifteen games, including the twelve missing from the ballot.
+Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all sixteen games, including the thirteen missing from the ballot.
 
 ![Cosmic Sumo](screenshots/match/sumo.png)
 
@@ -125,7 +125,8 @@ Each round offers **three distinct games** in slots A–C. Everyone sees the sam
 | A–C | [Frost Drift](screenshots/match/frost-drift.png) | Lock your aim and slide into high-value ice zones. |
 | A–C | [Crown Chase](screenshots/match/crown-chase.png) | Hold the crown for the longest total time. |
 | A–C | [Lava Climb](screenshots/match/lava-climb.png) | Outrun the rising lava on a shared course. |
-| **D** | Random | Pick from the entire pool of fifteen games. |
+| A–C | [Sky Stack](screenshots/match/sky-stack.png) | Time each drop to build the tallest skyscraper. |
+| **D** | Random | Pick from the entire pool of sixteen games. |
 
 ### Astronaut customization
 
@@ -136,6 +137,12 @@ Open **Edit astronaut** on the phone to preview a color, expression and headwear
 Grab the crown at the center and keep it for as much of the 60-second round as possible. Steal it by dashing into its holder after the 1.5-second shield expires. Use the side portals and jump pads to escape. Steer with the left stick and tap Dash with your right thumb. In the demo, use the arrow keys and Space.
 
 ![Crown Chase](screenshots/match/crown-chase.png)
+
+### Sky Stack
+
+Tap **Drop** (Space in the demo) when the incoming floor lines up with your roof. Blocks approach from four sides in rotation and speed up every six floors. An off-center landing narrows the next floor. A perfect drop recovers some width. A miss costs a short delay, then you can try again. The tallest building after 45 seconds wins.
+
+![Sky Stack](screenshots/match/sky-stack.png)
 
 ### Lava Climb
 
@@ -301,6 +308,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, Falling Floor, Cosmic Sumo, or Color Rush. |
 | `ACTION:U`, `ACTION:D`, `ACTION:L`, `ACTION:R`, `ACTION:paint` | Move one cell or toggle it in Pixel Pulse. |
 | `ACTION:dash` | Dash in Crown Chase. |
+| `ACTION:place` | Drop the current floor in Sky Stack. |
 | `ACTION:jump` | Queue a jump in Lava Climb. |
 | `ACTION:lock=<turn>,<ticks>` | Lock aim and power at the displayed Frost Drift sample. |
 | `ACTION:jump` | Jump in Cosmic Run. The vertical joystick axis controls steering. |
@@ -336,11 +344,11 @@ The bridge also sends `ROOM:<pin>` to the phone before forwarding `WELCOME` or `
 
 `phase` identifies the current screen or game. The vote codes inside `votes` and the game IDs in `last_game` use a separate numbering scheme.
 
-| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers | Blaster Battle | Light Trails | Tower Trouble | Cosmic Run | Pixel Pulse | Frost Drift | Crown Chase | Lava Climb |
+| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers | Blaster Battle | Light Trails | Tower Trouble | Cosmic Run | Pixel Pulse | Frost Drift | Crown Chase | Lava Climb | Sky Stack |
 
-- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers, 8 Blaster Battle, 9 Light Trails, 10 Tower Trouble, 11 Cosmic Run, 12 Pixel Pulse, 13 Frost Drift, 14 Crown Chase, 15 Lava Climb). Random resolves to a playable game before `last_game` is set.
+- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers, 8 Blaster Battle, 9 Light Trails, 10 Tower Trouble, 11 Cosmic Run, 12 Pixel Pulse, 13 Frost Drift, 14 Crown Chase, 15 Lava Climb, 16 Sky Stack). Random resolves to a playable game before `last_game` is set.
 - `match` holds the host ID, current round, round limit, completed rounds, and standings. Use `match.standings[].points` for match points and `players[].score` for the individual round score.
 - `result.winners` lists the round winners by name. `result.eliminated` names the player holding the bomb when it exploded, or is `null`. `pong.win` identifies the winning side, or `-1` while the outcome is undecided.
 
@@ -364,6 +372,8 @@ Example of a **partial** JSON payload during voting, with the `STATE:` prefix an
   "coins": []
 }
 ```
+
+During Sky Stack, `stack` holds the height, side, offset, cooldown, hit feedback and up to twelve visible floors per player. Each floor contains `[x, z, width, depth]`.
 
 During Crown Chase, `crown.owner` is the holder ID or -1. Shield, cooldown and possession scores use 60 ticks per second. During Lava Climb, `lava.height` tracks the lava surface, `ledges` holds platform centers and `climbers` tracks height, bonuses and elimination per slot.
 
@@ -390,6 +400,7 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 | Command | Purpose |
 | --- | --- |
 | `make check-practice` | Exercise practice resets and readiness for all games with two to four players. |
+| `make check-stack` | Check floor placement, direction changes, scoring and the timer. |
 | `make check-climb` | Check crown transfers, movement mechanics, climbing and scoring. |
 | `make check-ice` | Check aim locking, collisions, three slides and scoring. |
 | `make check-pixel` | Check movement, painting, erasing, independent progression and victory. |
@@ -401,7 +412,7 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 | `make check-rush` | Test captures, contested tiles, bonus duration, bounds, timing and tied winners. |
 | `make check-sumo` | Test random ballots, the full random pool, dash collisions, respawns, ties and the round limit. |
 | `make check-pong` | Test paddle collisions, eliminations, reflecting walls, and 400 simulated polygon rounds on the C server. |
-| `make check-match` | Check language switching, audio cues, voting, all fifteen minigames, results, shared podiums, rematches, and the return to the lobby. |
+| `make check-match` | Check language switching, audio cues, voting, all sixteen minigames, results, shared podiums, rematches, and the return to the lobby. |
 | `make benchmark-3d` | Run the lobby demo without the normal 60 FPS cap and print frame rate samples to the terminal. |
 
 Both commands write screenshots to `captures/` and overwrite earlier files with the same names. The first benchmark sample includes startup. Later samples include the time taken to save the preceding screenshot.

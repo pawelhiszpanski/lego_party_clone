@@ -241,6 +241,23 @@ func trail_hud():
 	text(hint,800,863,28,ICE)
 
 func arena_hud():
+	if state.last_game==16:
+		header("SKY STACK",str(state.time_left)+" s")
+		for i in state.players.size():
+			var p = state.players[i]
+			var s = state.stack[int(p.id)]
+			var x = 800+(i-(state.players.size()-1)*.5)*390
+			var accent = player_color(p)
+			card(x-151,710,302,100,accent)
+			text(p.name,x,739,28,accent,280)
+			text(str(s.height),x,782,39,Color.WHITE,280,true)
+			if s.cool and s.hit!=1:
+				text(tr("IDEALNIE!" if s.hit==2 else "PUDŁO"),x,162,28,GOLD if s.hit==2 else Color("ff7088"),320)
+		var tip = tr(Map.RULES[16]) if selected<0 else tr("Spacja • połóż piętro")
+		if state.phase==4: tip = tr("Wygrywa   •   ")+", ".join(state.result.winners)
+		card(60,836,1480,51)
+		text(tip,800,863,26,ICE,1480)
+		return
 	if state.last_game==15:
 		header("LAVA CLIMB","×%.1f"%(1.+.0011*state.lava.ticks/.65))
 		var tip = tr(Map.RULES[15]) if selected<0 else tr("Lewo / prawo • ruch     Spacja • skok")

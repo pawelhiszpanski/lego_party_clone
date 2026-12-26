@@ -101,6 +101,8 @@ class GameDisplay:
                 self._draw_paused(state.get('match', {}))
             elif phase == 18:
                 self._draw_crown(state)
+            elif phase == 20:
+                self._draw_stack(state)
             elif phase == 19:
                 self._draw_lava(state)
             elif phase == 17:
@@ -206,6 +208,18 @@ class GameDisplay:
             if p['id'] == owner:
                 pygame.draw.circle(self.screen, C['gold'], (p['x'], p['y']), 34)
             self._player_r.draw_player(p, show_score=False)
+
+    def _draw_stack(self, state):
+        self._arena_r.draw(state)
+        for i, p in enumerate(state['players']):
+            s = state['stack'][p['id']]
+            x = 400 + (i - (len(state['players'])-1)/2) * 200
+            for k, (a, b, w, d) in enumerate(s['rows']):
+                rect = (x+(a+b)*.55-(w+d)*.28, 490-25*k, (w+d)*.56, 22)
+                pygame.draw.rect(self.screen, PLAYER_RGB[p['color']], rect)
+            if not s['cool']:
+                rect = (x+(a+b+s['offset'])*.55-(w+d)*.28, 470-25*len(s['rows']), (w+d)*.56, 22)
+                pygame.draw.rect(self.screen, C['gold'], rect)
 
     def _draw_lava(self, state):
         self._arena_r.draw(state)
@@ -405,6 +419,8 @@ class GameDisplay:
                 return
         elif last_game == 14:
             self._draw_crown(state)
+        elif last_game == 16:
+            self._draw_stack(state)
         elif last_game == 15:
             self._draw_lava(state)
         elif last_game == 13:

@@ -456,6 +456,12 @@ body:has(.gamepad.active) { overflow:hidden; overscroll-behavior:none }
 }
 .gamepad[data-phase="19"] .stick::before { content:"◀"; left:6% }
 .gamepad[data-phase="19"] .stick::after { content:"▶"; right:6% }
+.gamepad[data-phase="20"] #panel-joystick :is(.stick,.stick-guide) { display:none }
+.gamepad[data-phase="20"] #panel-joystick { justify-content:center }
+.gamepad[data-phase="20"] #panel-joystick #dash {
+  width:78%; height:46cqh; aspect-ratio:auto; border-radius:9cqh;
+  font-size:min(8cqh,6cqw); letter-spacing:.06em; touch-action:none;
+}
 .gamepad.super-jump #panel-joystick #dash:enabled { background:linear-gradient(#c6ff8c,#46df84); box-shadow:0 0 32px #51ff82a6 }
 .gamepad.speed-up #panel-joystick .stick { border-color:#5bdeff; box-shadow:0 0 34px #2bafffa6 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important } }

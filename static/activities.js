@@ -115,7 +115,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = state.practice ? localize('PRACTICE')+' · '+players.filter(p=>p.ready).length+'/'+players.length : spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE, PHASE.CROWN, PHASE.LAVA].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE, PHASE.CROWN, PHASE.LAVA, PHASE.STACK].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY || state.practice ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -155,6 +155,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
   if (phase === PHASE.CROWN) return [round,...players.map(p=>p.name+' '+(p.score/60).toFixed(1)+' s')].join(' · ');
+  if (phase === PHASE.STACK) return [round,...players.map(p=>p.name+' '+p.score)].join(' · ');
   if (phase === PHASE.LAVA) return [round,...players.map(p=>p.name+' '+p.score+'/36')].join(' · ');
   if (phase === PHASE.ICE) return [round,...players.map(p=>p.name+' '+p.score)].join(' · ');
   if (phase === PHASE.PIXEL) return [round,...players.map(p=>p.name+' '+p.score+'/3')].join(' · ');
@@ -221,6 +222,21 @@ function drawSpectatorArena(canvas, state) {
     for (const y of [90,510]) arenaDot(ctx,400,y,33,'#38eccf');
     const king = state.players.find(p=>p.id===state.crown.owner);
     arenaDot(ctx,king?.x??400,king?.y??300,king?32:17,'#ffd353');
+  }
+  if (state.phase === PHASE.STACK) {
+    state.players.forEach((p,i)=>{
+      const s=state.stack[p.id], x=400+200*(i-(state.players.length-1)/2);
+      s.rows.forEach(([a,b,w,d],k)=>{
+        ctx.fillStyle=COLOR_CSS[p.color];
+        ctx.fillRect(x+(a+b)*.55-(w+d)*.28,490-25*k,(w+d)*.56,22);
+      });
+      if (!s.cool) {
+        const [a,b,w,d]=s.rows.at(-1);
+        ctx.fillStyle='#fff4bc';
+        ctx.fillRect(x+(a+b+s.offset)*.55-(w+d)*.28,470-25*s.rows.length,(w+d)*.56,22);
+      }
+    });
+    return;
   }
   if (state.phase === PHASE.LAVA) {
     const {height,ledges,climbers} = state.lava;

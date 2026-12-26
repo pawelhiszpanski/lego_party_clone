@@ -189,12 +189,12 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
-	for mode in [14,15]:
-		var title = "crown-chase" if mode==14 else "lava-climb"
+	for mode in [16,14,15]:
+		var title = "crown-chase" if mode==14 else ("lava-climb" if mode==15 else "sky-stack")
 		demo.state.choices = [mode,9,7,3]
 		key(KEY_A)
 		key(KEY_SPACE)
-		await check_preview(game.chase if mode==14 else game.climb,title)
+		await check_preview(game.chase if mode==14 else (game.climb if mode==15 else game.skyline),title)
 		await create_timer(1.7).timeout
 		demo.elapsed = 10.
 		await create_timer(1.3).timeout

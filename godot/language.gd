@@ -2,6 +2,10 @@ extends RefCounted
 
 const ENGLISH = {
 	"Przejmij koronę szarżą. Wygrywa gracz z najdłuższym czasem w koronie.": "Dash into the carrier to steal the crown. Hold it longest to win.",
+	"Układaj piętra, gdy blok jest nad dachem. Celne trafienia poszerzają dach. Wygrywa najwyższy budynek.": "Drop each block over the roof. Perfect hits widen it. The tallest building wins.",
+	"Spacja • połóż piętro": "Space • drop floor",
+	"IDEALNIE!": "PERFECT!",
+	"PUDŁO": "MISS",
 	"Dotrzyj na 36. piętro lub przetrwaj najdłużej. Zielony kryształ wzmacnia skok, niebieski przyspiesza.": "Reach level 36 or be the last survivor. Green boosts jumps, blue boosts speed.",
 	"Lewo / prawo • ruch     Spacja • skok": "Left / right • move     Space • jump",
 	"KORONA": "CROWN",

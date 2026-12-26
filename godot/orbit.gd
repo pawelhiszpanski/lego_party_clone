@@ -1,10 +1,10 @@
 extends "res://parts.gd"
 
-const POOL = [0,1,2,4,5,6,7,8,9,10,11,12,13,14,15]
-const ORDER = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
-const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a","ff386d","3effdd","ffa331","8cff32","ff78bf","79eaff","ffce34","ff5732"]
-const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers","Blaster Battle","Light Trails","Tower Trouble","Cosmic Run","Pixel Pulse","Frost Drift","Crown Chase","Lava Climb"]
-const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7,12:8,13:9,14:10,15:11,16:12,17:13,18:14,19:15}
+const POOL = [0,1,2,4,5,6,7,8,9,10,11,12,13,14,15,16]
+const ORDER = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]
+const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a","ff386d","3effdd","ffa331","8cff32","ff78bf","79eaff","ffce34","ff5732","42e1ca"]
+const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers","Blaster Battle","Light Trails","Tower Trouble","Cosmic Run","Pixel Pulse","Frost Drift","Crown Chase","Lava Climb","Sky Stack"]
+const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7,12:8,13:9,14:10,15:11,16:12,17:13,18:14,19:15,20:16}
 const RULES = [
 	"Zbierz najwięcej monet w 30 sekund.",
 	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.",
@@ -21,7 +21,8 @@ const RULES = [
 	"Odtwórz 3 wzory jako pierwszy. Strzałki przesuwają kursor, przycisk maluje lub wymazuje pole.",
 	"Wyceluj i zablokuj moc. Po 3 ślizgach wygrywa najwyższa suma punktów z pól lądowania.",
 	"Przejmij koronę szarżą. Wygrywa gracz z najdłuższym czasem w koronie.",
-	"Dotrzyj na 36. piętro lub przetrwaj najdłużej. Zielony kryształ wzmacnia skok, niebieski przyspiesza."
+	"Dotrzyj na 36. piętro lub przetrwaj najdłużej. Zielony kryształ wzmacnia skok, niebieski przyspiesza.",
+	"Układaj piętra, gdy blok jest nad dachem. Celne trafienia poszerzają dach. Wygrywa najwyższy budynek."
 ]
 var lens = Camera3D.new()
 var worlds = {}
@@ -76,6 +77,9 @@ func build(texture):
 					var a = j*TAU/13
 					var debris = box(orbit,Vector3(sin(a)*1.37,0,cos(a)*1.37),Vector3.ONE*(.06+j%4*.035),bright if j%3 else "704380")
 					debris.rotation = Vector3(a,a*.45,a)
+			16:
+				for j in 6:
+					box(orbit,Vector3(0,j*.18-.45,1.1),Vector3(.88,.12,.7),bright).rotation.y = j*.16
 			14,15:
 				for j in 12:
 					var spark = mount(orbit,Vector3.ZERO)

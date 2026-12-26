@@ -35,6 +35,8 @@ void fragment(){
 		lava = vec3(1.,.33,.012)*heat*heat;
 	}else if(mode==14){
 		col = mix(vec3(.18,.04,.48),vec3(1.,.72,.05),smoothstep(.59,.62,bands));
+	}else if(mode==16){
+		col = mix(vec3(.03,.16,.37),vec3(.13,.96,.78),step(.5,fract(p.y*6.)));
 	}else if(mode==15){
 		col = mix(vec3(.16,.02,.08),vec3(1.,.24,.015),h);
 		lava = vec3(1.,.42,.03)*(1.-smoothstep(.01,.08,abs(h-.5)));
