@@ -210,6 +210,8 @@ func _unhandled_key_input(e):
 			rehearsal.state = null
 		elif rehearsal.state.phase==6 and rehearsal.state.match.lobby_ready and e.keycode==KEY_SPACE:
 			rehearsal.start(crew)
+		elif rehearsal.state.get("practice",false) and e.keycode==KEY_R and not rehearsal.state.flight_ticks:
+			rehearsal.restart_attempt(true)
 		elif rehearsal.state.phase==15 and not rehearsal.state.countdown_ticks:
 			if e.keycode==KEY_SPACE: rehearsal.run_demo.jump = true
 		elif rehearsal.state.phase==14 and not rehearsal.state.countdown_ticks:
@@ -319,8 +321,12 @@ func _process(dt):
 		overlay.visible = in_space
 		hud.visible = not in_space
 	if in_space:
-		if arena: arena.play(overlay.state,dt,t)
+		if arena:
+			if arena==coins:
+				for astronaut in coins.crew: astronaut.show_rewards = not overlay.state.get("practice",false)
+			arena.play(overlay.state,dt,t)
 		else: orbit.move(t,overlay.state)
+		overlay.update_preview()
 		overlay.queue_redraw()
 	else:
 		for pad in pads: pad.animate(dt,t)

@@ -12,10 +12,9 @@ function openActivity(name) {
 function closeActivity() {
   if (!activity) return;
   activity.abort.abort();
-  cancelAnimationFrame(activity.frame);
   document.getElementById(`screen-${activity.name}`).classList.remove('active');
   document.getElementById('screen-join').classList.add('active');
-  document.getElementById(activity.name === 'practice' ? 'btn-practice' : 'btn-watch').focus();
+  document.getElementById('btn-watch').focus();
   activity = null;
 }
 
@@ -115,10 +114,10 @@ async function startWatching() {
       if (signal.aborted) return;
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
-      summary.textContent = spectatorSummary(state);
+      summary.textContent = state.practice ? localize('PRACTICE')+' · '+players.filter(p=>p.ready).length+'/'+players.length : spectatorSummary(state);
       board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
-      const rows = state.phase === PHASE.LOBBY ? players : match.standings;
+      const rows = state.phase === PHASE.LOBBY || state.practice ? players : match.standings;
       const labels = rows.map(player => player.rank
         ? `${player.rank}. ${player.name} · ${player.points} ${wording("pt","pkt")}` : player.name);
       const key = JSON.stringify(labels);
@@ -357,113 +356,3 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillText(player.name, x, player.y < 60 ? player.y + 44 : player.y - 31, 150);
   }
 }
-
-const practiceBoard = document.getElementById('practice-board');
-const practiceStart = document.getElementById('practice-start');
-const practiceScore = document.getElementById('practice-score');
-
-function openPractice() {
-  if (!openActivity('practice')) return;
-  arenaBackground(practiceBoard, '#0e193a');
-  practiceScore.textContent = localize('Collect as many coins as you can in 30 seconds.');
-  practiceStart.disabled = false;
-  practiceStart.textContent = localize('START PRACTICE');
-}
-
-function beginPractice() {
-  if (activity?.name !== 'practice' || activity.running) return;
-  const practice = activity;
-  const randomCoin = () => ({x: 60 + Math.random() * 680, y: 60 + Math.random() * 480});
-  const coins = Array.from({length: 6}, randomCoin);
-  const started = performance.now();
-  let previous = started, lastFrame = -1;
-  let x = 400, y = 300, score = 0;
-  practice.running = true;
-  practiceStart.disabled = true;
-  practice.keys = new Set();
-  practice.target = null;
-  practice.pointer = null;
-
-  function frame(now) {
-    if (activity !== practice) return;
-    // Keep simulation time independent of the display refresh rate.
-    const frameIndex = Math.floor((now - started) * 60 / 1000);
-    if (frameIndex <= lastFrame) {
-      practice.frame = requestAnimationFrame(frame);
-      return;
-    }
-    lastFrame = frameIndex;
-    const time = Math.max(0, Math.ceil((started + 30000 - now) / 1000));
-    const dt = Math.min(0.05, (now - previous) / 1000);
-    previous = now;
-    let dx = Number(practice.keys.has('ArrowRight')) - Number(practice.keys.has('ArrowLeft'));
-    let dy = Number(practice.keys.has('ArrowDown')) - Number(practice.keys.has('ArrowUp'));
-    if (practice.target) {
-      dx = practice.target.x - x;
-      dy = practice.target.y - y;
-    }
-    const length = Math.hypot(dx, dy);
-    const step = Math.min(280 * dt, practice.target ? length : Infinity);
-    if (length && time) {
-      x = Math.max(22, Math.min(778, x + dx / length * step));
-      y = Math.max(22, Math.min(578, y + dy / length * step));
-    }
-    if (time) {
-      for (const [index, coin] of coins.entries()) {
-        if (Math.hypot(coin.x - x, coin.y - y) > 37) continue;
-        coins[index] = randomCoin();
-        score++;
-      }
-    }
-    const ctx = arenaBackground(practiceBoard, '#0e193a');
-    drawCoins(ctx, coins);
-    arenaDot(ctx, x, y, 22, '#65d69a');
-    const label = time ? wording(`${score} coins · ${time}s`, `Monety ${score} · ${time} s`) : wording(`Time's up! You collected ${score} coins.`, `Koniec czasu! Zebrane monety: ${score}`);
-    if (practiceScore.textContent !== label) practiceScore.textContent = label;
-    if (time) {
-      practice.frame = requestAnimationFrame(frame);
-    } else {
-      practice.running = false;
-      practiceStart.disabled = false;
-      practiceStart.textContent = localize('TRY AGAIN');
-    }
-  }
-  practice.frame = requestAnimationFrame(frame);
-}
-
-function practicePointer(event) {
-  if (activity?.name !== 'practice' || !activity.running) return;
-  if (event.type === 'pointerdown') {
-    if (activity.pointer !== null) return;
-    activity.pointer = event.pointerId;
-    practiceBoard.setPointerCapture(event.pointerId);
-  }
-  if (event.pointerId !== activity.pointer) return;
-  const rect = practiceBoard.getBoundingClientRect();
-  activity.target = {
-    x: (event.clientX - rect.left) / rect.width * practiceBoard.width,
-    y: (event.clientY - rect.top) / rect.height * practiceBoard.height,
-  };
-}
-practiceBoard.addEventListener('pointerdown', practicePointer);
-practiceBoard.addEventListener('pointermove', practicePointer);
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  practiceBoard.addEventListener(type, event => {
-    if (activity?.name !== 'practice' || event.pointerId !== activity.pointer) return;
-    activity.pointer = activity.target = null;
-  });
-}
-for (const type of ['keydown', 'keyup']) {
-  document.addEventListener(type, event => {
-    if (activity?.name !== 'practice' || !activity.running || !Object.hasOwn(KMAP, event.key)) return;
-    event.preventDefault();
-    if (type === 'keydown') activity.keys.add(event.key);
-    else activity.keys.delete(event.key);
-  });
-}
-window.addEventListener('blur', () => {
-  if (activity?.name === 'practice' && activity.running) {
-    activity.keys.clear();
-    activity.pointer = activity.target = null;
-  }
-});

@@ -98,7 +98,7 @@ static void sumo_tick(void) {
         if (f->lives) { alive++; last=i; }
         if (f->lives>best) best=f->lives;
     }
-    if (alive>1 && sumo_ticks<4500) return;
+    if (alive>1 && (practice || sumo_ticks<4500)) return;
     if (!alive) {
         memcpy(result.winners,fallen,n*sizeof(int));
         result.count=n;

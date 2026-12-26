@@ -27,6 +27,11 @@ benchmark-3d:
 check-match:
 	"$(GODOT)" --path godot --script res://check_match.gd
 
+check-practice:
+	mkdir -p captures
+	$(CC) $(CFLAGS) -o captures/test-practice tests/practice.c -lm
+	./captures/test-practice
+
 check-run:
 	mkdir -p captures
 	$(CC) $(CFLAGS) -o captures/test-run tests/run.c -lm
@@ -70,4 +75,4 @@ check-pong:
 run-3d: $(TARGET)
 	GODOT="$(GODOT)" "$(PYTHON)" run_game.py --3d
 
-.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-pong check-sumo check-rush check-race check-blaster check-trails check-tower check-run
+.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-pong check-sumo check-rush check-race check-blaster check-trails check-tower check-run check-practice

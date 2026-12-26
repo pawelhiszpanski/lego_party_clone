@@ -129,14 +129,15 @@ const REVEAL_TICKS = 12
 func move(t,state):
 	var focus = int(state.last_game)
 	var zoom = 0.
-	if state.phase != 1 and state.countdown_ticks > 0:
+	if state.phase != 1 and (state.countdown_ticks > 0 or state.get("practice",false)):
 		zoom = smoothstep(0.,1.,float(FLIGHT_TICKS-state.get("flight_ticks",0))/(FLIGHT_TICKS-REVEAL_TICKS))
 	var voting = state.phase == 1
+	var flying = state.get("flight_ticks",0)>0
 	var slots = state.choices
 	for mode in ORDER:
 		var w = worlds[mode]
 		var slot = slots.find(mode)
-		w.visible = slot>=0 and (voting or (state.countdown_ticks>0 and (mode==focus or zoom<.5)))
+		w.visible = slot>=0 and (voting or (flying and (mode==focus or zoom<.5)))
 		w.position.x = (slot-1.5)*3.76
 		w.position.y = .69+.065*sin(t*1.6+mode)
 		w.scale = Vector3.ONE*(.93+.022*state.votes.count(slot) if voting else (1. if mode==focus else maxf(.001,1.-2.*zoom)))
@@ -144,7 +145,7 @@ func move(t,state):
 		orbits[mode].rotation.y = t*.65+mode
 	if not voting and not slots.has(focus):
 		worlds[focus].position.x = 5.64
-		worlds[focus].visible = state.countdown_ticks>0
+		worlds[focus].visible = flying
 		worlds[3].visible = false
 	var target = worlds.get(focus,worlds[0]).position
 	lens.position = Vector3(target.x*zoom,target.y*zoom,10.-6.15*zoom)

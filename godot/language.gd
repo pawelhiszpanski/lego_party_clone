@@ -1,6 +1,12 @@
 extends RefCounted
 
 const ENGLISH = {
+	"R • Gotowość": "R • Ready",
+	"Poruszaj się joystickiem i zbieraj monety. Wygrywa gracz z największą liczbą monet.": "Use the joystick to collect coins. Whoever collects the most wins.",
+	"Zamaluj jak najwięcej pól swoim kolorem. Przejmuj też pola rywali!": "Paint as many tiles as you can. Steal tiles from your rivals!",
+	"Przytrzymaj STRZAŁ i chowaj się za osłonami. Zdobądź najwięcej eliminacji!": "Hold FIRE and use cover. Get the most eliminations!",
+	"TRENING": "PRACTICE",
+	"GOTOWI": "READY",
 	"Bieg automatyczny • Steruj w górę i w dół. Skacz nad przeszkodami!": "Auto-run • Steer up or down. Jump over obstacles!",
 	"Góra / dół • zmiana toru     Spacja • skok     Zielone strzałki • turbo": "Up / down • steer     Space • jump     Green arrows • boost",
 	"Zbieraj lub kradnij klocki i wracaj na swoją platformę. Złoty klocek daje 3 piętra!": "Collect or steal bricks and return home. Gold adds three floors!",

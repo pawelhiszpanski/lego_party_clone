@@ -63,6 +63,16 @@ func run():
 	await create_timer(.48).timeout
 	await snap("planet-flight")
 	await create_timer(.84).timeout
+	if not demo.state.practice or demo.state.countdown_ticks: failed = true
+	await snap("practice")
+	if not game.overlay.preview.visible:
+		push_error("Practice window missing")
+		failed = true
+	key(KEY_R)
+	await create_timer(.3).timeout
+	await snap("practice-expand")
+	await create_timer(.4).timeout
+	demo.practice_enabled = false
 	await snap("countdown")
 	if not game.coins.lens.current or demo.state.countdown_ticks<=120:
 		push_error("Missing arena during countdown")

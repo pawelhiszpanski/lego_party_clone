@@ -53,7 +53,7 @@ func update(state,dt):
 		voices.lobby.volume_db = LEVELS.lobby+linear_to_db(maxf(.0001,music_gain))
 		if phase==0 and not voices.lobby.playing: play("lobby")
 		if music_gain==0.: voices.lobby.stop()
-	if state and state.get("flight_ticks",0)>0:
+	if state and (state.get("flight_ticks",0)>0 or state.get("expand_ticks",0)>0):
 		count = 0
 	elif phase in [2,3,5,8,9,10,11,12,13,14,15]:
 		var next = ceili(state.countdown_ticks/60.)

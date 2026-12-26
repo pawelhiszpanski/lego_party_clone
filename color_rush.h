@@ -12,7 +12,7 @@ static void rush_input(int id, const char *payload) {
 static void rush_tick(void) {
     unsigned claims[RUSH_SIZE]={0};
     ++rush.ticks;
-    time_left=(RUSH_SECONDS*60-rush.ticks+59)/60;
+    time_left=practice ? RUSH_SECONDS : (RUSH_SECONDS*60-rush.ticks+59)/60;
     // One pickup every seven seconds. Positive boost ticks mean speed, negative mean wide brush.
     if (rush.ticks%420==180) {
         rush.pickup=(1+rand()%(RUSH_ROWS-2))*RUSH_COLS+1+rand()%(RUSH_COLS-2);

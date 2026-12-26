@@ -125,6 +125,8 @@ class FloorRenderer:
 
 
 class PlayerRenderer:
+    practice = False
+
     def __init__(self, screen: pygame.Surface, fonts: Fonts) -> None:
         self.screen = screen
         self.fonts  = fonts
@@ -157,7 +159,7 @@ class PlayerRenderer:
         self.screen.blit(sh2, (nx+1, ny+1))
         self.screen.blit(ns,  (nx,   ny))
 
-        if show_score:
+        if show_score and not self.practice:
             sc = self.fonts.xs.render(str(p.get('score', 0)), True, C['gold'])
             self.screen.blit(sc, (x - sc.get_width()//2, ny - 16))
 
@@ -269,8 +271,9 @@ class PongRenderer:
         # scores
         s0s = self.fonts.xl.render(str(s0), True, C['pad0'])
         s1s = self.fonts.xl.render(str(s1), True, C['pad1'])
-        self.screen.blit(s0s, (ARENA_W//4   - s0s.get_width()//2, 18))
-        self.screen.blit(s1s, (3*ARENA_W//4 - s1s.get_width()//2, 18))
+        if not state.get('practice'):
+            self.screen.blit(s0s, (ARENA_W//4   - s0s.get_width()//2, 18))
+            self.screen.blit(s1s, (3*ARENA_W//4 - s1s.get_width()//2, 18))
 
         info = self.fonts.xs.render('FIRST TO 3 POINTS', True, C['dim'])
         self.screen.blit(info, (ARENA_W//2 - info.get_width()//2, 72))
@@ -589,6 +592,18 @@ class PanelRenderer:
         ph_s = self.fonts.sm.render(PHASE_LBL[idx], True, PHASE_COL[idx])
         self.screen.blit(ph_s, (px + PANEL_W//2 - ph_s.get_width()//2, cy)); cy += 28
 
+        if state.get('practice'):
+            title = self.fonts.sm.render('PRACTICE', True, C['gold'])
+            self.screen.blit(title, title.get_rect(center=(px + PANEL_W // 2, cy + 18)))
+            for i, p in enumerate(state['players']):
+                y = cy + 72 + 62 * i
+                color = PLAYER_RGB[p['color']]
+                pygame.draw.circle(self.screen, color, (px+26, y), 10)
+                label = self.fonts.sm.render(p['name'], True, color)
+                self.screen.blit(label, (px+46, y-18))
+                status = 'READY' if p['ready'] else 'Practicing'
+                self.screen.blit(self.fonts.xs.render(status, True, C['green'] if p['ready'] else C['dim']), (px+46, y+5))
+            return
         if phase in (2, 10, 12, 14, 15):
             tl = state.get('time_left', 0)
             tc = C['red'] if tl <= 8 else C['white']

@@ -343,7 +343,7 @@ def spectate():
     except ValueError:
         return {}, 503
     view = {key: state[key] for key in (
-        'phase', 'players', 'match', 'time_left', 'vote_left', 'coins', 'pong', 'result_seconds',
+        'phase', 'practice', 'players', 'match', 'time_left', 'vote_left', 'coins', 'pong', 'result_seconds',
         'flight_ticks',
         'countdown_ticks',
     )}

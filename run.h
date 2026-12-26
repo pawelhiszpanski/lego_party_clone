@@ -37,7 +37,7 @@ static void run_input(int i,const char *msg) {
 
 static void run_tick(void) {
     time_left=(2700-++run_ticks+59)/60;
-    int done=!time_left;
+    int done=!practice && !time_left;
     for (int i=0;i<MAX_PLAYERS;i++) if (players[i].active) {
         Sprinter *s=&sprinters[i];
         if (s->input) s->input--; else s->steer=0;

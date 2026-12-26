@@ -70,6 +70,7 @@ class GameDisplay:
             self.screen.fill(C['bg'])
             state = self.net.get_state()
             phase = state.get('phase', 0)
+            self._player_r.practice = state.get('practice', False)
 
             if phase != self._phase:
                 self._phase = phase
@@ -116,7 +117,7 @@ class GameDisplay:
                 self.floor_r.draw(state)
 
             countdown_ticks = state.get('countdown_ticks', 0)
-            if countdown_ticks > 0 and not state.get('flight_ticks'):
+            if countdown_ticks > 0 and not state.get('flight_ticks') and not state.get('expand_ticks'):
                 self._draw_countdown(countdown_ticks)
                 rule = state.get('round_rule')
                 if rule:

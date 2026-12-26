@@ -15,11 +15,20 @@ var selected = -1
 var lost = false
 var court
 var podium
+var preview = ColorRect.new()
+var expand = 0.
 
 func showing_podium():
 	return state.phase==6 and state.match.completed>0 and not state.match.standings.is_empty()
 
 func setup(base):
+	preview.size = Vector2(1600,900)
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview.material = ShaderMaterial.new()
+	preview.material.shader = preload("res://practice.gdshader")
+	preview.show_behind_parent = true
+	preview.visible = false
+	add_child(preview)
 	for f in [font,heavy]:
 		f.base_font = base
 		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"):900 if f==heavy else 660}
@@ -49,10 +58,63 @@ func showing_arena():
 	return (int(state.phase) in Map.PHASE_MODE and state.get("flight_ticks",0)<=Map.REVEAL_TICKS) or (
 		state.phase==4 and int(state.last_game) in Map.POOL and state.result_ticks<100)
 
+func update_preview():
+	preview.visible = visible and state and showing_arena() and (state.get("practice",false) or state.get("expand_ticks",0)>0)
+	if preview.visible:
+		expand = smoothstep(0.,1.,1.-state.get("expand_ticks",36)/36.) if not state.get("practice",false) else 0.
+		preview.material.set_shader_parameter("expand",expand)
+
+func helmet(p,center):
+	var tint = Color(Pad.COLORS[p.color])
+	draw_circle(center,54,tint.darkened(.48),true,-1,true)
+	draw_circle(center-Vector2(0,4),51,tint,true,-1,true)
+	draw_arc(center-Vector2(0,4),46,3.55,5.1,32,tint.lightened(.5),5,true)
+	card(center.x-45,center.y-28,90,64,Color("d4f4ff"),INK,30)
+	for side in [-1,1]:
+		var eye = center+Vector2(18*side,-1)
+		var axis = Vector2(5,0) if side==1 and p.face=="wink" else Vector2(0,6)
+		draw_line(eye-axis,eye+axis,ICE,6,true)
+	if p.face=="surprised": draw_circle(center+Vector2(0,17),5,ICE)
+	else: draw_arc(center+Vector2(0,9),10,.52,PI-.52,20,ICE,3,true)
+	if p.ready:
+		var dot = center+Vector2(39,-38)
+		draw_circle(dot,21,INK,true,-1,true)
+		draw_circle(dot,18,Color("65ffae"),true,-1,true)
+		draw_polyline(PackedVector2Array([dot+Vector2(-9,0),dot+Vector2(-2,7),dot+Vector2(10,-7)]),INK,5,true)
+
+func practice_hud():
+	var mode = int(state.last_game)
+	var accent = Color(Map.COLORS[mode])
+	var count = state.players.size()
+	var ready = state.players.filter(func(p): return p.ready).size()
+	draw_set_transform(Vector2(-330*expand,0))
+	card(22,22,280,856,LINE,Color("0c1535"))
+	text(tr("GOTOWI")+"   %d / %d"%[ready,count],162,68,28,ICE,250,true)
+	for i in count:
+		var p = state.players[i]
+		var y = 105+(i+.5)*732/count
+		card(37,y-88,250,176,Color("59edab") if p.ready else LINE,Color("152347"))
+		helmet(p,Vector2(162,y-16))
+		text(p.name,162,y+58,26,player_color(p),220,true)
+	draw_set_transform(Vector2(0,-176*expand))
+	card(328,22,1248,132,LINE,Color("0c1535"))
+	text(tr("TRENING")+"    /    "+Map.NAMES[mode].to_upper(),952,63,38,accent,1150,true)
+	var rule = tr(Map.RULES[mode])
+	if mode==0: rule = tr("Poruszaj się joystickiem i zbieraj monety. Wygrywa gracz z największą liczbą monet.")
+	if mode==6: rule = tr("Zamaluj jak najwięcej pól swoim kolorem. Przejmuj też pola rywali!")
+	if mode==8: rule = tr("Przytrzymaj STRZAŁ i chowaj się za osłonami. Zdobądź najwięcej eliminacji!")
+	if mode==1 and multi_pong(): rule = tr("Chroń swój bok. Masz 3 życia. Wygrywa ostatni gracz.")
+	if selected>=0: text(tr("R • Gotowość"),162,849,18,MUTED,220)
+	text(rule,952,114,28,Color.WHITE,1180)
+	draw_set_transform(Vector2.ZERO)
+
 func _draw():
 	if not state: return
 	var phase = int(state.phase)
-	if phase in Map.PHASE_MODE and state.get("flight_ticks",0)>0: flight()
+	if preview.visible:
+		practice_hud()
+		if state.get("flight_ticks",0)>0: flight()
+	elif phase in Map.PHASE_MODE and state.get("flight_ticks",0)>0: flight()
 	elif phase in Map.PHASE_MODE and state.countdown_ticks>0: countdown()
 	elif showing_arena(): arena_hud()
 	elif showing_podium(): ceremony()

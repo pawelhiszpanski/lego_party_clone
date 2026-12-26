@@ -22,7 +22,7 @@ Run commands from the repository root on Linux or Ubuntu under WSL. For the offl
 make demo-3d
 ```
 
-Press **Space → A → Space** to start the first game on the ballot. Use the arrow keys to control the selected astronaut and **Space** to dash in Cosmic Sumo. To preview the victory ceremony immediately, press **P** in the lobby.
+Press **Space → A → Space** to practice the first game on the ballot. Press **R** to start the scored round. Use the arrow keys to control the selected astronaut and **Space** to dash in Cosmic Sumo. To preview the victory ceremony immediately, press **P** in the lobby.
 
 | Where | Keys | Action |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ To run the components separately, build with `make`, then run `python3 bridge.py
 3. Pick a unique name and tap **Join Game**. Use **Edit astronaut** to choose a suit color and facial expression, then tap **Save**.
 4. The first player is the host and chooses **3, 5, or 8 rounds**. The default is 5. The match starts when at least two players are connected and everyone is ready.
 
-On the join screen, **Watch** opens a spectator view with the room PIN. **Practice** starts a local 30-second coin challenge on a phone or computer.
+On the join screen, **Watch** opens a spectator view with the room PIN. After each vote, everyone can [practice the selected game](screenshots/match/practice.png) together using the regular controls. Practice has no time limit or match points. Tap **Ready** on your phone when comfortable. You can keep playing or tap again to cancel. Once everyone is ready, the arena expands and the scored round starts from scratch after a three-second countdown.
 
 ### If the phone cannot connect
 
@@ -98,7 +98,7 @@ The launcher passes the selected Python interpreter to Godot for QR code generat
 
 ## Minigames
 
-Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the arena so you can spot your starting position and read the rules during the **3–2–1** countdown. Controls and the game clock start together after the countdown.
+Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the practice arena. After everyone confirms readiness, the arena expands to full screen for the **3–2–1** countdown.
 
 Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all eleven games, including the eight missing from the ballot.
 
@@ -231,7 +231,7 @@ Phone browsers   <── HTTP / WebSocket :8080 ──> bridge.py <── TCP :1
 | [bridge.py](bridge.py) | Python, Flask, and Flask-Sock. Launches the server, serves the controller, relays WebSocket messages to TCP, and adds `controller_url` to display snapshots. |
 | [godot/](godot/) | Godot 4 scenes, procedural models, shaders, match HUD, offline demo, and display client. |
 | [game_display.py](game_display.py) and [display/](display/) | Pygame entry point, network client, and 2D renderers. |
-| [static/](static/) | [Controller](static/controller.html), [styles](static/controller.css), and [practice and spectator modes](static/activities.js). |
+| [static/](static/) | [Controller](static/controller.html), [styles](static/controller.css), and [spectator mode](static/activities.js). |
 | [Makefile](Makefile), [run_game.py](run_game.py), [requirements.txt](requirements.txt) | Build targets, process management, and Python dependencies. |
 | [.gitignore](.gitignore) | Keeps local environments, build artifacts, machine-specific settings, and test captures out of Git. |
 
@@ -254,7 +254,8 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `JOIN:<pin>:<name>` | Join an open lobby with a unique name. The C server also accepts `JOIN:<name>`. |
 | `RESUME:<pin>:<token>` | Recover a player session using its private return token. |
 | `ROUNDS:3`, `ROUNDS:5`, `ROUNDS:8` | Set the match length in the lobby. Host only. |
-| `READY:1`, `READY:0` | Set or cancel readiness. |
+| `READY:1`, `READY:0` | Set or cancel lobby readiness. |
+| `PRACTICE:1`, `PRACTICE:0` | Confirm or cancel readiness during the current practice session. |
 | `AVATAR:<color>:<face>` | Save both astronaut settings in the lobby. Individual `COLOR:<color>` and `FACE:<face>` commands are also supported. |
 | `VOTE:<letter>` | Cast or change a vote. A–C select the corresponding entries in `choices`. D selects Random. |
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, Falling Floor, Cosmic Sumo, or Color Rush. |
@@ -338,6 +339,7 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 
 | Command | Purpose |
 | --- | --- |
+| `make check-practice` | Exercise practice resets and readiness for all games with two to four players. |
 | `make check-run` | Check steering, jumps, collisions, boosts and race completion. |
 | `make check-tower` | Check pickup, scoring, theft and dash interactions. |
 | `make check-trails` | Check relative turns, self-collisions, opposing trails, ties and speed changes. |

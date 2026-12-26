@@ -204,7 +204,19 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 .horizontal .pad-handle::after { inset:27% 43% }
 .horizontal .pad-target { inset:0 auto 0 var(--target); width:4px }
 .activity-board { width:100%; height:auto; border:2px solid var(--line); border-radius:16px }
-#practice-board { touch-action:none }
+#screen-game.practicing :is(#score-icon,#disp-score,#pong-score-bar,#race-stats) { display:none }
+#practice-ready:not([hidden]) {
+  display:block; min-height:44px; margin-left:auto; padding:6px 14px; touch-action:manipulation;
+  border:2px solid #affaff; border-radius:14px; background:#68eaff; color:#091732;
+  font:inherit; font-size:clamp(13px,3.8vw,18px); font-weight:900; white-space:nowrap;
+}
+#practice-ready[aria-pressed="true"] { background:#65ffae; border-color:#c5ffde }
+#screen-game.practicing:has(#cockpit:not([hidden])) .player-bar { width:auto; padding:0; z-index:2 }
+#screen-game.practicing:has(#cockpit:not([hidden])) .player-bar :is(.avatar,.pname) { display:none }
+@media (orientation:landscape) and (max-height:520px) {
+  #screen-game.practicing .player-bar { padding-block:2px }
+  #screen-game.practicing #practice-ready { min-height:40px; font-size:15px }
+}
 .bottom:empty { display:none }
 @media (max-height:690px) {
   .screen,#panel-lobby,#panel-vote,#panel-dpad { gap:7px }

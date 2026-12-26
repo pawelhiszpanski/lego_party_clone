@@ -76,7 +76,8 @@ static void gunner_move(int i) {
 }
 
 static void blaster_tick(void) {
-    time_left=(3600-++battle_ticks+59)/60;
+    ++battle_ticks;
+    time_left=practice ? 60 : (3600-battle_ticks+59)/60;
     for (int i=0;i<MAX_PLAYERS;i++) if (players[i].active) gunner_move(i);
     // Acquire all targets before applying damage so simultaneous KOs count.
     int shots[MAX_PLAYERS]={0};

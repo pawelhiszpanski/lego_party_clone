@@ -76,7 +76,8 @@ static void tower_grab(int i) {
 }
 
 static void tower_tick(void) {
-    time_left=(3600-++tower_ticks+59)/60;
+    ++tower_ticks;
+    time_left=practice ? 60 : (3600-tower_ticks+59)/60;
     for (int k=0;k<BRICKS;k++) if (bricks[k].timer && !--bricks[k].timer) {
         if (k<SUPPLY) supply_brick(k);
         else bricks[k].kind=0;

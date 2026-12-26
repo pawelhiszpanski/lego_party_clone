@@ -24,7 +24,6 @@
   <button class="btn btn-next" id="btn-join" onclick="joinGame()">JOIN GAME</button>
   <div class="side-actions">
     <button class="btn btn-secondary" id="btn-watch" type="button" onclick="startWatching()">WATCH</button>
-    <button class="btn btn-secondary" id="btn-practice" type="button" onclick="openPractice()">PRACTICE</button>
   </div>
   <div role="status" id="status" class="dim">Connecting to server…</div>
   <div id="room-availability" hidden></div>
@@ -37,6 +36,7 @@
     <span class="pname" id="disp-name">Player</span>
     <span id="score-icon" style="font-size:1rem">🪙</span>
     <span class="pscore" id="disp-score">0</span>
+    <button id="practice-ready" type="button" aria-pressed="false" hidden></button>
   </div>
 
   <div class="banner bn-lobby" id="phase-banner">⏳ Lobby…</div>
@@ -164,14 +164,6 @@
   <button class="btn btn-secondary" type="button" onclick="closeActivity()">BACK TO JOIN</button>
 </section>
 
-<section id="screen-practice" class="screen" aria-labelledby="practice-title">
-  <h1 class="title" id="practice-title">Coins practice</h1>
-  <p class="sub">Hold or drag on the board to move. You can also use the arrow keys.</p>
-  <p class="activity-summary" id="practice-score"></p>
-  <canvas class="activity-board" id="practice-board" width="800" height="600" aria-label="Practice arena"></canvas>
-  <button class="btn btn-next" id="practice-start" type="button" onclick="beginPractice()">START PRACTICE</button>
-  <button class="btn btn-secondary" type="button" onclick="closeActivity()">BACK TO JOIN</button>
-</section>
 
 <script src="/static/language.js"></script>
 <script src="/static/activities.js"></script>
@@ -314,7 +306,6 @@ function setJoinPending(pending) {
   if (!pending) clearTimeout(joinRetry);
   document.getElementById('btn-join').disabled = pending;
   document.getElementById('btn-watch').disabled = pending;
-  document.getElementById('btn-practice').disabled = pending;
 }
 
 function requestJoin() {
@@ -856,6 +847,14 @@ for (const [button,action] of [[fireButton,'grab'],[evade,'dash']]) {
   });
 }
 
+const practiceReady=document.getElementById('practice-ready');
+practiceReady.addEventListener('click',()=>{
+  if (!practiceReady.hidden && !practiceReady.disabled) {
+    send(practiceReady.getAttribute('aria-pressed')==='true' ? 'PRACTICE:0' : 'PRACTICE:1');
+    vibrate(24);
+  }
+});
+
 function updateUI(state) {
   const phase   = state.phase   ?? 0;
   const players = state.players ?? [];
@@ -866,10 +865,19 @@ function updateUI(state) {
 
   const banner = document.getElementById('phase-banner');
   banner.className   = 'banner ' + BN_CLS[phase];
-  const gameLabel = startingIn && !state.flight_ticks ? `${localize(BN_TXT[phase])} · ${wording('Starts in','Start za')} ${startingIn}` : localize(BN_TXT[phase]);
+  const practicing=!!state.practice;
+  const gameLabel = practicing ? wording('Practice','Trening')+' · '+localize(BN_TXT[phase]) : startingIn && !state.flight_ticks ? `${localize(BN_TXT[phase])} · ${wording('Starts in','Start za')} ${startingIn}` : localize(BN_TXT[phase]);
   if (banner.textContent !== gameLabel) banner.textContent = gameLabel;
 
   const me = players.find(p => p.id === myId);
+  if (!practicing && !practiceReady.hidden) releaseControls();
+  practiceReady.hidden=!practicing;
+  practiceReady.disabled=!me || !!state.flight_ticks;
+  practiceReady.setAttribute('aria-pressed',String(!!me?.ready));
+  const readyCount=players.filter(p=>p.ready).length;
+  const readyText=(me?.ready ? '✓ ' : '')+wording('READY','GOTOWY')+' '+readyCount+'/'+players.length;
+  if (practiceReady.textContent!==readyText) practiceReady.textContent=readyText;
+  document.getElementById('screen-game').classList.toggle('practicing',practicing);
   const before = fighter;
   fighter = state.sumo?.fighters[myId];
   if (phase === PHASE.SUMO && fighter) {
@@ -947,7 +955,7 @@ function updateUI(state) {
     document.getElementById('panel-joystick').style.display = floorAlive ? 'flex' : 'none';
   }
   const round = document.getElementById('match-round');
-  round.hidden = phase === PHASE.LOBBY;
+  round.hidden = phase === PHASE.LOBBY || practicing;
   const standings = match.standings ?? [];
   const myStanding = standings.find(player => player.id === myId);
   const ticks = state.result_ticks ?? 0;
@@ -1026,7 +1034,9 @@ function updateUI(state) {
 
   const bot = document.getElementById('game-bottom');
   bot.classList.toggle('is-result', Boolean(startingIn) || phase === PHASE.ENDED || phase === PHASE.PODIUM);
-  if      (phase === PHASE.PONG) bot.textContent = pg.sides?.length > 2
+  if (practicing) bot.textContent=me?.ready ? wording('✓ Ready · Tap again to cancel','✓ Gotowy · Dotknij ponownie, aby cofnąć') :
+    wording('Practice · Tap READY to start','Trening · Kliknij GOTOWY, aby zacząć');
+  else if (phase === PHASE.PONG) bot.textContent = pg.sides?.length > 2
     ? wording('3 lives · Last player standing wins','3 życia · Wygrywa ostatni gracz') : localize('First to 3 points');
   else if (phase===PHASE.RUN && sprinter) bot.textContent = state.time_left+' s · '+(
     sprinter.stun ? wording('Hit!','Trafienie!') : sprinter.boost ? 'TURBO!' :

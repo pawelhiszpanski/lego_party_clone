@@ -3,6 +3,8 @@ extends RefCounted
 const Map = preload("res://orbit.gd")
 var state
 var elapsed = 0.
+var practice_enabled = true
+var fresh_round
 var controlled = -1
 var held = 0.
 var fuse_seconds = 20
@@ -49,6 +51,20 @@ func resolve():
 	var chosen = state.choices[options.pick_random()]
 	if chosen==3: chosen = Map.POOL.pick_random()
 	state.last_game = chosen
+	fresh_round = state.duplicate(true)
+	load_mode(chosen)
+	state.practice = practice_enabled
+
+func restart_attempt(scored):
+	state = fresh_round.duplicate(true)
+	controlled = -1
+	load_mode(state.last_game)
+	state.practice = not scored
+	state.flight_ticks = 0
+	state.expand_ticks = 36 if scored else 0
+	elapsed = 0.
+
+func load_mode(chosen):
 	if chosen==1:
 		pong_demo = preload("res://pong_demo.gd").new()
 		pong_demo.start(state)
@@ -87,6 +103,16 @@ func resolve():
 	elapsed = -Map.FLIGHT_TICKS/60.
 
 func advance(dt,selected):
+	if state.get("expand_ticks",0)>0:
+		state.expand_ticks = maxf(0.,state.expand_ticks-dt*60.)
+		return
+	var training = state.get("practice",false)
+	if training:
+		for p in state.players: p.ready = p.id!=selected
+	step(dt,selected)
+	if training and state.phase==4: restart_attempt(false)
+
+func step(dt,selected):
 	elapsed += dt
 	if state.phase==1:
 		state.vote_left = ceili(10.-elapsed)
@@ -95,14 +121,17 @@ func advance(dt,selected):
 		state.flight_ticks = maxi(0,ceili(-elapsed*60))
 		state.countdown_ticks = clampi(ceili(180.-elapsed*60),0,180)
 		var u = maxf(0.,elapsed-3.)
+		if state.get("practice",false):
+			state.countdown_ticks = 0
+			u = maxf(0.,elapsed)
 		if state.phase==2:
 			state.time_left = ceili(30.-u)
 			if u>0: move_coins(dt,selected)
-			if u>=30.: finish_by_score()
+			if u>=30. and not state.practice: finish_by_score()
 			return
 		if state.phase==5:
 			if u>0: move_bomb(dt,selected)
-			if u>=fuse_seconds: finish_bomb()
+			if u>=fuse_seconds and not state.practice: finish_bomb()
 			return
 		if state.phase==15:
 			if run_demo.advance(state,u,selected): finish_by_score()

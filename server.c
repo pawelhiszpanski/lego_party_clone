@@ -167,6 +167,8 @@ static int       end_ticks  = 0;
 static int       last_game  = 0;
 
 static int       countdown_ticks = 0;
+static int practice, expand_ticks;
+#define EXPAND_TICKS 36
 static double    round_clock = 0;
 
 static char      g_pin[8]     = "0000";
@@ -334,15 +336,15 @@ static void build_json(char *buf, int sz) {
     for (int i = 0; i < MAX_PLAYERS; i++)
         votes_arr[i] = players[i].active ? players[i].vote : -1;
     int p = snprintf(buf, sz,
-        "{\"phase\":%d,\"time_left\":%d,\"vote_left\":%d,"
+        "{\"phase\":%d,\"practice\":%s,\"expand_ticks\":%d,\"time_left\":%d,\"vote_left\":%d,"
         "\"result_seconds\":%d,\"result_ticks\":%d,\"flight_ticks\":%d,\"countdown_ticks\":%d,\"round_rule\":\"%s\",\"reserved_colors\":%u,"
         "\"last_game\":%d,\"va\":%d,\"vb\":%d,\"vc\":%d,\"vd\":%d,\"choices\":[%d,%d,%d,%d],"
         "\"votes\":[%d,%d,%d,%d],\"players\":[",
-        phase, time_left, vote_left,
+        phase, practice && is_game_phase(phase) ? "true":"false", expand_ticks, practice ? 0 : time_left, vote_left,
         phase == PHASE_ENDED ? (END_TICKS - end_ticks + 59) / 60 : 0,
         phase == PHASE_ENDED ? end_ticks : 0,
-        is_game_phase(phase) && countdown_ticks > ROUND_COUNTDOWN ? countdown_ticks - ROUND_COUNTDOWN : 0,
-        is_game_phase(phase) ? (countdown_ticks > ROUND_COUNTDOWN ? ROUND_COUNTDOWN : countdown_ticks) : 0,
+        practice && is_game_phase(phase) ? countdown_ticks : is_game_phase(phase) && countdown_ticks > ROUND_COUNTDOWN ? countdown_ticks - ROUND_COUNTDOWN : 0,
+        !practice && is_game_phase(phase) ? (countdown_ticks > ROUND_COUNTDOWN ? ROUND_COUNTDOWN : countdown_ticks) : 0,
         phase==PHASE_PONG && pong.count>2 && countdown_ticks ? "Protect your side. Three lives. Last player standing wins." :
         countdown_ticks && is_game_phase(phase) ? rules[phase] : "",
         phase == PHASE_LOBBY ? reserved_colors(-1) : 0, last_game,
@@ -360,7 +362,7 @@ static void build_json(char *buf, int sz) {
             "{\"id\":%d,\"name\":\"%s\",\"x\":%.0f,\"y\":%.0f,"
             "\"score\":%d,\"color\":\"%s\",\"face\":\"%s\",\"team\":%d,\"ready\":%d}",
             i, name, players[i].x, players[i].y,
-            players[i].score, COLOR_NAMES[players[i].color],
+            practice ? 0 : players[i].score, COLOR_NAMES[players[i].color],
             FACE_NAMES[players[i].face], players[i].team, players[i].ready);
     }
     p += snprintf(buf+p, sz-p, "],\"coins\":[");
@@ -724,6 +726,8 @@ static void sumo_init(void) {
     }
 }
 
+static void init_mode(GameMode chosen_mode);
+
 static void resolve_vote(void) {
     int counts[VOTE_COUNT] = {0}, max_votes = 0;
     count_votes(counts);
@@ -740,6 +744,10 @@ static void resolve_vote(void) {
             counts[0], counts[1], counts[2], counts[3], chosen_mode);
 
     countdown_ticks = ROUND_FLIGHT + ROUND_COUNTDOWN;
+    init_mode(chosen_mode);
+}
+
+static void init_mode(GameMode chosen_mode) {
 
     if (chosen_mode == GAME_COINS) {
         phase     = PHASE_COINS;
@@ -784,6 +792,7 @@ static void resolve_vote(void) {
 }
 
 static void reset_round(void) {
+    practice = expand_ticks = 0;
     time_left = GAME_DURATION;
     vote_left = VOTE_DURATION;
     bomb = (BombState){ .holder = -1 };
@@ -799,6 +808,32 @@ static void reset_round(void) {
     }
     countdown_ticks = 0;
     round_clock = monotonic_seconds();
+}
+
+static void begin_practice(void) {
+    resolve_vote();
+    practice = 1;
+    countdown_ticks = ROUND_FLIGHT;
+    for (int i=0;i<MAX_PLAYERS;i++) players[i].ready=0;
+}
+
+// A practice knockout or finish starts another attempt with the same crew.
+// Only unanimous readiness starts a fresh, scored instance of the chosen mode.
+static void restart_mode(int scored) {
+    reset_round();
+    init_mode(last_game);
+    practice = !scored;
+    if (scored) {
+        expand_ticks = EXPAND_TICKS;
+        countdown_ticks = ROUND_COUNTDOWN;
+    }
+}
+
+static int practice_ready(void) {
+    if (active_players()<2) return 0;
+    for (int i=0;i<MAX_PLAYERS;i++)
+        if (players[i].active && !players[i].ready) return 0;
+    return 1;
 }
 
 static void reset_to_lobby(void) {
@@ -830,6 +865,7 @@ static void start_match(void) {
 }
 
 static void finish_round(void) {
+    if (practice) { restart_mode(0); return; }
     for (int i = 0; i < result.count; i++) players[result.winners[i]].match_points++;
     match.completed++;
     phase = PHASE_ENDED;
@@ -879,11 +915,17 @@ static void floor_tick(void) {
 #include "sumo.h"
 
 static void finish_match(void) {
+    practice = expand_ticks = 0;
     phase = PHASE_PODIUM;
     match.podium_ticks = 0;
 }
 
 static int enough_players_for(GamePhase next) {
+    if (practice && is_game_phase(next)) {
+        for (int i=0;i<MAX_PLAYERS;i++)
+            if (players[i].in_match && !players[i].active) return 0;
+        return active_players()>=2;
+    }
     if (next==PHASE_TRAILS)
         for (int i=0;i<MAX_PLAYERS;i++)
             if (riders[i].alive && !players[i].active) return 0;
@@ -996,13 +1038,17 @@ static void *game_loop(void *arg) {
         if ((phase == PHASE_VOTING || is_game_phase(phase))
             && !enough_players_for(phase)) pause_match(now);
 
-        if (is_game_phase(phase) && countdown_ticks > 0) {
+        if (is_game_phase(phase) && expand_ticks) {
+            expand_ticks--;
+        } else if (practice && is_game_phase(phase) && !countdown_ticks && practice_ready()) {
+            restart_mode(1);
+        } else if (is_game_phase(phase) && countdown_ticks > 0) {
             if (--countdown_ticks == 0) round_clock = tick_time;
         } else if (phase == PHASE_VOTING) {
             vote_left -= elapsed_round_seconds(tick_time);
-            if (vote_left <= 0) { vote_left = 0; resolve_vote(); }
+            if (vote_left <= 0) { vote_left = 0; begin_practice(); }
         } else if (phase == PHASE_COINS) {
-            time_left -= elapsed_round_seconds(tick_time);
+            if (!practice) time_left -= elapsed_round_seconds(tick_time);
             if (time_left <= 0) {
                 time_left = 0;
                 finish_by_score();
@@ -1020,7 +1066,7 @@ static void *game_loop(void *arg) {
             }
         } else if (phase == PHASE_BOMB) {
             bomb_tick();
-            bomb.time_left -= elapsed_round_seconds(tick_time);
+            if (!practice) bomb.time_left -= elapsed_round_seconds(tick_time);
             if (bomb.time_left <= 0) {
                 bomb.time_left = 0;
                 finish_bomb();
@@ -1296,6 +1342,9 @@ static void *connection_handler(void *arg) {
                        phase == PHASE_LOBBY && ll == 8) {
                 int rounds = line[7] - '0';
                 if (rounds == 3 || rounds == 5 || rounds == 8) match.total = rounds;
+            } else if (pid >= 0 && practice && is_game_phase(phase) && !countdown_ticks &&
+                       (!strcmp(line,"PRACTICE:1") || !strcmp(line,"PRACTICE:0"))) {
+                players[pid].ready = line[9]=='1';
             } else if (pid >= 0 && phase == PHASE_LOBBY &&
                        (!strcmp(line, "READY:1") || !strcmp(line, "READY:0"))) {
                 players[pid].ready = line[6] == '1';
