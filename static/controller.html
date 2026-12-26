@@ -127,6 +127,10 @@
     <div id="race-stats"></div>
     <div class="wheel-row">
       <div id="steering"><b>❮</b><i></i><b>❯</b></div>
+      <button id="race-item" type="button" disabled>
+        <svg viewBox="0 0 32 32" width="38" height="38" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd"/></svg>
+        <span></span>
+      </button>
       <button id="drift" type="button">DRIFT</button>
     </div>
     <div id="drive-tip"></div>
@@ -727,14 +731,51 @@ for (const el of [wheel,driftButton]) {
   }
 }
 wheel.addEventListener('pointermove',e=>{ if(e.pointerId===steeringId) aimWheel(e); });
-function renderRace(car) {
+const itemButton = document.getElementById('race-item');
+const raceItems = [
+  ['Item','Przedmiot','M16 1 30 9V24L16 32 2 24V9ZM16 5 7 10 16 15 25 10ZM5 13V22L14 27V18ZM18 18V27L27 22V13Z'],
+  ['Rocket','Rakieta','M29 2Q17 2 11 13L4 14 1 20 9 21 11 23 12 31 18 28 19 21Q30 15 29 2ZM20 8A3 3 0 1 0 20 14A3 3 0 1 0 20 8ZM8 24 1 31 8 29Z'],
+  ['Mine','Mina','M14 1H18V6L22 8 26 4 29 7 25 11 27 14H32V18H27L25 22 29 26 26 29 22 25 18 27V32H14V27L10 25 6 29 3 26 7 22 5 18H0V14H5L7 10 3 6 6 3 10 7 14 5ZM16 10A6 6 0 1 0 16 22A6 6 0 1 0 16 10Z'],
+  ['Oil','Olej','M16 1C13 7 5 14 5 20A11 11 0 0 0 27 20C27 14 19 7 16 1ZM9 19Q8 27 17 27V24Q12 24 12 19Z'],
+  ['Shield','Tarcza','M16 1 29 6V15Q29 25 16 31Q3 25 3 15V6ZM16 5 7 9V15Q7 22 16 27Z'],
+  ['Nitro','Nitro','M17 1 4 19H14L11 31 29 11H18L23 1Z']
+];
+let lastItem=0;
+itemButton.addEventListener('pointerdown', e=>{
+  if (e.button!==0 || currentPhase!==PHASE.RACE || !canMove() || itemButton.disabled) return;
+  e.preventDefault();
+  sendAction('item');
+  vibrate(24);
+});
+function renderRace(car,race) {
+  const item=car.item || 0;
+  const blocked=item===1 && car.aim<0;
+  if (lastItem!==item && item) vibrate([18,30,18]);
+  lastItem=item;
+  const [en,pl,icon]=raceItems[item];
+  if (itemButton.dataset.item!==String(item)) {
+    itemButton.dataset.item=item;
+    itemButton.querySelector('path').setAttribute('d',icon);
+    itemButton.querySelector('span').textContent=wording(en,pl);
+  }
+  itemButton.disabled=!!(startingIn || !item || car.spin || blocked);
+  const incoming=race.objects?.some(o=>o.type===1 && o.target===myId);
+  const tip=document.getElementById('drive-tip');
+  tip.classList.toggle('danger',!!incoming);
+
   document.getElementById('race-stats').textContent = 'P'+car.rank+'   /   '+wording('LAP ','OKR. ')+car.lap+' / 3';
   const ready=car.charge>=15;
   if (ready && !charged) vibrate(35);
   charged=ready;
   driftButton.style.setProperty('--load',Math.min(360,car.charge*24)+'deg');
   driftButton.textContent=ready?wording('RELEASE','PUŚĆ'):car.boost?'TURBO':'DRIFT';
-  document.getElementById('drive-tip').textContent = matchMedia('(orientation:portrait)').matches ?
+  tip.textContent = incoming ? wording('Rocket incoming!','Nadlatuje rakieta!') :
+    car.flash ? wording('Blocked!','Zablokowano!') :
+    car.spin || car.slip ? wording('Skidding!','Poślizg!') :
+    car.shield ? wording('Shield','Tarcza')+' · '+(Math.ceil(car.shield/6)/10).toFixed(1)+' s' :
+    blocked ? wording('No target ahead','Brak celu z przodu') :
+    item ? wording('Tap to use','Dotknij, aby użyć')+' · '+wording(en,pl) :
+    matchMedia('(orientation:portrait)').matches ?
     wording('Rotate your phone for two-thumb steering','Obróć telefon poziomo, żeby sterować dwoma kciukami') :
     wording('Auto throttle · Hold drift in turns, then release','Gaz automatyczny · Trzymaj drift w zakręcie i puść');
 }
@@ -782,7 +823,7 @@ function updateUI(state) {
     document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO);
     showPanel(phase);
   }
-  if (phase===PHASE.RACE && me) renderRace(state.race.cars[myId]);
+  if (phase===PHASE.RACE && me) renderRace(state.race.cars[myId],state.race);
   if (phase === PHASE.FLOOR) {
     if (wasAlive && !floorAlive) {
       releasePad();

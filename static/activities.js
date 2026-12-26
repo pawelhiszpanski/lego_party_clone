@@ -227,6 +227,9 @@ function drawSpectatorArena(canvas, state) {
       ctx.lineWidth=w; ctx.strokeStyle=color; ctx.stroke();
     }
     ctx.restore();
+    for (const k of [2,8,14]) arenaDot(ctx,...points[k],15,'#9747ff');
+    for (const obj of state.race.objects || [])
+      arenaDot(ctx,obj.x,obj.y,obj.type===3?21:13,['','#fff2ab','#ff3557','#08091a'][obj.type]);
   }
   if (state.phase === PHASE.RUSH) {
     const {cells,pickup,kind} = state.rush;
@@ -269,6 +272,8 @@ function drawSpectatorArena(canvas, state) {
     if (state.phase === PHASE.BOMB && player.id === state.bomb.holder) {
       arenaDot(ctx, player.x, player.y, 31, '#fff6df');
     }
+    if (state.phase===PHASE.RACE && state.race.cars[player.id].shield)
+      arenaDot(ctx,player.x,player.y,29,'#39eaff');
     arenaDot(ctx, player.x, player.y, 22, COLOR_CSS[player.color] ?? '#fff6df');
     ctx.fillStyle = '#fff6df';
     const x = Math.max(75, Math.min(725, player.x));

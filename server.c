@@ -1010,7 +1010,7 @@ static void *game_loop(void *arg) {
         }
         if (phase == PHASE_PODIUM && ++match.podium_ticks >= PODIUM_TICKS) reset_to_lobby();
 
-        char json[8192], msg[8224];
+        char json[12288], msg[12320];
         build_json(json, sizeof(json));
         snprintf(msg, sizeof(msg), "STATE:%s\n", json);
         broadcast(msg);

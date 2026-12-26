@@ -175,9 +175,28 @@ func run():
 	key(KEY_A)
 	key(KEY_SPACE)
 	await check_preview(game.racers,"race")
+	# Keep random bot hits out of the scripted shield/impact sequence.
+	demo.race_demo.bot_items = false
 	demo.elapsed = 3.
 	await create_timer(3.2).timeout
 	await snap("moon-circuit")
+	var race = demo.state.race
+	var driver = race.cars[game.selected]
+	driver.item = 4
+	key(KEY_E)
+	await create_timer(.08).timeout
+	if not driver.shield or driver.item:
+		push_error("Shield activation failed")
+		failed = true
+	driver.item = 2
+	key(KEY_E)
+	await create_timer(.06).timeout
+	await snap("race-items")
+	demo.race_demo.hit(driver,2)
+	demo.race_demo.bot_items = true
+	if driver.shield or driver.spin:
+		push_error("Shield did not block mine")
+		failed = true
 	if not game.racers.visible or demo.state.race.ticks<100:
 		push_error("Race start failed")
 		failed = true

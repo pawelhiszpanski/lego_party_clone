@@ -198,6 +198,8 @@ func _unhandled_key_input(e):
 			rehearsal.state = null
 		elif rehearsal.state.phase==6 and rehearsal.state.match.lobby_ready and e.keycode==KEY_SPACE:
 			rehearsal.start(crew)
+		elif rehearsal.state.phase==11 and e.keycode==KEY_E and not rehearsal.state.countdown_ticks:
+			rehearsal.race_demo.fire = true
 		elif rehearsal.state.phase==1:
 			var id = e.keycode-KEY_1
 			if crew.has(id): selected = id

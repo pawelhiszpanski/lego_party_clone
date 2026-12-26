@@ -144,10 +144,15 @@ func race_hud():
 		card(x-101,y,202,199,accent)
 		text(p.name,x,y+34,28,accent,180)
 		text("P%d"%c.rank,x,y+91,54,GOLD if c.rank==1 else Color.WHITE,180,true)
+		var item = ["","Rakieta","Mina","Olej","Tarcza","Nitro"][int(c.item)]
+		if c.item or c.shield or c.spin or c.slip:
+			var status = tr(item) if c.item else tr("Tarcza")
+			if c.spin or c.slip: status = tr("Poślizg!")
+			text(status,x,y+225,24,GOLD,185,true)
 		text(tr("OKR. %d/3")%c.lap,x,y+146,25,ICE)
 		draw_rect(Rect2(x-78,y+170,156,9),LINE)
-		draw_rect(Rect2(x-78,y+170,156*(c.boost/45. if c.boost else minf(c.charge/15.,1.)),9),ICE if c.boost else GOLD)
-	var hint = tr("Strzałki • skręt     Spacja • drift") if selected>=0 else tr("Niebieskie strzałki • turbo")
+		draw_rect(Rect2(x-78,y+170,156*(minf(1.,c.boost/45.) if c.boost else minf(c.charge/15.,1.)),9),ICE if c.boost else GOLD)
+	var hint = tr("Strzałki • skręt     Spacja • drift     E • przedmiot") if selected>=0 else tr("Niebieskie strzałki • turbo     Skrzynki • losowy przedmiot")
 	if state.phase==4: hint = tr("Wygrywa   •   ")+", ".join(state.result.winners)
 	text(hint,800,860,29,ICE)
 

@@ -1,10 +1,16 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Rakieta": "Rocket",
+	"Mina": "Mine",
+	"Olej": "Oil",
+	"Tarcza": "Shield",
+	"Nitro": "Nitro",
+	"Poślizg!": "Skid!",
 	"3 okrążenia. Trzymaj DRIFT na zakręcie i puść, gdy naładujesz turbo!": "3 laps. Hold DRIFT through a turn and release when turbo is charged!",
 	"OKR. %d/3": "LAP %d/3",
-	"Strzałki • skręt     Spacja • drift": "Arrows • steer     Space • drift",
-	"Niebieskie strzałki • turbo": "Blue arrows • boost",
+	"Strzałki • skręt     Spacja • drift     E • przedmiot": "Arrows • steer     Space • drift     E • item",
+	"Niebieskie strzałki • turbo     Skrzynki • losowy przedmiot": "Blue arrows • boost     Boxes • random item",
 	"Zamaluj jak najwięcej pól w 45 sekund. Przejmuj też pola rywali!": "Paint the most tiles in 45 seconds. Take tiles from rivals too!",
 	"TURBO": "SPEED",
 	"PĘDZEL": "BRUSH",

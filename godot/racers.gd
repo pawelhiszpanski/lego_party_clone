@@ -10,6 +10,73 @@ var white = paint("fff7de",true)
 var dark = paint("12182e",true)
 var marks = []
 var cursor = 0
+var crates = []
+var hazards = []
+var bubbles = []
+var warning = paint("ff3557",true)
+
+func build_items():
+	var violet = paint("9747ff",true)
+	for u in [2,8,14]:
+		for side in [-1,1]:
+			var crate = mount(self,track(u,side*21,.36))
+			box(crate,Vector3.ZERO,Vector3.ONE*.39,violet)
+			box(crate,Vector3.ZERO,Vector3(.34,.34,.405),dark)
+			var mark = Label3D.new()
+			mark.text = "?"
+			mark.font_size = 60
+			mark.pixel_size = .006
+			mark.outline_size = 5
+			crate.add_child(mark)
+			mark.position.z = .211
+			crate.rotation.x = -.99
+			crates.append(crate)
+		var bar = mount(self,track(u,0,.03))
+		bar.rotation.y = -Moon.angle(u)
+		box(bar,Vector3.ZERO,Vector3(.052,.026,1.63),violet)
+	for i in 4:
+		var bubble = mount(self,Vector3.ZERO)
+		shape(bubble,Vector3.ZERO,Vector3.ONE*1.14,paint("53ddff44",true))
+		halo(bubble,0,.57,.023,blue)
+		bubbles.append(bubble)
+
+func new_hazard():
+	var root = mount(self,Vector3.ZERO)
+	var missile = mount(root,Vector3.UP*.32)
+	box(missile,Vector3.ZERO,Vector3(.21,.21,.56),white)
+	shape(missile,Vector3.FORWARD*-.26,Vector3(.23,.23,.3),warning)
+	box(missile,Vector3(0,0,-.17),Vector3(.48,.08,.19),warning)
+	box(missile,Vector3(0,0,-.46),Vector3(.12,.12,.43),lime)
+	var mine = mount(root,Vector3.UP*.1)
+	disc(mine,0,.46,.14,dark)
+	halo(mine,.07,.22,.036,warning)
+	disc(mine,.09,.16,.08,white)
+	var oil = mount(root,Vector3.UP*.04)
+	disc(oil,0,.82,.028,paint("08091a",true))
+	halo(oil,.016,.34,.019,paint("bd74fa",true))
+	disc(oil,.02,.22,.012,paint("44315f",true))
+	oil.scale.z = .77
+	hazards.append(root)
+
+func show_items(r,t):
+	for i in crates.size():
+		crates[i].position.y = .34+.075*sin(t*4+i)
+		crates[i].rotation.z = .23*sin(t*3+i)
+	while hazards.size()<r.objects.size(): new_hazard()
+	for i in hazards.size():
+		var root = hazards[i]
+		root.visible = i<r.objects.size()
+		if not root.visible: continue
+		var o = r.objects[i]
+		root.position = track(o.u,o.lane)
+		root.rotation.y = PI/2-Moon.angle(o.u)
+		for j in 3: root.get_child(j).visible = j+1==o.type
+	for i in 4:
+		var c = r.cars[i]
+		bubbles[i].visible = karts[i].root.visible and (c.shield or c.flash)
+		bubbles[i].position = karts[i].root.position+Vector3.UP*.25
+		bubbles[i].scale = Vector3.ONE*(1.+c.get("flash",0)*.03)
+
 
 func xyz(p,h=0.):
 	return Vector3((p.x-400)*.02,h,(p.y-300)*.02)
@@ -92,6 +159,7 @@ func build(texture,environment):
 	for i in 32:
 		var rock = shape(self,Vector3(sin(i*2.4)*10,-2.5,cos(i*2.4)*7),Vector3.ONE*(.26+i%5*.19),"626688","rock")
 		rock.rotation = Vector3(i*.5,i,0)
+	build_items()
 	for i in 4: kart()
 	for i in 72:
 		var mark = box(self,Vector3.ZERO,Vector3(.06,.01,.15),dark)
@@ -150,6 +218,8 @@ func play(state,dt,t):
 		var car = state.race.cars[id]
 		var pos = xyz(Vector2(p.x,p.y),.035)
 		var yaw = PI/2-car.angle
+		if car.spin: yaw += TAU*car.spin/32.
+		elif car.slip: yaw += .66*sin(car.slip*.22)
 		if not k.root.visible:
 			k.root.visible = true
 			k.root.position = pos
@@ -163,16 +233,18 @@ func play(state,dt,t):
 		for jet in k.jets: jet.visible = car.boost>0
 		for i in k.sparks.size():
 			var spark = k.sparks[i]
-			spark.visible = car.bump or car.charge>=15
+			spark.visible = car.spin or car.bump or car.charge>=15
 			var age = fposmod(t*5+i*.23,1.)
 			spark.position = Vector3((.28+.17*age)*(-1 if i<4 else 1),.1+.25*sin(PI*age),-.27-age*.53)
-		if car.drift and car.speed>1 and state.phase==11:
+		if (car.drift or car.slip) and car.speed>1 and state.phase==11:
 			for side in [-1,1]:
 				var mark = marks[cursor]
 				mark.visible = true
 				mark.position = k.root.transform*Vector3(.26*side,-.015,-.26)
 				mark.rotation.y = k.root.rotation.y
 				cursor = (cursor+1)%marks.size()
+
+	show_items(state.race,t)
 
 func leave():
 	visible = false

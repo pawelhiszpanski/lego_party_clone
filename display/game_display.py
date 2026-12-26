@@ -181,8 +181,15 @@ class GameDisplay:
                 t = j / 12
                 pos = b + .5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*b-a-3*c+d)))
                 pygame.draw.circle(self.screen, (48, 57, 84), pos, 51)
+        for index in (2, 8, 14):
+            pygame.draw.circle(self.screen, (151, 71, 255), knots[index], 15)
+        for obj in race.get('objects', []):
+            color = [(255, 242, 171), (255, 53, 87), (8, 9, 26)][obj['type']-1]
+            pygame.draw.circle(self.screen, color, (obj['x'], obj['y']), 21 if obj['type']==3 else 13)
         for p in state['players']:
             car = race['cars'][p['id']]
+            if car.get('shield'):
+                pygame.draw.circle(self.screen, (57, 234, 255), (p['x'],p['y']), 29)
             self._player_r.draw_player(p, show_score=False)
             text = self._fonts.xs.render(f"P{car['rank']}  {car['lap']}/3", True, C['white'])
             self.screen.blit(text, text.get_rect(center=(p['x'], p['y']-30)))

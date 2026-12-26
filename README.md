@@ -123,9 +123,19 @@ Turn your phone sideways. The kart accelerates automatically and follows the roa
 
 Hold **DRIFT** with your right thumb while steering into a bend. Release when the ring fills for a short turbo boost. Blue arrows also boost your speed. Contact can push you off line, and scraping the barriers costs speed. The first kart across the line after three laps wins.
 
+Drive through the purple boxes to roll an item, up to three times per lap. Each kart has its own roll and can hold one item. Tap the icon beside **DRIFT** to use it while steering.
+
+| Item | Effect |
+| --- | --- |
+| Rocket | Locks onto the next kart ahead. The target gets a warning before launch. The leader cannot roll a rocket. |
+| Mine | Drops behind you and spins the first opponent who hits it. |
+| Oil | Leaves a slick that temporarily reduces steering grip. |
+| Shield | Blocks one attack within four seconds. |
+| Nitro | Boosts speed for two seconds. |
+
 ![Landscape controller](screenshots/match/race-controller.png)
 
-In demo mode select the letter next to Cosmic Racers, press **Space**, then steer with **← →** and hold **Space** to drift. The other karts drive themselves.
+In demo mode select the letter next to Cosmic Racers, press **Space**, then steer with **← →** and hold **Space** to drift. Press **E** to use your item. The other karts drive themselves.
 
 ### Color Rush
 
@@ -208,6 +218,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `AVATAR:<color>:<face>` | Save both astronaut settings in the lobby. Individual `COLOR:<color>` and `FACE:<face>` commands are also supported. |
 | `VOTE:<letter>` | Cast or change a vote. A–C select the corresponding entries in `choices`. D selects Random. |
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, Falling Floor, Cosmic Sumo, or Color Rush. |
+| `ACTION:item` | Use the held race item once. |
 | `ACTION:steer=-0.65,drift=1` | Hold left steering and drift. Steering ranges from -1 to 1. Input expires after 12 simulation ticks. |
 | `ACTION:x=1,y=0,dash=1` | Dash right in Cosmic Sumo. Use both axes at zero for automatic targeting. |
 | `ACTION:<directions>` | Send directional input using L, R, U, or D, for example `ACTION:U` or `ACTION:RD`. |
@@ -265,7 +276,7 @@ Example of a **partial** JSON payload during voting, with the `STATE:` prefix an
 }
 ```
 
-During Cosmic Racers, `race.track` contains the closed Catmull-Rom control polygon. `race.cars` is indexed by player ID and carries heading in radians, speed, rank, lap, drift, charge, boost and collision feedback. The server simulates motion at 60 Hz.
+During Cosmic Racers, `race.track` contains the closed Catmull-Rom control polygon. `race.cars` is indexed by player ID and carries heading in radians, speed, rank, lap, drift, charge, boost, item ID (0 empty, 1 rocket, 2 mine, 3 oil, 4 shield, 5 nitro), shield ticks and collision feedback. `race.objects` contains active projectiles and traps. The server simulates motion at 60 Hz.
 
 During Color Rush, `rush.cells` is a row-major string of 192 player IDs or dots for neutral tiles. `pickup` is a tile index or -1. `kind` is 1 for speed or -1 for a wide brush. The absolute value of each player's `boost` gives the remaining ticks, with the same sign convention.
 
@@ -277,7 +288,7 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 
 | Command | Purpose |
 | --- | --- |
-| `make check-race` | Simulate three laps with two to four drivers, test input expiry, track limits, turbo, rank and match scoring. |
+| `make check-race` | Simulate three laps with two to four drivers, test input expiry, track limits, items, turbo, rank and match scoring. |
 | `make check-rush` | Test captures, contested tiles, bonus duration, bounds, timing and tied winners. |
 | `make check-sumo` | Test random ballots, the full random pool, dash collisions, respawns, ties and the round limit. |
 | `make check-pong` | Test paddle collisions, eliminations, reflecting walls, and 400 simulated polygon rounds on the C server. |

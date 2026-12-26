@@ -85,12 +85,14 @@ func track(state,reset):
 			if reset: last_impact = -60
 			for p in state.players:
 				var car = state.race.cars[int(p.id)]
-				var prev = racing.get(p.id,[0,0])
-				if not reset and car.boost and not prev[0]: play("pass",1.3)
+				var prev = racing.get(p.id,[0,0,0,0])
+				if not reset and car.item and not prev[2]: play("coin",1.25)
+				elif not reset and (car.spin or car.slip or car.flash) and not prev[3]: play("hit",.65)
+				elif not reset and car.boost and not prev[0]: play("pass",1.3)
 				elif not reset and car.bump and not prev[1] and state.race.ticks-last_impact>20:
 					play("hit",.82)
 					last_impact = state.race.ticks
-				racing[p.id] = [car.boost,car.bump]
+				racing[p.id] = [car.boost,car.bump,car.item,car.spin or car.slip or car.flash]
 		10:
 			if not reset and last_pickup>=0 and state.rush.pickup<0: play("coin",1.3)
 			last_pickup = state.rush.pickup
