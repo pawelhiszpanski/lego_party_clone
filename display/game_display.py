@@ -99,6 +99,10 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 18:
+                self._draw_crown(state)
+            elif phase == 19:
+                self._draw_lava(state)
             elif phase == 17:
                 self._draw_ice(state)
             elif phase == 16:
@@ -185,6 +189,39 @@ class GameDisplay:
         elif viewport.width and viewport.height:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
+
+    def _draw_crown(self, state):
+        self._arena_r.draw(state)
+        for x in (245, 555):
+            for y in (175, 425):
+                pygame.draw.circle(self.screen, (105, 84, 152), (x, y), 42)
+        for x in (77, 723):
+            pygame.draw.circle(self.screen, (189, 99, 255), (x, 300), 34)
+        for y in (90, 510):
+            pygame.draw.circle(self.screen, (56, 236, 207), (400, y), 33)
+        owner = state['crown']['owner']
+        if owner < 0:
+            pygame.draw.circle(self.screen, C['gold'], (400, 300), 17)
+        for p in state['players']:
+            if p['id'] == owner:
+                pygame.draw.circle(self.screen, C['gold'], (p['x'], p['y']), 34)
+            self._player_r.draw_player(p, show_score=False)
+
+    def _draw_lava(self, state):
+        self._arena_r.draw(state)
+        lava = state['lava']
+        for i, p in enumerate(state['players']):
+            s = lava['climbers'][p['id']]
+            left = 400 + (i - len(state['players']) / 2) * 200
+            for k, x in enumerate(lava['ledges']):
+                color = (130, 118, 153)
+                if k and k % 4 == 0:
+                    color = C['green'] if k % 8 else C['vote_b']
+                pygame.draw.rect(self.screen, color, (left + x * 5/6 - 40, 420 - (k*80 - s['h'])*.9, 80, 10))
+            top = min(560, 420 - (lava['height'] - s['h'])*.9)
+            pygame.draw.rect(self.screen, C['red'], (left, top, 198, 600))
+            if not s['dead']:
+                pygame.draw.circle(self.screen, PLAYER_RGB[p['color']], (left + s['x'] * 5/6, 408), 12)
 
     def _draw_ice(self, state):
         ice = state['ice']
@@ -366,6 +403,10 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 14:
+            self._draw_crown(state)
+        elif last_game == 15:
+            self._draw_lava(state)
         elif last_game == 13:
             self._draw_ice(state)
         elif last_game == 12:

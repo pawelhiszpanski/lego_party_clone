@@ -1,6 +1,11 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Przejmij koronę szarżą. Wygrywa gracz z najdłuższym czasem w koronie.": "Dash into the carrier to steal the crown. Hold it longest to win.",
+	"Dotrzyj na 36. piętro lub przetrwaj najdłużej. Zielony kryształ wzmacnia skok, niebieski przyspiesza.": "Reach level 36 or be the last survivor. Green boosts jumps, blue boosts speed.",
+	"Lewo / prawo • ruch     Spacja • skok": "Left / right • move     Space • jump",
+	"KORONA": "CROWN",
+	"GOŃ": "CHASE",
 	"Wyceluj i zablokuj moc. Po 3 ślizgach wygrywa najwyższa suma punktów z pól lądowania.": "Aim and lock your power. The highest total from three landing zones wins.",
 	"ŚLIZG %d/3": "SLIDE %d/3",
 	"Strzałki • celowanie     Spacja • zablokuj kierunek i moc": "Arrows • aim     Space • lock direction and power",

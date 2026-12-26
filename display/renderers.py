@@ -335,7 +335,7 @@ class VotingRenderer:
         games = [('Coins', C['vote_a']), ('Pong', C['vote_b']), ('Hot Potato', C['vote_c']),
                  ('Random', (77, 85, 107)), ('Falling Floor', C['vote_e']), ('Cosmic Sumo', (177, 69, 31)),
                  ('Color Rush', (172, 40, 127)), ('Cosmic Racers', (63, 117, 34)),
-                 ('Blaster Battle', (174, 33, 75)), ('Light Trails', (12, 125, 134)), ('Tower Trouble', (194, 103, 34)), ('Cosmic Run', (65, 117, 2)), ('Pixel Pulse', (173, 54, 124)), ('Frost Drift', (35, 100, 189))]
+                 ('Blaster Battle', (174, 33, 75)), ('Light Trails', (12, 125, 134)), ('Tower Trouble', (194, 103, 34)), ('Cosmic Run', (65, 117, 2)), ('Pixel Pulse', (173, 54, 124)), ('Frost Drift', (35, 100, 189)), ('Crown Chase', (168, 117, 10)), ('Lava Climb', (179, 56, 36))]
         for i, mode in enumerate(state['choices']):
             letter, key = 'ABCD'[i], 'v' + 'abcd'[i]
             name, color = games[mode]
@@ -604,7 +604,7 @@ class PanelRenderer:
                 status = 'READY' if p['ready'] else 'Practicing'
                 self.screen.blit(self.fonts.xs.render(status, True, C['green'] if p['ready'] else C['dim']), (px+46, y+5))
             return
-        if phase in (2, 10, 12, 14, 15):
+        if phase in (2, 10, 12, 14, 15, 18):
             tl = state.get('time_left', 0)
             tc = C['red'] if tl <= 8 else C['white']
             ts = self.fonts.xl.render(f'{tl}s', True, tc)

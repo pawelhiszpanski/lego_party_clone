@@ -55,7 +55,7 @@ func update(state,dt):
 		if music_gain==0.: voices.lobby.stop()
 	if state and (state.get("flight_ticks",0)>0 or state.get("expand_ticks",0)>0):
 		count = 0
-	elif phase in [2,3,5,8,9,10,11,12,13,14,15,16,17]:
+	elif phase in [2,3,5,8,9,10,11,12,13,14,15,16,17,18,19]:
 		var next = ceili(state.countdown_ticks/60.)
 		if next>0 and (changed or next!=count): play("tick")
 		if next==0 and count>0 and not changed: play("go")
@@ -82,6 +82,19 @@ var last_pickup = -1
 var sumo_hits = 0
 func track(state,reset):
 	match int(state.phase):
+		18:
+			if reset: scores.clear()
+			if state.crown.owner!=scores.get("owner",-1): play("coin",1.3)
+			scores["owner"] = state.crown.owner
+			for s in state.crown.chasers:
+				if s.dash==10 or s.air==38: play("pass")
+		19:
+			if reset: scores.clear()
+			for p in state.players:
+				var s = state.lava.climbers[int(p.id)]
+				var level = -1 if s.dead else s.best
+				if level!=scores.get(p.id,0): play("blast" if s.dead else ("coin" if int(level)%4==0 else "pass"))
+				scores[p.id] = level
 		17:
 			var data = state.ice
 			if reset: scores.clear()

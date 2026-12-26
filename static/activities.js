@@ -115,7 +115,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = state.practice ? localize('PRACTICE')+' · '+players.filter(p=>p.ready).length+'/'+players.length : spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE, PHASE.CROWN, PHASE.LAVA].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY || state.practice ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -154,6 +154,8 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     const next = match.completed === match.total ? 'Podium' : localize('Next round');
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
+  if (phase === PHASE.CROWN) return [round,...players.map(p=>p.name+' '+(p.score/60).toFixed(1)+' s')].join(' · ');
+  if (phase === PHASE.LAVA) return [round,...players.map(p=>p.name+' '+p.score+'/36')].join(' · ');
   if (phase === PHASE.ICE) return [round,...players.map(p=>p.name+' '+p.score)].join(' · ');
   if (phase === PHASE.PIXEL) return [round,...players.map(p=>p.name+' '+p.score+'/3')].join(' · ');
   if (phase === PHASE.COINS || phase === PHASE.RUSH || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN) {
@@ -211,6 +213,27 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillStyle = COLOR_CSS.red;
     ctx.fillRect(772, py1 - 44, 14, 88);
     arenaDot(ctx, bx, by, 10, '#fff6df');
+    return;
+  }
+  if (state.phase === PHASE.CROWN) {
+    for (const x of [245,555]) for (const y of [175,425]) arenaDot(ctx,x,y,42,'#695498');
+    for (const x of [77,723]) arenaDot(ctx,x,300,34,'#bd63ff');
+    for (const y of [90,510]) arenaDot(ctx,400,y,33,'#38eccf');
+    const king = state.players.find(p=>p.id===state.crown.owner);
+    arenaDot(ctx,king?.x??400,king?.y??300,king?32:17,'#ffd353');
+  }
+  if (state.phase === PHASE.LAVA) {
+    const {height,ledges,climbers} = state.lava;
+    state.players.forEach((p,i)=>{
+      const s=climbers[p.id], left=400+(i-state.players.length/2)*200;
+      ledges.forEach((x,k)=>{
+        ctx.fillStyle=k && k%4===0 ? (k%8?'#58ff99':'#39adff') : '#827699';
+        ctx.fillRect(left+x*200/240-40,420-(k*80-s.h)*.9,80,10);
+      });
+      ctx.fillStyle='#ff4520';
+      ctx.fillRect(left,Math.min(560,420-(height-s.h)*.9),198,600);
+      if (!s.dead) arenaDot(ctx,left+s.x*200/240,408,12,COLOR_CSS[p.color]);
+    });
     return;
   }
   if (state.phase === PHASE.ICE) {
