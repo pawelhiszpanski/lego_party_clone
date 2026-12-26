@@ -55,7 +55,7 @@ func update(state,dt):
 		if music_gain==0.: voices.lobby.stop()
 	if state and (state.get("flight_ticks",0)>0 or state.get("expand_ticks",0)>0):
 		count = 0
-	elif phase in [2,3,5,8,9,10,11,12,13,14,15,16,17,18,19,20]:
+	elif phase in [2,3,5,8,9,10,11,12,13,14,15,16,17,18,19,20,21]:
 		var next = ceili(state.countdown_ticks/60.)
 		if next>0 and (changed or next!=count): play("tick")
 		if next==0 and count>0 and not changed: play("go")
@@ -88,6 +88,12 @@ func track(state,reset):
 			scores["owner"] = state.crown.owner
 			for s in state.crown.chasers:
 				if s.dash==10 or s.air==38: play("pass")
+		21:
+			if reset: scores.clear()
+			for p in state.players:
+				var s = state.rocket.pilots[int(p.id)]
+				if s.bump and not scores.get(p.id,0): play("hit")
+				scores[p.id] = s.bump
 		20:
 			if reset: scores.clear()
 			for p in state.players:

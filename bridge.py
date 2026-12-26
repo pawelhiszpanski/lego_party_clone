@@ -348,7 +348,7 @@ def spectate():
         'countdown_ticks',
     )}
     view['bomb'] = {'holder': state['bomb']['holder']}
-    for game in ('crown', 'lava', 'stack'):
+    for game in ('crown', 'lava', 'rocket', 'stack'):
         if game in state:
             view[game] = state[game]
     if 'ice' in state:

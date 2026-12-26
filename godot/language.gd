@@ -6,6 +6,7 @@ const ENGLISH = {
 	"Spacja • połóż piętro": "Space • drop floor",
 	"IDEALNIE!": "PERFECT!",
 	"PUDŁO": "MISS",
+	"Przytrzymaj NITRO i wleć do promu. Nie zostań pod czerwoną linią.": "Hold NITRO to reach the shuttle. Stay above the red line.",
 	"Dotrzyj na 36. piętro lub przetrwaj najdłużej. Zielony kryształ wzmacnia skok, niebieski przyspiesza.": "Reach level 36 or be the last survivor. Green boosts jumps, blue boosts speed.",
 	"Lewo / prawo • ruch     Spacja • skok": "Left / right • move     Space • jump",
 	"KORONA": "CROWN",

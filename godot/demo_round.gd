@@ -71,6 +71,9 @@ func load_mode(chosen):
 	if chosen==1:
 		pong_demo = preload("res://pong_demo.gd").new()
 		pong_demo.start(state)
+	if chosen==17:
+		action_demo = preload("res://rocket_demo.gd").new()
+		action_demo.start(state)
 	if chosen==16:
 		action_demo = preload("res://stack_demo.gd").new()
 		action_demo.start(state)
@@ -148,7 +151,7 @@ func step(dt,selected):
 			if u>0: move_bomb(dt,selected)
 			if u>=fuse_seconds and not state.practice: finish_bomb()
 			return
-		if state.phase in [18,19,20]:
+		if state.phase in [18,19,20,21]:
 			if u>0 and action_demo.advance(state,u,selected): finish_by_score()
 			return
 		if state.phase==17:

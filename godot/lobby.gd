@@ -17,6 +17,7 @@ var pong = preload("res://pong.gd").new()
 var polygon = preload("res://polygon_pong.gd").new()
 var potato = preload("res://hot_potato.gd").new()
 var chase = preload("res://crown.gd").new()
+var rocket = preload("res://rocket.gd").new()
 var skyline = preload("res://sky_stack.gd").new()
 var climb = preload("res://lava.gd").new()
 var frost = preload("res://frost.gd").new()
@@ -66,7 +67,7 @@ func _ready():
 	polygon.build(sky.albedo_texture,camera.environment)
 	add_child(potato)
 	potato.build(sky.albedo_texture,camera.environment)
-	for board in [chase,climb,skyline]:
+	for board in [chase,climb,rocket,skyline]:
 		add_child(board)
 		board.build(sky.albedo_texture,camera.environment)
 	add_child(frost)
@@ -225,7 +226,7 @@ func _unhandled_key_input(e):
 			rehearsal.start(crew)
 		elif rehearsal.state.get("practice",false) and e.keycode==KEY_R and not rehearsal.state.flight_ticks:
 			rehearsal.restart_attempt(true)
-		elif rehearsal.state.phase in [18,19,20] and not rehearsal.state.countdown_ticks:
+		elif rehearsal.state.phase in [18,19,20,21] and not rehearsal.state.countdown_ticks:
 			if e.keycode==KEY_SPACE: rehearsal.action_demo.action = true
 		elif rehearsal.state.phase==17 and not rehearsal.state.countdown_ticks:
 			if e.keycode==KEY_SPACE: rehearsal.ice_demo.lock = true
@@ -333,10 +334,10 @@ func _process(dt):
 	var in_space = phase!=0 and (launch<0 or elapsed>=2.16)
 	var arena = null
 	if in_space and overlay.showing_arena():
-		arena = {0:coins,1:pong,2:potato,4:platforms,5:sumo,6:rush,7:racers,8:battle,9:trails,10:tower,11:course,12:pixel,13:frost,14:chase,15:climb,16:skyline}[int(overlay.state.last_game)]
+		arena = {0:coins,1:pong,2:potato,4:platforms,5:sumo,6:rush,7:racers,8:battle,9:trails,10:tower,11:course,12:pixel,13:frost,14:chase,15:climb,17:rocket,16:skyline}[int(overlay.state.last_game)]
 		if arena==pong and overlay.multi_pong(): arena = polygon
 	if in_space and overlay.showing_podium(): arena = podium
-	for board in [coins,pong,polygon,potato,platforms,sumo,rush,racers,battle,trails,tower,course,pixel,frost,chase,climb,skyline,podium]:
+	for board in [coins,pong,polygon,potato,platforms,sumo,rush,racers,battle,trails,tower,course,pixel,frost,chase,climb,rocket,skyline,podium]:
 		if board.visible and board!=arena: board.leave()
 		board.visible = board==arena
 	orbit.visible = in_space and not arena

@@ -1,10 +1,10 @@
 extends "res://parts.gd"
 
-const POOL = [0,1,2,4,5,6,7,8,9,10,11,12,13,14,15,16]
-const ORDER = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]
-const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a","ff386d","3effdd","ffa331","8cff32","ff78bf","79eaff","ffce34","ff5732","42e1ca"]
-const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers","Blaster Battle","Light Trails","Tower Trouble","Cosmic Run","Pixel Pulse","Frost Drift","Crown Chase","Lava Climb","Sky Stack"]
-const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7,12:8,13:9,14:10,15:11,16:12,17:13,18:14,19:15,20:16}
+const POOL = [0,1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17]
+const ORDER = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]
+const COLORS = ["ffca53","5df3ff","ff795a","74ffbe","d69bff","ff7940","ff59d8","a3ff3a","ff386d","3effdd","ffa331","8cff32","ff78bf","79eaff","ffce34","ff5732","42e1ca","52baff"]
+const NAMES = ["Coins","Pong","Hot Potato","Random","Falling Floor","Cosmic Sumo","Color Rush","Cosmic Racers","Blaster Battle","Light Trails","Tower Trouble","Cosmic Run","Pixel Pulse","Frost Drift","Crown Chase","Lava Climb","Sky Stack","Rocket Rush"]
+const PHASE_MODE = {2:0,3:1,5:2,8:4,9:5,10:6,11:7,12:8,13:9,14:10,15:11,16:12,17:13,18:14,19:15,20:16,21:17}
 const RULES = [
 	"Zbierz najwięcej monet w 30 sekund.",
 	"Poruszaj paletką w górę i w dół. Zdobądź 3 punkty.",
@@ -22,7 +22,8 @@ const RULES = [
 	"Wyceluj i zablokuj moc. Po 3 ślizgach wygrywa najwyższa suma punktów z pól lądowania.",
 	"Przejmij koronę szarżą. Wygrywa gracz z najdłuższym czasem w koronie.",
 	"Dotrzyj na 36. piętro lub przetrwaj najdłużej. Zielony kryształ wzmacnia skok, niebieski przyspiesza.",
-	"Układaj piętra, gdy blok jest nad dachem. Idealne trafienie zachowuje rozmiar. Wygrywa najwyższy budynek."
+	"Układaj piętra, gdy blok jest nad dachem. Idealne trafienie zachowuje rozmiar. Wygrywa najwyższy budynek.",
+	"Przytrzymaj NITRO i wleć do promu. Nie zostań pod czerwoną linią."
 ]
 var lens = Camera3D.new()
 var worlds = {}
@@ -80,6 +81,11 @@ func build(texture):
 			16:
 				for j in 6:
 					box(orbit,Vector3(0,j*.18-.45,1.1),Vector3(.88,.12,.7),bright).rotation.y = j*.16
+			17:
+				for j in 8:
+					var pin = mount(orbit,Vector3.ZERO)
+					pin.rotation.y = TAU*j/8
+					box(pin,Vector3(0,0,1.35),Vector3(.18,.48,.12),bright).rotation.z = .5
 			14,15:
 				for j in 12:
 					var spark = mount(orbit,Vector3.ZERO)

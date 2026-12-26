@@ -75,12 +75,12 @@ typedef enum {
     PHASE_RUN = 15,
     PHASE_PIXEL = 16,
     PHASE_ICE = 17,
-    PHASE_CROWN = 18, PHASE_LAVA = 19, PHASE_STACK = 20
+    PHASE_CROWN = 18, PHASE_LAVA = 19, PHASE_STACK = 20, PHASE_ROCKET = 21
 } GamePhase;
 
-typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE, GAME_BLASTER, GAME_TRAILS, GAME_TOWER, GAME_RUN, GAME_PIXEL, GAME_ICE, GAME_CROWN, GAME_LAVA, GAME_STACK } GameMode;
+typedef enum { GAME_COINS, GAME_PONG, GAME_BOMB, GAME_RANDOM, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE, GAME_BLASTER, GAME_TRAILS, GAME_TOWER, GAME_RUN, GAME_PIXEL, GAME_ICE, GAME_CROWN, GAME_LAVA, GAME_STACK, GAME_ROCKET } GameMode;
 enum { VOTE_COUNT = 4 };
-static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE, GAME_BLASTER, GAME_TRAILS, GAME_TOWER, GAME_RUN, GAME_PIXEL, GAME_ICE, GAME_CROWN, GAME_LAVA, GAME_STACK};
+static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GAME_SUMO, GAME_RUSH, GAME_RACE, GAME_BLASTER, GAME_TRAILS, GAME_TOWER, GAME_RUN, GAME_PIXEL, GAME_ICE, GAME_CROWN, GAME_LAVA, GAME_STACK, GAME_ROCKET};
 enum { POOL_SIZE = sizeof pool / sizeof pool[0] };
 static GameMode choices[VOTE_COUNT];
 
@@ -196,7 +196,7 @@ static unsigned reserved_colors(int except) {
 
 static int is_game_phase(GamePhase current) {
     return current == PHASE_COINS || current == PHASE_PONG ||
-           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO || current == PHASE_RUSH || current == PHASE_RACE || current == PHASE_BLASTER || current == PHASE_TRAILS || current == PHASE_TOWER || current == PHASE_RUN || current == PHASE_PIXEL || current == PHASE_ICE || current == PHASE_CROWN || current == PHASE_LAVA || current == PHASE_STACK;
+           current == PHASE_BOMB || current == PHASE_FLOOR || current == PHASE_SUMO || current == PHASE_RUSH || current == PHASE_RACE || current == PHASE_BLASTER || current == PHASE_TRAILS || current == PHASE_TOWER || current == PHASE_RUN || current == PHASE_PIXEL || current == PHASE_ICE || current == PHASE_CROWN || current == PHASE_LAVA || current == PHASE_STACK || current == PHASE_ROCKET;
 }
 
 static double monotonic_seconds(void) {
@@ -318,6 +318,8 @@ static void finish_by_score(void);
 #include "crown.h"
 #include "lava.h"
 #include "stack.h"
+static int active_players(void);
+#include "rocket.h"
 
 static void count_votes(int counts[VOTE_COUNT]) {
     for (int i = 0; i < MAX_PLAYERS; i++)
@@ -331,6 +333,7 @@ static void build_json(char *buf, int sz) {
         [PHASE_PONG] = "Move your paddle to help your team score three goals.",
         [PHASE_BOMB] = "Move close to another player to pass the bomb before it explodes.",
         [PHASE_CROWN] = "Dash into the carrier to steal the crown. Hold it longest in 60 seconds.",
+        [PHASE_ROCKET] = "Hold NITRO to reach the shuttle. Stay above the red line.",
         [PHASE_STACK] = "Tap to stack floors. The tallest building wins.",
         [PHASE_LAVA] = "Climb to level 36 or be the last survivor. Green boosts jumps, blue boosts speed.",
         [PHASE_ICE] = "Aim and lock your power. Score where you stop over three slides.",
@@ -453,6 +456,8 @@ static void build_json(char *buf, int sz) {
         p+=trails_json(buf+p,sz-p);
     if (phase==PHASE_CROWN || (phase==PHASE_ENDED && last_game==GAME_CROWN))
         p+=crown_json(buf+p,sz-p);
+    if (phase==PHASE_ROCKET || (phase==PHASE_ENDED && last_game==GAME_ROCKET))
+        p+=rocket_json(buf+p,sz-p);
     if (phase==PHASE_STACK || (phase==PHASE_ENDED && last_game==GAME_STACK))
         p+=stack_json(buf+p,sz-p);
     if (phase==PHASE_LAVA || (phase==PHASE_ENDED && last_game==GAME_LAVA))
@@ -788,6 +793,9 @@ static void init_mode(GameMode chosen_mode) {
     } else if (chosen_mode == GAME_CROWN) {
         phase=PHASE_CROWN;
         crown_init();
+    } else if (chosen_mode == GAME_ROCKET) {
+        phase=PHASE_ROCKET;
+        rocket_init();
     } else if (chosen_mode == GAME_STACK) {
         phase=PHASE_STACK;
         stack_init();
@@ -965,7 +973,7 @@ static int enough_players_for(GamePhase next) {
             if (players[i].in_match && !players[i].active) return 0;
         return active_players()>=2;
     }
-    if (next==PHASE_ICE || next==PHASE_CROWN || next==PHASE_LAVA || next==PHASE_STACK)
+    if (next==PHASE_ICE || next==PHASE_CROWN || next==PHASE_LAVA || next==PHASE_STACK || next==PHASE_ROCKET)
         for (int i=0;i<MAX_PLAYERS;i++)
             if (players[i].in_match && !players[i].active) return 0;
     if (next==PHASE_TRAILS)
@@ -1119,6 +1127,8 @@ static void *game_loop(void *arg) {
             floor_tick();
         } else if (phase == PHASE_CROWN) {
             crown_tick();
+        } else if (phase == PHASE_ROCKET) {
+            rocket_tick();
         } else if (phase == PHASE_STACK) {
             stack_tick();
         } else if (phase == PHASE_LAVA) {
@@ -1454,6 +1464,8 @@ static void *connection_handler(void *arg) {
                     crown_input(pid,payload);
                 } else if (phase == PHASE_LAVA) {
                     lava_input(pid,payload);
+                } else if (phase == PHASE_ROCKET) {
+                    rocket_input(pid,payload);
                 } else if (phase == PHASE_STACK) {
                     if (!strcmp(payload,"place")) stack_place(pid);
                 } else if (phase == PHASE_ICE) {

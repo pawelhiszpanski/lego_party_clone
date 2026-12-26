@@ -241,6 +241,18 @@ func trail_hud():
 	text(hint,800,863,28,ICE)
 
 func arena_hud():
+	if state.last_game==17:
+		header("ROCKET RUSH",str(state.time_left)+" s")
+		for i in state.players.size():
+			var p = state.players[i]
+			var x = 800+(i-(state.players.size()-1)*.5)*336
+			var out = state.rocket.pilots[int(p.id)].dead
+			text(p.name+"   "+(tr("ODPADA") if out else str(int(p.y/30))+"%"),x,810,25,MUTED if out else player_color(p),320)
+		var tip = tr(Map.RULES[17])
+		if state.phase==4: tip = tr("Wygrywa   •   ")+", ".join(state.result.winners)
+		card(60,836,1480,51)
+		text(tip,800,863,26,ICE,1480)
+		return
 	if state.last_game==16:
 		header("SKY STACK",str(state.time_left)+" s")
 		for i in state.players.size():

@@ -101,6 +101,8 @@ class GameDisplay:
                 self._draw_paused(state.get('match', {}))
             elif phase == 18:
                 self._draw_crown(state)
+            elif phase == 21:
+                self._draw_rocket(state)
             elif phase == 20:
                 self._draw_stack(state)
             elif phase == 19:
@@ -208,6 +210,20 @@ class GameDisplay:
             if p['id'] == owner:
                 pygame.draw.circle(self.screen, C['gold'], (p['x'], p['y']), 34)
             self._player_r.draw_player(p, show_score=False)
+
+    def _draw_rocket(self, state):
+        self._arena_r.draw(state)
+        data = state['rocket']
+        base = 530 + data['floor']
+        pygame.draw.line(self.screen, C['red'], (0,530), (800,530), 4)
+        for k, x in enumerate(data['gaps']):
+            for side in (-1,1):
+                for j in range(10):
+                    pygame.draw.circle(self.screen, (111,99,150), (x+side*(126+j*68),base-200*(k+1)), 38)
+        pygame.draw.rect(self.screen, C['green'], (333,base-3010,134,10))
+        for p in state['players']:
+            if not data['pilots'][p['id']]['dead']:
+                pygame.draw.circle(self.screen, PLAYER_RGB[p['color']], (p['x'],base-p['y']), 14)
 
     def _draw_stack(self, state):
         self._arena_r.draw(state)
@@ -419,6 +435,8 @@ class GameDisplay:
                 return
         elif last_game == 14:
             self._draw_crown(state)
+        elif last_game == 17:
+            self._draw_rocket(state)
         elif last_game == 16:
             self._draw_stack(state)
         elif last_game == 15:
