@@ -194,7 +194,7 @@ const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e'
 const editor = document.getElementById('figurine');
 const avatarStatus = document.getElementById('avatar-status');
 let avatarKey = '', savedAvatar, draft, colorMask = 0;
-const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12,TRAILS:13};
+const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12,TRAILS:13,TOWER:14};
 const MODE = {PONG:1,BOMB:2,FLOOR:4};
 const ROUND_TABLE_TICK = 100;
 const ROUND_GAIN_TICK = 128;
@@ -203,10 +203,10 @@ const PONG_TEAMS = [
   {name:'Blue', color:'#83bdff'},
   {name:'Red', color:'#ff8074'},
 ];
-const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong','bn-coins'];
-const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails'];
-const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡'];
-const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86'];
+const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong','bn-coins','bn-coins'];
+const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails','Tower Trouble'];
+const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡','Tower Trouble 🧱'];
+const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86','#c67213'];
 const dash = document.getElementById('dash');
 let fighter;
 
@@ -400,7 +400,7 @@ function vote(opt) {
 let horizontalPad = false, pongOut = false, previousLives = 3;
 function canMove() {
   if (currentPhase === PHASE.PONG && pongOut) return false;
-  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS].includes(currentPhase)
+  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER].includes(currentPhase)
     || (currentPhase === PHASE.SUMO && fighter?.lives && !fighter.out)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
@@ -558,7 +558,7 @@ const stopJoystick = (function setupJoystick() {
     dirEl.textContent = '●';
   }
 
-  const continuous = () => currentPhase === PHASE.SUMO || currentPhase === PHASE.RUSH || currentPhase === PHASE.BLASTER;
+  const continuous = () => currentPhase === PHASE.TOWER || currentPhase === PHASE.SUMO || currentPhase === PHASE.RUSH || currentPhase === PHASE.BLASTER;
   function sendJoystick() {
     if (active && (continuous() || Math.hypot(curX, curY) > 0.05))
       sendAction(`x=${curX.toFixed(3)},y=${curY.toFixed(3)}`);
@@ -841,6 +841,15 @@ function renderTrails(state,me) {
     button.querySelector('span').textContent=button.dataset.turn==='left'?wording('LEFT','LEWO'):wording('RIGHT','PRAWO');
   }
 }
+for (const [button,action] of [[fireButton,'grab'],[evade,'dash']]) {
+  button.addEventListener('pointerdown',e=>{
+    if(currentPhase!==PHASE.TOWER || button.disabled || !canMove()) return;
+    e.preventDefault();
+    sendAction(action);
+    vibrate(18);
+  });
+}
+
 function updateUI(state) {
   const phase   = state.phase   ?? 0;
   const players = state.players ?? [];
@@ -882,11 +891,24 @@ function updateUI(state) {
     cockpit.hidden=phase!==PHASE.RACE;
     trailPanel.hidden=phase!==PHASE.TRAILS;
     rider=null;
-    document.getElementById('score-icon').textContent = phase === PHASE.RUSH ? '🎨' : '🪙';
+    document.getElementById('score-icon').textContent = phase === PHASE.TOWER ? '🧱' : phase === PHASE.RUSH ? '🎨' : '🪙';
     document.getElementById('score-icon').hidden = phase === PHASE.SUMO || phase === PHASE.BLASTER;
     document.getElementById('panel-joystick').classList.toggle('battle',phase===PHASE.BLASTER);
-    document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER);
+    document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER || phase === PHASE.TOWER);
+    document.getElementById('panel-joystick').classList.toggle('tower', phase === PHASE.TOWER);
     showPanel(phase);
+  }
+  const builder=state.tower?.builders[myId];
+  if (phase===PHASE.TOWER && builder && me) {
+    const near=(obj,d)=>Math.hypot(me.x-obj.x,me.y-obj.y)<=d;
+    const grab=state.tower.bricks.some(k=>k.kind && near(k,56));
+    const steal=state.tower.builders.some((b,i)=>i!==myId && b.stack && !b.lock && near(b,69));
+    fireButton.disabled=!!(startingIn || builder.stun || builder.carry);
+    fireButton.textContent=builder.carry ? wording('HOME','WRÓĆ') :
+      steal && !grab ? wording('STEAL','KRADNIJ') : wording('GRAB','PODNIEŚ');
+    fireButton.classList.toggle('locked',!fireButton.disabled && (grab || steal));
+    evade.disabled=!!(startingIn || builder.stun || builder.cooldown);
+    evade.textContent=builder.cooldown ? (Math.ceil(builder.cooldown/6)/10).toFixed(1)+' s' : wording('DASH','SZARŻA');
   }
   if (phase===PHASE.TRAILS && me) renderTrails(state,me);
   const oldGun=gun;
@@ -991,6 +1013,9 @@ function updateUI(state) {
   bot.classList.toggle('is-result', Boolean(startingIn) || phase === PHASE.ENDED || phase === PHASE.PODIUM);
   if      (phase === PHASE.PONG) bot.textContent = pg.sides?.length > 2
     ? wording('3 lives · Last player standing wins','3 życia · Wygrywa ostatni gracz') : localize('First to 3 points');
+  else if (phase===PHASE.TOWER && builder) bot.textContent = state.time_left+' s · '+(
+    builder.stun ? wording('Stunned','Ogłuszenie') : builder.carry ? wording('Return to your base','Wróć do swojej bazy') :
+    wording('Grab blocks or steal from towers','Zbieraj klocki lub kradnij z wież'));
   else if (phase===PHASE.TRAILS && rider) bot.textContent = rider.alive ?
     wording('Tap once to turn 90° relative to your bike','Dotknij, by skręcić o 90° względem motocykla') :
     wording('Out · Watch the remaining riders','Odpadasz · Obserwuj pozostałych graczy');
@@ -1075,7 +1100,7 @@ function showPanel(phase) {
 
   if      (phase === PHASE.LOBBY)  pLobby.style.display = 'flex';
   else if (phase === PHASE.VOTING) pVote.style.display  = 'flex';
-  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.BLASTER].includes(phase)) pJoy.style.display = 'flex';
+  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.BLASTER, PHASE.TOWER].includes(phase)) pJoy.style.display = 'flex';
   else if (phase === PHASE.PONG)   pDpad.style.display  = 'flex';
   else if ([PHASE.ENDED, PHASE.PODIUM, PHASE.PAUSED].includes(phase)) pResults.style.display = 'flex';
 }

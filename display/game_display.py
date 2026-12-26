@@ -97,6 +97,8 @@ class GameDisplay:
                 self.podium_r.draw(state.get('match', {}))
             elif phase == 7:
                 self._draw_paused(state.get('match', {}))
+            elif phase == 14:
+                self._draw_tower(state)
             elif phase == 13:
                 self._draw_trails(state)
             elif phase == 12:
@@ -175,6 +177,24 @@ class GameDisplay:
         elif viewport.width and viewport.height:
             pygame.transform.smoothscale(self.screen, viewport.size, window.subsurface(viewport))
         pygame.display.flip()
+
+    def _draw_tower(self, state):
+        self._arena_r.draw(state)
+        tower = state['tower']
+        colors = [None, '#ff5376', '#49afff', '#30e5b3', '#ae71ff', '#ffd132']
+        for p in state['players']:
+            b = tower['builders'][p['id']]
+            pygame.draw.circle(self.screen, PLAYER_RGB[p['color']], (b['x'], b['y']), 65, 6)
+            for i, block in enumerate(b['stack'][-15:]):
+                pygame.draw.rect(self.screen, colors[int(block)], (b['x']-18, b['y']+34-i*5, 36, 4))
+        for k in tower['bricks']:
+            if k['kind']:
+                pygame.draw.rect(self.screen, colors[k['kind']], (k['x']-18, k['y']-12, 36, 24))
+        for p in state['players']:
+            self._player_r.draw_player(p)
+            carry = tower['builders'][p['id']]['carry']
+            if carry:
+                pygame.draw.rect(self.screen, colors[carry], (p['x']-14, p['y']-30, 28, 16))
 
     def _draw_trails(self, state):
         pygame.draw.rect(self.screen, (9, 15, 40), (0, 0, 800, 600))
@@ -267,6 +287,8 @@ class GameDisplay:
             self.bomb_r.draw(state)
             if state.get('bomb', {}).get('blast_progress', 1) < 1:
                 return
+        elif last_game == 10:
+            self._draw_tower(state)
         elif last_game == 9:
             self._draw_trails(state)
         elif last_game == 8:

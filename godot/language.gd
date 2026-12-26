@@ -1,6 +1,9 @@
 extends RefCounted
 
 const ENGLISH = {
+	"Zbieraj lub kradnij klocki i wracaj na swoją platformę. Złoty klocek daje 3 piętra!": "Collect or steal bricks and return home. Gold adds three floors!",
+	"Strzałki • ruch     E • podnieś lub ukradnij     Spacja • szarża": "Arrows • move     E • grab or steal     Space • dash",
+	"WRACAJ": "RETURN",
 	"Skręcaj w lewo i prawo. Unikaj band i wszystkich śladów, także własnego!": "Turn left or right. Avoid the edges and all trails, including yours!",
 	"Strzałki • skręcaj względem motocykla": "Arrow keys • turn relative to your bike",
 	"Przytrzymaj STRZAŁ. Chowaj się za osłonami. Zdobądź najwięcej eliminacji!": "Hold FIRE. Use cover. Get the most KOs in 60 seconds!",

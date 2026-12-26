@@ -16,6 +16,7 @@ var coins = preload("res://coins.gd").new()
 var pong = preload("res://pong.gd").new()
 var polygon = preload("res://polygon_pong.gd").new()
 var potato = preload("res://hot_potato.gd").new()
+var tower = preload("res://tower.gd").new()
 var trails = preload("res://light_trails.gd").new()
 var battle = preload("res://blaster.gd").new()
 var racers = preload("res://racers.gd").new()
@@ -59,6 +60,8 @@ func _ready():
 	polygon.build(sky.albedo_texture,camera.environment)
 	add_child(potato)
 	potato.build(sky.albedo_texture,camera.environment)
+	add_child(tower)
+	tower.build(sky.albedo_texture,camera.environment)
 	add_child(trails)
 	trails.build(sky.albedo_texture,camera.environment)
 	add_child(battle)
@@ -204,6 +207,9 @@ func _unhandled_key_input(e):
 			rehearsal.state = null
 		elif rehearsal.state.phase==6 and rehearsal.state.match.lobby_ready and e.keycode==KEY_SPACE:
 			rehearsal.start(crew)
+		elif rehearsal.state.phase==14 and not rehearsal.state.countdown_ticks:
+			if e.keycode==KEY_E: rehearsal.tower_demo.pick = true
+			if e.keycode==KEY_SPACE: rehearsal.tower_demo.charge = true
 		elif rehearsal.state.phase==13 and not rehearsal.state.countdown_ticks:
 			if e.keycode in [KEY_LEFT,KEY_RIGHT]:
 				rehearsal.trail_demo.turn(rehearsal.state,selected,-1 if e.keycode==KEY_LEFT else 1)
@@ -295,10 +301,10 @@ func _process(dt):
 	var in_space = phase!=0 and (launch<0 or elapsed>=2.16)
 	var arena = null
 	if in_space and overlay.showing_arena():
-		arena = {0:coins,1:pong,2:potato,4:platforms,5:sumo,6:rush,7:racers,8:battle,9:trails}[int(overlay.state.last_game)]
+		arena = {0:coins,1:pong,2:potato,4:platforms,5:sumo,6:rush,7:racers,8:battle,9:trails,10:tower}[int(overlay.state.last_game)]
 		if arena==pong and overlay.multi_pong(): arena = polygon
 	if in_space and overlay.showing_podium(): arena = podium
-	for board in [coins,pong,polygon,potato,platforms,sumo,rush,racers,battle,trails,podium]:
+	for board in [coins,pong,polygon,potato,platforms,sumo,rush,racers,battle,trails,tower,podium]:
 		if board.visible and board!=arena: board.leave()
 		board.visible = board==arena
 	orbit.visible = in_space and not arena

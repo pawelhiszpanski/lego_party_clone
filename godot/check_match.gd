@@ -169,6 +169,27 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
+	demo.state.choices = [10,9,7,3]
+	key(KEY_A)
+	key(KEY_SPACE)
+	await check_preview(game.tower,"tower")
+	demo.elapsed = 18.
+	await create_timer(.65).timeout
+	await snap("tower-trouble")
+	if not game.tower.visible or not demo.state.players.any(func(p): return p.score>0):
+		push_error("Missing tower construction")
+		failed = true
+	key(KEY_E)
+	key(KEY_SPACE)
+	await snap("tower-dash")
+	demo.elapsed = 63.
+	await snap("tower-results")
+	if demo.state.phase!=4 or demo.state.result.winners.is_empty():
+		push_error("Missing tower results")
+		failed = true
+	key(KEY_ESCAPE)
+	await process_frame
+	key(KEY_SPACE)
 	demo.state.choices = [9,7,5,3]
 	key(KEY_A)
 	key(KEY_SPACE)

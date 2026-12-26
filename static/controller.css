@@ -223,8 +223,8 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
   #pong-touch { min-height:110px }
   .pong-hint { display:none }
 }
-#dash,#blaster-actions,.sumo.battle #dash { display:none }
-.battle #blaster-actions { display:flex; flex-direction:column; align-items:center; gap:16px }
+#dash,#blaster-actions,.sumo:is(.battle,.tower) #dash { display:none }
+:is(.battle,.tower) #blaster-actions { display:flex; flex-direction:column; align-items:center; gap:16px }
 #blaster-actions button {
   touch-action:none; padding:0; width:min(32vw,32dvh,150px); border-radius:60px;
   min-height:56px; font-size:clamp(15px,4dvh,21px); font-weight:900; color:white;
@@ -237,7 +237,7 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 #blaster-actions #fire.locked { box-shadow:0 0 0 5px #ffe875,0 0 26px #ff5b56 }
 #blaster-actions .firing { transform:scale(.94) }
 @media (orientation:landscape) {
-  .battle #blaster-actions { flex-direction:row; gap:4vw }
+  :is(.battle,.tower) #blaster-actions { flex-direction:row; gap:4vw }
   #blaster-actions #evade { width:min(17vw,124px); min-height:76px }
   #blaster-actions #fire { width:min(24vw,39dvh,180px) }
 }

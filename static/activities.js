@@ -116,7 +116,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -155,7 +155,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     const next = match.completed === match.total ? 'Podium' : localize('Next round');
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
-  if (phase === PHASE.COINS || phase === PHASE.RUSH || phase === PHASE.BLASTER) {
+  if (phase === PHASE.COINS || phase === PHASE.RUSH || phase === PHASE.BLASTER || phase === PHASE.TOWER) {
     return [`${round} · ${time_left}s`, ...players.map(p => `${p.name} ${p.score}`)].join(' · ');
   }
   if (phase === PHASE.VOTING) return wording(`${round} · ${vote_left}s left to vote`, `${round} · Głosowanie ${vote_left} s`);
@@ -211,6 +211,18 @@ function drawSpectatorArena(canvas, state) {
     ctx.fillRect(772, py1 - 44, 14, 88);
     arenaDot(ctx, bx, by, 10, '#fff6df');
     return;
+  }
+  if (state.phase === PHASE.TOWER) {
+    for (const p of state.players) {
+      const b=state.tower.builders[p.id];
+      arenaDot(ctx,b.x,b.y,65,COLOR_CSS[p.color]);
+      arenaDot(ctx,b.x,b.y,56,'#24365b');
+    }
+    for (const k of state.tower.bricks) {
+      if (!k.kind) continue;
+      ctx.fillStyle=['','#ff5376','#49afff','#30e5b3','#ae71ff','#ffd132'][k.kind];
+      ctx.fillRect(k.x-18,k.y-12,36,24);
+    }
   }
   if (state.phase === PHASE.TRAILS) {
     for (const p of state.players) {
@@ -316,6 +328,7 @@ function drawSpectatorArena(canvas, state) {
     if (state.phase===PHASE.RACE && state.race.cars[player.id].shield)
       arenaDot(ctx,player.x,player.y,29,'#39eaff');
     arenaDot(ctx, player.x, player.y, 22, COLOR_CSS[player.color] ?? '#fff6df');
+    if (state.tower?.builders[player.id].carry) arenaDot(ctx,player.x,player.y,10,'#fff6df');
     ctx.fillStyle = '#fff6df';
     const x = Math.max(75, Math.min(725, player.x));
     ctx.fillText(player.name, x, player.y < 60 ? player.y + 44 : player.y - 31, 150);

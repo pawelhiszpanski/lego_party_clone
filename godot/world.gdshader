@@ -33,6 +33,12 @@ void fragment(){
 		float heat = 1.-smoothstep(.0,.064,abs(h-.5));
 		col = mix(vec3(.12,.035,.16),vec3(.84,.16,.09),heat+bands*.16);
 		lava = vec3(1.,.33,.012)*heat*heat;
+	}else if(mode==10){
+		vec2 brick = UV*vec2(12.,12.);
+		brick.x += mod(floor(brick.y),2.)*.5;
+		vec2 seam = abs(fract(brick)-.5);
+		col = mix(vec3(1.,.26,.04),vec3(1.,.89,.18),hash(vec3(floor(brick),.3)));
+		col *= 1.-.63*smoothstep(.43,.5,max(seam.x,seam.y));
 	}else if(mode==9){
 		vec2 grid = abs(fract(UV*vec2(32.,16.))-.5);
 		col = vec3(.035,.05,.18);
