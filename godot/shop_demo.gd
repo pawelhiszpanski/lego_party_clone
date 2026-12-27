@@ -4,7 +4,7 @@ var action = false
 var human = -1
 var ticks = 0
 
-func refill(d):
+func arrange(d):
 	d.stock.resize(16)
 	for q in 4:
 		var goods = [0,1,2,3]
@@ -16,8 +16,9 @@ func home(c):
 
 func start(state):
 	state.time_left = 48
-	state.shop = {"left":360,"buyers":[],"stock":[]}
-	refill(state.shop)
+	state.shop = {"left":360,"buyers":[],"stock":[],"drops":[]}
+	arrange(state.shop)
+	state.shop.layout = state.shop.stock.duplicate()
 	var first = randi()%4
 	for i in 4: state.shop.buyers.append({})
 	for i in state.players.size():
@@ -33,6 +34,7 @@ func advance(state,u,selected):
 	var d = state.shop
 	while ticks<int(u*60):
 		ticks += 1
+		while d.drops and d.drops[0].expires<=ticks: d.drops.pop_front()
 		for p in state.players:
 			var b = d.buyers[p.id]
 			b.cool = maxi(0,b.cool-1)
@@ -51,13 +53,32 @@ func advance(state,u,selected):
 				if b.carry<0 and d.stock[k]==b.order and dist<best:
 					best = dist
 					target = spot
+			for drop in d.drops:
+				var spot = Vector2(drop.x,drop.y)
+				var dist = spot.distance_to(pos)
+				if dist<near:
+					b.near = drop.id
+					near = dist
+				if b.carry<0 and drop.kind==b.order and dist<best:
+					best = dist
+					target = spot
 			var bot = p.id!=human
 			pos += (pos.direction_to(target)*(3.6+p.id*.25) if bot else stick*5)
 			p.x = clampf(pos.x,26,774)
 			p.y = clampf(pos.y,26,574)
-			if b.carry<0 and b.near>=0 and (best<49 if bot else action):
-				b.carry = d.stock[b.near]
-				d.stock[b.near] = -1
+			if not bot and action and b.carry>=0:
+				d.drops.append({"id":16+ticks,"kind":b.carry,"x":p.x,"y":p.y,"expires":ticks+360})
+				b.carry = -1
+			elif b.carry<0 and b.near>=0 and (best<49 if bot else action):
+				if b.near<16:
+					b.carry = d.stock[b.near]
+					d.stock[b.near] = -1
+				else:
+					for drop in d.drops:
+						if drop.id!=b.near: continue
+						b.carry = drop.kind
+						d.drops.erase(drop)
+						break
 			if b.carry>=0 and pos.distance_to(home(b.corner))<=74:
 				b.hit = 3 if b.carry==b.order else -2
 				if b.hit>0: b.order = (b.order+1)%4
@@ -69,5 +90,7 @@ func advance(state,u,selected):
 		if not state.practice:
 			state.time_left = 48-int(ticks/60)
 			if ticks>=2880: return true
-		if ticks%360==0: refill(d)
+		if ticks%360==0:
+			for k in 16:
+				if d.stock[k]<0: d.stock[k] = d.layout[k]
 	return false

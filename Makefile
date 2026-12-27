@@ -24,6 +24,9 @@ demo-3d:
 benchmark-3d:
 	"$(GODOT)" --path godot -- --demo --shots
 
+check-round-reset:
+	"$(GODOT)" --headless --path godot --script res://check_round_reset.gd
+
 check-sound-transition:
 	"$(GODOT)" --headless --path godot --script res://check_sound_transition.gd
 
@@ -118,4 +121,4 @@ check-pong:
 run-3d: $(TARGET)
 	GODOT="$(GODOT)" "$(PYTHON)" run_game.py --3d
 
-.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-sound-transition check-pong check-sumo check-rush check-race check-blaster check-trails check-tower check-run check-practice check-pixel check-ice check-climb check-rocket check-shop check-rescue check-alien check-stack
+.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-round-reset check-sound-transition check-pong check-sumo check-rush check-race check-blaster check-trails check-tower check-run check-practice check-pixel check-ice check-climb check-rocket check-shop check-rescue check-alien check-stack

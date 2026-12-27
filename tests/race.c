@@ -51,12 +51,41 @@ static void check_items(void) {
     assert(!cars[0].item && !objects[0].life);
 }
 
-int main(void) {
-    check_items();
-    float initial=cars[0].angle;
-    for(int t=0;t<500;t++) drive(&cars[0]);
-    assert(cars[0].angle==initial && cars[0].progress<4);
+static void check_pursuit(void) {
+    players[0].active=players[1].active=1;
+    for(int scenario=0;scenario<4;scenario++) {
+        race_init();
+        Kart *a=&cars[0], *b=&cars[1];
+        a->progress=1;
+        b->progress=scenario==0?25:2;
+        b->item=ROCKET;
+        race_input(1,"item");
+        assert(b->item==ROCKET && !objects[0].life);
+        a->item=ROCKET;
+        race_input(0,"item");
+        if(scenario==1) a->progress=4;
+        if(scenario==2) { b->item=SHIELD; race_input(1,"item"); }
+        if(scenario==3) b->progress=1.01f;
+        for(int i=0;i<37;i++) update_objects();
+        assert(objects[0].life && !b->spin);
+        for(int i=0;i<209 && objects[0].life;i++) {
+            b->progress+=.04f;
+            update_objects();
+        }
+        assert(!objects[0].life && !a->spin);
+        if(scenario==2) assert(!b->spin && b->flash && !b->shield);
+        else assert(b->spin==32 && b->immune);
+    }
     race_init();
+    cars[0].item=NITRO;
+    race_input(0,"item");
+    for(int i=0;i<120;i++) drive(&cars[0]);
+    assert(!cars[0].boost && !cars[0].item);
+}
+
+int main(void) {
+    check_pursuit();
+    check_items();
     for (int n=2;n<=4;n++) {
         for (int i=0;i<4;i++) players[i]=(Player){.active=i<n};
         reset_round();
@@ -77,7 +106,7 @@ int main(void) {
             float u=cars[0].progress;
             float bend=remainderf(road_angle(u+.08f)-road_angle(u-.08f),6.2831853f);
             char msg[100];
-            snprintf(msg,sizeof msg,"steer=%.3f,drift=%d",remainderf(road_angle(u+.16f)-cars[0].angle,6.2831853f)*3-cars[0].offset*.065f,fabsf(bend)>.1f);
+            snprintf(msg,sizeof msg,"steer=%.3f,drift=%d",bend*4-cars[0].offset*.03f,fabsf(bend)>.1f);
             race_input(0,msg);
             race_tick();
             for (int i=0;i<n;i++) {

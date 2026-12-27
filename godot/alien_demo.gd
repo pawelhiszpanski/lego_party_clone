@@ -8,7 +8,7 @@ func animal(k):
 	return {"x":400 if k==12 else 105+k%4*195+randi_range(-35,35),"y":300 if k==12 else 115+int(k/4)*180+randi_range(-35,35),"kind":3 if k==12 else k%3,"angle":randf()*TAU,"owner":-1,"wait":0}
 
 func start(state):
-	state.time_left = 60
+	state.time_left = 45
 	state.alien = {"animals":[],"craft":[]}
 	for k in 13: state.alien.animals.append(animal(k))
 	state.alien.animals[12].wait = 720
@@ -26,8 +26,8 @@ func advance(state,u,selected):
 		step(state,stick)
 		action = false
 		if not state.practice:
-			state.time_left = 60-int(ticks/60)
-			if ticks>=3600: return true
+			state.time_left = 45-int(ticks/60)
+			if ticks>=2700: return true
 	return false
 
 func drop(d,s):

@@ -24,7 +24,7 @@ static void alien_init(void) {
     }
     for(int k=0;k<FLOCK;k++) spawn_animal(k);
     herd[GOLD_COW].wait=720;
-    farm_ticks=0; time_left=60;
+    farm_ticks=0; time_left=45;
 }
 
 static void alien_input(int i,const char *msg) {
@@ -115,7 +115,7 @@ static void alien_tick(void) {
             release_animal(s);
         }
     }
-    if(!practice) time_left=60-farm_ticks/60;
+    if(!practice) time_left=45-farm_ticks/60;
     if(!time_left && !practice) { finish_by_score(); finish_round(); }
 }
 

@@ -1,12 +1,16 @@
 typedef struct { float dx,dy; int input,cool,hit,order,carry,corner; } Buyer;
 static Buyer buyers[MAX_PLAYERS];
-static int stock[16],shop_ticks;
+static int stock[16],layout[16],shop_ticks;
+// Reserve space for two batches of products plus four carried items.
+enum { MAX_DROPS=36 };
+typedef struct { float x,y; int kind,life; } MarketDrop;
+static MarketDrop dropped[MAX_DROPS];
 
 static int home_x(int c) { return c%2?715:85; }
 static int home_y(int c) { return c>=2?520:80; }
 
 // Each quadrant contains one of every product in a random arrangement.
-static void refill_market(void) {
+static void arrange_market(void) {
     for(int q=0;q<4;q++) {
         int base=q%2*2+q/2*8;
         for(int k=0;k<4;k++) {
@@ -18,9 +22,15 @@ static void refill_market(void) {
     }
 }
 
+static void refill_market(void) {
+    for(int k=0;k<16;k++) if(stock[k]<0) stock[k]=layout[k];
+}
+
 static void shop_init(void) {
     memset(buyers,0,sizeof buyers);
-    refill_market();
+    memset(dropped,0,sizeof dropped);
+    arrange_market();
+    memcpy(layout,stock,sizeof stock);
     shop_ticks=0;
     time_left=48;
     int corners[]={0,3,1,2},seat=0,start=rand()%4;
@@ -41,6 +51,10 @@ static int shelf_near(int i) {
         float d=hypotf(players[i].x-(235+110*(k%4)),players[i].y-(150+100*(k/4)));
         if(d<best) { best=d; nearest=k; }
     }
+    for(int k=0;k<MAX_DROPS;k++) if(dropped[k].life) {
+        float d=hypotf(players[i].x-dropped[k].x,players[i].y-dropped[k].y);
+        if(d<best) { best=d; nearest=16+k; }
+    }
     return nearest;
 }
 
@@ -53,12 +67,24 @@ static void shop_input(int i,const char *msg) {
     } else if(!strcmp(msg,"buy") && b->carry<0) {
         int k=shelf_near(i);
         if(k<0) return;
-        b->carry=stock[k];
-        stock[k]=-1;
+        if(k<16) {
+            b->carry=stock[k];
+            stock[k]=-1;
+        } else {
+            b->carry=dropped[k-16].kind;
+            dropped[k-16].life=0;
+        }
+    } else if(!strcmp(msg,"drop") && b->carry>=0) {
+        for(int k=0;k<MAX_DROPS;k++) if(!dropped[k].life) {
+            dropped[k]=(MarketDrop){players[i].x,players[i].y,b->carry,360};
+            b->carry=-1;
+            break;
+        }
     }
 }
 
 static void shop_tick(void) {
+    for(int k=0;k<MAX_DROPS;k++) if(dropped[k].life) dropped[k].life--;
     for(int i=0;i<4;i++) if(players[i].active) {
         Buyer *b=buyers+i;
         if(b->cool) b->cool--;
@@ -98,6 +124,12 @@ static void shop_tick(void) {
 static int shop_json(char *buf,int size) {
     int n=snprintf(buf,size,",\"shop\":{\"left\":%d,\"stock\":[",360-shop_ticks%360);
     for(int k=0;k<16;k++) n+=snprintf(buf+n,size-n,"%s%d",k?",":"",stock[k]);
+    n+=snprintf(buf+n,size-n,"],\"drops\":[");
+    int count=0;
+    for(int k=0;k<MAX_DROPS;k++) if(dropped[k].life) {
+        MarketDrop d=dropped[k];
+        n+=snprintf(buf+n,size-n,"%s{\"id\":%d,\"x\":%.1f,\"y\":%.1f,\"kind\":%d}",count++?",":"",16+k,d.x,d.y,d.kind);
+    }
     n+=snprintf(buf+n,size-n,"],\"buyers\":[");
     for(int i=0;i<4;i++) {
         Buyer b=buyers[i];

@@ -151,7 +151,7 @@ typedef struct {
 } FallingFloor;
 
 typedef struct {
-    int host, total, round, completed, podium_ticks;
+    int host, total, round, completed, podium_ticks, quick;
     GamePhase resume_phase;
     time_t resume_until;
 } Match;
@@ -271,9 +271,9 @@ static void build_match_json(char *buf, int sz) {
     int wait_left = phase == PHASE_PAUSED ? (int)(match.resume_until - time(NULL)) : 0;
     int p = snprintf(buf, sz,
         "{\"host\":%d,\"total\":%d,\"round\":%d,\"completed\":%d,\"wait_left\":%d,"
-        "\"podium_ticks\":%d,\"lobby_ready\":%s,\"standings\":[",
+        "\"podium_ticks\":%d,\"quick\":%s,\"lobby_ready\":%s,\"standings\":[",
         match.host, match.total, match.round, match.completed, wait_left > 0 ? wait_left : 0,
-        match.podium_ticks, match.podium_ticks >= PODIUM_READY_TICKS ? "true" : "false");
+        match.podium_ticks, match.quick ? "true" : "false", match.podium_ticks >= PODIUM_READY_TICKS ? "true" : "false");
     int rank = 0;
     for (int i = 0; i < count; i++) {
         Player *player = &players[ids[i]];
@@ -338,7 +338,7 @@ static void build_json(char *buf, int sz) {
         [PHASE_BOMB] = "Move close to another player to pass the bomb before it explodes.",
         [PHASE_CROWN] = "Dash into the carrier to steal the crown. Hold it longest in 60 seconds.",
         [PHASE_ROCKET] = "Reach the shuttle! Below the screen, follow your triangle and use stronger NITRO.",
-        [PHASE_SHOP] = "Grab an item and return to your corner. Correct +3, wrong -2.",
+        [PHASE_SHOP] = "Deliver to your corner (+3, wrong −2). Drop an item without penalty.",
         [PHASE_RESCUE] = "Land upright on the white pad and hold for one second.",
         [PHASE_ALIEN] = "Hold the beam over an animal. Ram another UFO to interrupt its beam.",
         [PHASE_STACK] = "Tap to stack floors. The tallest building wins.",
@@ -879,10 +879,11 @@ static void reset_round(void) {
     round_clock = monotonic_seconds();
 }
 
-static void begin_practice(void) {
+static void begin_selected_game(void) {
     resolve_vote();
-    practice = 1;
-    countdown_ticks = ROUND_FLIGHT;
+    practice = !match.quick;
+    // resolve_vote already scheduled flight and the scored countdown.
+    if (practice) countdown_ticks = ROUND_FLIGHT;
     for (int i=0;i<MAX_PLAYERS;i++) players[i].ready=0;
 }
 
@@ -913,7 +914,7 @@ static void reset_to_lobby(void) {
         players[i].ready = 0;
         players[i].match_points = 0;
     }
-    match = (Match){ .host = match.host, .total = match.total };
+    match = (Match){ .host = match.host, .total = match.total, .quick = match.quick };
     fprintf(stderr, "[SERVER] Lobby\n");
 }
 
@@ -1118,7 +1119,7 @@ static void *game_loop(void *arg) {
             if (--countdown_ticks == 0) round_clock = tick_time;
         } else if (phase == PHASE_VOTING) {
             vote_left -= elapsed_round_seconds(tick_time);
-            if (vote_left <= 0) { vote_left = 0; begin_practice(); }
+            if (vote_left <= 0) { vote_left = 0; begin_selected_game(); }
         } else if (phase == PHASE_COINS) {
             if (!practice) time_left -= elapsed_round_seconds(tick_time);
             if (time_left <= 0) {
@@ -1426,6 +1427,9 @@ static void *connection_handler(void *arg) {
             } else if (strncmp(line, "FACE:", 5) == 0 && pid >= 0 && phase == PHASE_LOBBY) {
                 for (size_t face = 0; face < FACE_COUNT; face++)
                     if (strcmp(line + 5, FACE_NAMES[face]) == 0) players[pid].face = (int)face;
+            } else if (pid >= 0 && pid == match.host && phase == PHASE_LOBBY &&
+                       (!strcmp(line,"QUICK:1") || !strcmp(line,"QUICK:0"))) {
+                match.quick = line[6]=='1';
             } else if (strncmp(line, "ROUNDS:", 7) == 0 && pid >= 0 && pid == match.host &&
                        phase == PHASE_LOBBY && ll == 8) {
                 int rounds = line[7] - '0';

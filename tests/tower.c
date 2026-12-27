@@ -31,7 +31,7 @@ int main(void) {
     assert(!builders[2].carry && builders[0].lock);
     tower_input(2,"dash");
     tower_tick();
-    assert(builders[1].stun && !builders[1].carry && bricks[9].kind==2);
+    assert(builders[1].stun && !builders[1].carry && !bricks[SUPPLY+1].kind);
     assert(builders[2].cooldown==149);
     tower_input(2,"dash");
     assert(builders[2].cooldown==149);
@@ -59,5 +59,16 @@ int main(void) {
     assert(players[1].score==8);
     tower_tick();
     assert(players[1].score==1 && !strcmp(builders[1].stack,"1") && players[2].score==1);
+    for(int kind=1;kind<=MISSILE;kind++) {
+        tower_init();
+        players[0].x=players[1].x=400;
+        players[0].y=players[1].y=300;
+        builders[1].carry=kind;
+        tower_input(0,"dash");
+        tower_tick();
+        assert(builders[1].stun && !builders[1].carry);
+        tower_grab(0);
+        assert(builders[0].carry==(kind==MISSILE?MISSILE:0));
+    }
     puts("Tower Trouble passed");
 }

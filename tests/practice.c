@@ -16,9 +16,9 @@ int main(void) {
                 players[i].ready=1;
                 players[i].vote=0;
             }
-            begin_practice();
+            begin_selected_game();
             GamePhase chosen=phase;
-            assert(last_game==pool[k] && practice && countdown_ticks==ROUND_FLIGHT);
+            assert(last_game==(int)pool[k] && practice && countdown_ticks==ROUND_FLIGHT);
             countdown_ticks=0;
             char json[12288];
             players[0].score=123;
@@ -42,7 +42,19 @@ int main(void) {
             assert(phase==chosen && !practice && expand_ticks==EXPAND_TICKS);
             assert(countdown_ticks==ROUND_COUNTDOWN && players[0].score!=123);
             assert(!match.completed && players[0].match_points==2);
+
+            match.quick=1;
+            start_round();
+            choices[0]=pool[k];
+            for(int i=0;i<n;i++) players[i].vote=0;
+            begin_selected_game();
+            assert(phase==chosen && !practice && !expand_ticks);
+            assert(countdown_ticks==ROUND_FLIGHT+ROUND_COUNTDOWN);
+            build_json(json,sizeof json);
+            assert(strstr(json,"\"quick\":true") && strstr(json,"\"practice\":false"));
+            assert(strstr(json,"\"flight_ticks\":60") && strstr(json,"\"countdown_ticks\":180"));
+            match.quick=0;
         }
     }
-    puts("Practice passed for each minigame with 2, 3 and 4 players");
+    puts("Practice and quick mode passed for each minigame with 2, 3 and 4 players");
 }

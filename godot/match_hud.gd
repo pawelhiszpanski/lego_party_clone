@@ -242,7 +242,7 @@ func trail_hud():
 
 func arena_hud():
 	if state.last_game==17:
-		header("ROCKET RUSH",str(state.time_left)+" s")
+		header("ROCKET RUSH","%d s"%state.time_left)
 		for i in state.players.size():
 			var p = state.players[i]
 			var x = 800+(i-(state.players.size()-1)*.5)*336
@@ -254,7 +254,7 @@ func arena_hud():
 		text(tip,800,863,26,ICE,1480)
 		return
 	if state.last_game==18:
-		header("SHOPPING CHAOS",str(state.time_left)+" s")
+		header("SHOPPING CHAOS","%d s"%state.time_left)
 		var data = state.shop
 		var names = ["KRYSZTAŁ","PLANETA","BATERIA","UFO"]
 		var colors = ["51eeff","ffb833","78ff84","ff75db"]
@@ -275,7 +275,7 @@ func arena_hud():
 		text(tip,800,863,26,ICE,1480)
 		return
 	if state.last_game==19:
-		header("LUNAR RESCUE",str(state.time_left)+" s")
+		header("LUNAR RESCUE","%d s"%state.time_left)
 		for i in state.players.size():
 			var p = state.players[i]
 			var x = 800+(i-(state.players.size()-1)*.5)*336
@@ -290,7 +290,7 @@ func arena_hud():
 		text(tip,800,863,26,ICE,1480)
 		return
 	if state.last_game==20:
-		header("ALIEN ABDUCTION",str(state.time_left)+" s")
+		header("ALIEN ABDUCTION","%d s"%state.time_left)
 		for i in state.players.size():
 			var p = state.players[i]
 			var x = 119 if i%2==0 else 1481
@@ -309,7 +309,7 @@ func arena_hud():
 		text(tip,800,863,26,ICE,1480)
 		return
 	if state.last_game==16:
-		header("SKY STACK",str(state.time_left)+" s")
+		header("SKY STACK","%d s"%state.time_left)
 		for i in state.players.size():
 			var p = state.players[i]
 			var s = state.stack[int(p.id)]

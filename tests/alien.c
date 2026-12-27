@@ -34,6 +34,6 @@ int main(void) {
     for(int k=0;k<119;k++) { alien_input(0,"beam=1"); alien_tick(); }
     assert(players[0].score==7);
     while(phase==PHASE_ALIEN) alien_tick();
-    assert(result.count==1 && result.winners[0]==0 && farm_ticks==3600);
+    assert(result.count==1 && result.winners[0]==0 && farm_ticks==2700);
     puts("Alien Abduction passed");
 }

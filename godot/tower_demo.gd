@@ -93,7 +93,7 @@ func step(state,stick):
 			b.guard = 90
 			b.dash = 0
 			b.grab = 0
-			if b.carry: blocks[8+p.id] = {"x":p.x,"y":p.y,"kind":b.carry,"timer":360}
+			if b.carry==6: blocks[8+p.id] = {"x":p.x,"y":p.y,"kind":b.carry,"timer":360}
 			b.carry = 0
 		if b.flight:
 			b.flight -= 1

@@ -140,7 +140,7 @@ static void tower_tick(void) {
         Builder *b=&builders[i];
         if (hits&(1u<<i)) {
             b->stun=33; b->guard=90; b->dash=b->input=b->grab=0;
-            if (b->carry) bricks[SUPPLY+i]=(Brick){players[i].x,players[i].y,b->carry,360};
+            if (b->carry==MISSILE) bricks[SUPPLY+i]=(Brick){players[i].x,players[i].y,b->carry,360};
             b->carry=0;
         }
         if (b->stun) continue;

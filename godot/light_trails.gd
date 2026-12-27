@@ -82,7 +82,7 @@ func build_bike(id):
 	var sparks = []
 	for j in 16:
 		sparks.append(box(self,Vector3.ZERO,Vector3(.064,.064,.23),mat if j%2 else white))
-	bikes.append({"root":root,"pilot":pilot,"tag":tag,"mat":mat,"wall":wall,"done":0,"sparks":sparks,"ready":false})
+	bikes.append({"root":root,"pilot":pilot,"tag":tag,"mat":mat,"wall":wall,"path":"","sparks":sparks,"ready":false})
 
 func segment(mesh,index,a,b):
 	var size = (b-a).abs()+Vector3(.12,.34,.12)
@@ -94,22 +94,32 @@ func play(state,dt,t):
 		var bike = bikes[id]
 		var r = state.trails.riders[id]
 		var pos = Vector3((p.x-400.)*.02,0,(p.y-300.)*.02)
-		if not bike.ready:
+		var spawn = Vector3(r.sx*.4-7.8,0,r.sy*.4-5.8)
+		# Practice restarts and the scored round can reuse the same scene.
+		if not bike.ready or bike.spawn!=spawn or not r.path.begins_with(bike.path) or bike.practice!=state.get("practice",false) or bike.tick>state.trails.ticks:
+			bike.spawn = spawn
+			bike.practice = state.get("practice",false)
+			bike.path = ""
+			bike.wall.multimesh.visible_instance_count = 0
 			bike.ready = true
 			bike.pilot.customize(p)
 			bike.mat.albedo_color = bike.pilot.tint
 			bike.tag.modulate = bike.pilot.tint.lightened(.5)
 			bike.wall.material_override.set_shader_parameter("tint",bike.pilot.tint)
-			bike.end = Vector3(r.sx*.4-7.8,0,r.sy*.4-5.8)
+			bike.end = spawn
 			bike.root.rotation.y = PI/2-r.dir*PI/2
 		var mesh = bike.wall.multimesh
-		while bike.done<r.path.length():
-			var next = bike.end+DIRECTIONS[int(r.path[bike.done])]*.4
-			segment(mesh,bike.done,bike.end,next)
+		bike.tick = state.trails.ticks
+		for index in range(bike.path.length(),r.path.length()):
+			var next = bike.end+DIRECTIONS[int(r.path[index])]*.4
+			segment(mesh,index,bike.end,next)
 			bike.end = next
-			bike.done += 1
-		segment(mesh,bike.done,bike.end,pos)
-		mesh.visible_instance_count = bike.done+1
+		bike.path = r.path
+		# Only draw the partial step along the current heading.
+		var dir = DIRECTIONS[int(r.dir)]
+		var head = bike.end+dir*clampf((pos-bike.end).dot(dir),0.,.4)
+		segment(mesh,bike.path.length(),bike.end,head)
+		mesh.visible_instance_count = bike.path.length()+1
 		bike.root.position = pos
 		bike.root.visible = bool(r.alive)
 		bike.root.rotation.y = lerp_angle(bike.root.rotation.y,PI/2-r.dir*PI/2,1.-exp(-dt*38))
@@ -125,7 +135,7 @@ func leave():
 	visible = false
 	for bike in bikes:
 		bike.ready = false
-		bike.done = 0
+		bike.path = ""
 		bike.root.visible = false
 		bike.wall.multimesh.visible_instance_count = 0
 		for spark in bike.sparks: spark.visible = false

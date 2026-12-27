@@ -7,7 +7,7 @@ const ENGLISH = {
 	"IDEALNIE!": "PERFECT!",
 	"PUDŁO": "MISS",
 	"Leć do promu! Pod ekranem trójkąt wskazuje pozycję, a NITRO działa mocniej.": "Reach the shuttle! Below the screen, follow your triangle and use stronger NITRO.",
-	"Weź produkt ze środka i wróć do swojego rogu. Trafienie +3, pomyłka −2.": "Grab an item and return to your corner. Correct +3, wrong -2.",
+	"Zanieś produkt do rogu (+3, pomyłka −2). Możesz go upuścić bez kary.": "Deliver to your corner (+3, wrong −2). Drop an item without penalty.",
 	"ZAMÓWIENIE": "ORDER",
 	"KRYSZTAŁ": "CRYSTAL",
 	"PLANETA": "PLANET",

@@ -18,7 +18,7 @@ int main(void) {
     start_match();
     choices[0]=GAME_PIXEL;
     players[0].vote=0;
-    begin_practice();
+    begin_selected_game();
     assert(phase==PHASE_PIXEL);
     countdown_ticks=0;
     for(int i=0;i<3;i++) solve(1);

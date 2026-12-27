@@ -8,7 +8,7 @@ int main(void) {
     start_match();
     choices[0]=GAME_ICE;
     players[0].vote=0;
-    begin_practice();
+    begin_selected_game();
     assert(phase==PHASE_ICE);
     restart_mode(1);
     countdown_ticks=expand_ticks=0;
@@ -38,7 +38,13 @@ int main(void) {
             totals[i]+=ice_points(players[i].x,players[i].y);
             assert(players[i].score==totals[i]);
         }
+        Player landed[4];
+        memcpy(landed,players,sizeof landed);
         for(int j=0;j<108;j++) ice_tick();
+        if(t<3) for(int i=0;i<4;i++) {
+            assert(players[i].x==landed[i].x && players[i].y==landed[i].y);
+            assert(!skaters[i].locked && !skaters[i].vx && !skaters[i].vy);
+        }
     }
     assert(phase==PHASE_ENDED && match.completed==1 && result.count);
     puts("Frost Drift passed");

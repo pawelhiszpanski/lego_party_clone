@@ -76,7 +76,7 @@ Keep the phone upright to join and customize your astronaut. Turn it sideways wh
 
 [Movement controls](screenshots/controller/realjoy.png) are on the left and actions are on the right. In Coins, Hot Potato, Falling Floor and Color Rush, either stick moves your astronaut. Buttons use your astronaut’s color, and supported phones give short vibration feedback.
 
-On the join screen, **Watch** opens a spectator view with the room PIN. After each vote, everyone can [practice the selected game](screenshots/match/practice.png) together using the regular controls. Practice has no time limit or match points. Tap **Ready** on your phone when comfortable. You can keep playing or tap again to cancel. Once everyone is ready, the arena expands and the scored round starts from scratch after a three-second countdown.
+On the join screen, **Watch** opens a spectator view with the room PIN. The host can enable **Quick mode** below the round selector to skip practice for the entire match, including rematches. Voting and the three-second countdown stay in place. By default, after each vote everyone can [practice the selected game](screenshots/match/practice.png) together using the regular controls. Practice has no time limit or match points. Tap **Ready** on your phone when comfortable. You can keep playing or tap again to cancel. Once everyone is ready, the arena expands and the scored round starts from scratch after a three-second countdown.
 
 ### If the phone cannot connect
 
@@ -144,7 +144,7 @@ Grab the crown at the center and keep it for as much of the 60-second round as p
 
 ### Alien Abduction
 
-Move your saucer over an animal and hold **Beam** until the lift completes. Releasing the button, drifting away or colliding with another saucer drops the animal. Chickens earn 1 point, sheep 2 and cows 3. The golden cow appears after 12 seconds and earns 7 points. It returns 14 seconds after capture. The highest score after 60 seconds wins. The demo uses arrow keys and Space.
+Move your saucer over an animal and hold **Beam** until the lift completes. Releasing the button, drifting away or colliding with another saucer drops the animal. Chickens earn 1 point, sheep 2 and cows 3. The golden cow appears after 12 seconds and earns 7 points. It returns 14 seconds after capture. The highest score after 45 seconds wins. The demo uses arrow keys and Space.
 
 ![Alien Abduction](screenshots/match/alien-abduction.png)
 
@@ -156,7 +156,7 @@ Steer left or right and hold **Thrust** to climb. The stick controls rotation. R
 
 ### Shopping Chaos
 
-Your corner shows the product you need. Every six seconds the central market refills with four of each product, one per quadrant. Tap **Grab** next to a product, then return to your corner for automatic delivery. A match earns 3 points and advances your order. A mistake costs 2 points, even below zero, and leaves the order unchanged. The highest total after 48 seconds wins. Use the arrow keys and Space in the demo.
+Your corner shows the product you need. Each quadrant starts with one of each product. Every six seconds only empty stands refill with their original products. Tap **Grab** next to a product, then return to your corner for automatic delivery. Tap **Drop** to leave it on the ground for anyone to pick up for six seconds, without a penalty. A match earns 3 points and advances your order. A mistake costs 2 points, even below zero, and leaves the order unchanged. The highest total after 48 seconds wins. Use the arrow keys and Space in the demo.
 
 ![Shopping Chaos](screenshots/match/shopping-chaos.png)
 
@@ -180,7 +180,7 @@ Everyone gets the same 36-level route and an independent camera. Reach the top f
 
 ### Frost Drift
 
-Aim with the joystick. Power cycles between 10% and 100%. Tap **Lock** to freeze your direction and power. Everyone launches together when the last player locks in. Bounce off the boards and other astronauts. The zone under your center when everyone stops determines your points.
+Aim with the joystick. Power cycles between 10% and 100%. Tap **Lock** to freeze your direction and power. Everyone launches together when the last player locks in. Bounce off the boards and other astronauts. The zone under your center when everyone stops determines your points. The next turn redraws the zones while keeping everyone at their landing positions.
 
 The rink changes before each of three slides. The highest total wins, with ties shared. In the desktop demo, aim with the arrow keys and press Space to lock.
 
@@ -208,7 +208,7 @@ Build the tallest tower in 60 seconds. Move with the joystick and tap **Grab** n
 
 A rocket appears in the center after 10 seconds and every 15 seconds after that. Grab it, aim at a rival's nonempty tower with the joystick and tap **Fire**. The rocket knocks off up to five blocks after half a second.
 
-Tap **Steal** at an opponent's tower to take the top block. The tower then gets two seconds of protection. **Dash** into a rival to stun them and make them drop their block. In the desktop demo, use the arrow keys, E to grab or steal, and Space to dash.
+Tap **Steal** at an opponent's tower to take the top block. The tower then gets two seconds of protection. **Dash** into a rival to stun them and destroy their carried block, including gold. A knocked-out rocket can still be picked up. In the desktop demo, use the arrow keys, E to grab or steal, and Space to dash.
 
 ![Tower Trouble](screenshots/match/tower-trouble.png)
 
@@ -236,7 +236,7 @@ In the demo, move with the arrow keys, fire with **Space** and dodge with **Shif
 
 ![Moon Circuit](screenshots/match/moon-circuit.png)
 
-Turn your phone sideways. The kart accelerates automatically but only turns when you steer. Your held item appears above the kart. Tap or slide on the left pad to steer relative to the kart. The closer you move to the edge of the pad, the harder you steer. Release to center the steering.
+Turn your phone sideways. The kart accelerates automatically and follows the road with steering assistance. Your held item appears above the kart. Tap or slide on the left pad to steer relative to the kart. Full steering takes 48% of the distance from the center to the edge. Release to center the steering.
 
 Hold **DRIFT** with your right thumb while steering into a bend. Release when the ring fills for a short turbo boost. Blue arrows also boost your speed. Contact can push you off line, and scraping the barriers costs speed. The first kart across the line after three laps wins.
 
@@ -330,6 +330,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | --- | --- |
 | `JOIN:<pin>:<name>` | Join an open lobby with a unique name. The C server also accepts `JOIN:<name>`. |
 | `RESUME:<pin>:<token>` | Recover a player session using its private return token. |
+| `QUICK:1`, `QUICK:0` | Skip or restore practice rounds in the lobby. Host only. |
 | `ROUNDS:3`, `ROUNDS:5`, `ROUNDS:8` | Set the match length in the lobby. Host only. |
 | `READY:1`, `READY:0` | Set or cancel lobby readiness. |
 | `PRACTICE:1`, `PRACTICE:0` | Confirm or cancel readiness during the current practice session. |
@@ -339,7 +340,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `ACTION:U`, `ACTION:D`, `ACTION:L`, `ACTION:R`, `ACTION:paint` | Move one cell or toggle it in Pixel Pulse. |
 | `ACTION:dash` | Dash in Crown Chase. |
 | `ACTION:jet=1`, `ACTION:jet=0` | Refresh thrust while held or release in Rocket Rush and Lunar Rescue. |
-| `ACTION:buy` | Grab the product at the nearest stocked stand. |
+| `ACTION:buy`, `ACTION:drop` | Grab the nearest product or drop the carried item. |
 | `ACTION:beam=1`, `ACTION:beam=0` | Refresh or release the tractor beam. |
 | `ACTION:place` | Drop the current floor in Sky Stack. |
 | `ACTION:jump` | Queue a jump in Lava Climb. |

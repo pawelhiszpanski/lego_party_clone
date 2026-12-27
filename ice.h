@@ -21,8 +21,10 @@ static void ice_setup(int turn) {
         zones[k].value=temp;
     }
     for (int i=0;i<MAX_PLAYERS;i++) {
-        players[i].x=START_X[i];
-        players[i].y=START_Y[i];
+        if(turn==1) {
+            players[i].x=START_X[i];
+            players[i].y=START_Y[i];
+        }
         skaters[i]=(Skater){.dx=i%2?-.8f:.8f,.dy=i<2?.6f:-.6f,.power=10};
     }
 }

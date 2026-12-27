@@ -24,7 +24,7 @@ const RULES = [
 	"Dotrzyj na 36. piętro lub przetrwaj najdłużej. Zielony kryształ wzmacnia skok, niebieski przyspiesza.",
 	"Układaj piętra, gdy blok jest nad dachem. Idealne trafienie zachowuje rozmiar. Wygrywa najwyższy budynek.",
 	"Leć do promu! Pod ekranem trójkąt wskazuje pozycję, a NITRO działa mocniej.",
-	"Weź produkt ze środka i wróć do swojego rogu. Trafienie +3, pomyłka −2.",
+	"Zanieś produkt do rogu (+3, pomyłka −2). Możesz go upuścić bez kary.",
 	"Wyląduj pionowo na białym polu. Utrzymaj pozycję przez sekundę.",
 	"Przytrzymaj promień nad zwierzęciem. Taranuj UFO, żeby przerwać porwanie."
 ]

@@ -1,6 +1,7 @@
 extends "res://arena3d.gd"
 
 var stalls = []
+var loose = {}
 var bases = []
 var cargo = []
 var paints = [paint("51eeff",true),paint("ffb833",true),paint("78ff84",true),paint("ff75db",true)]
@@ -85,6 +86,21 @@ func play(state,dt,t):
 			if not item.visible: continue
 			item.rotation.y = t*1.6+k
 			item.position.y = .89+.1*sin(t*3+k)
+	var active = {}
+	for drop in state.shop.get("drops",[]):
+		var key = Vector2i(drop.id,drop.kind)
+		active[key] = true
+		if not loose.has(key):
+			var model = stalls[0].goods[int(drop.kind)].duplicate()
+			add_child(model)
+			model.visible = true
+			loose[key] = model
+		loose[key].position = place(drop)+Vector3.UP*(.54+.07*sin(t*4))
+		loose[key].rotation.y = t*2
+	for key in loose.keys():
+		if not active.has(key):
+			loose[key].queue_free()
+			loose.erase(key)
 	for p in state.players:
 		var b = state.shop.buyers[int(p.id)]
 		var base = bases[int(b.corner)]
@@ -94,4 +110,4 @@ func play(state,dt,t):
 			base.order[j].visible = j==b.order
 			base.order[j].rotation.y = t
 			cargo[int(p.id)][j].visible = j==b.carry
-		if b.near>=0 and b.carry<0: stalls[int(b.near)].rim.material_override = crew[int(p.id)].ring_color
+		if b.near>=0 and b.near<16 and b.carry<0: stalls[int(b.near)].rim.material_override = crew[int(p.id)].ring_color

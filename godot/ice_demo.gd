@@ -15,6 +15,7 @@ func setup(state,turn):
 		if k%4==3: data.zones[k][0] = randi_range(626,655)
 	for i in 4:
 		data.skaters.append({"dx":.8 if i%2==0 else -.8,"dy":.6 if i<2 else -.6,"power":10,"locked":false,"award":0,"v":Vector2.ZERO})
+	if turn!=1: return
 	for p in state.players:
 		p.x = 80+640*(p.id%2)
 		p.y = 100+400*int(p.id/2)
