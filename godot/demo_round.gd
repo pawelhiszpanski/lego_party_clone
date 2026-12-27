@@ -142,6 +142,8 @@ func advance(dt,selected):
 func step(dt,selected):
 	elapsed += dt
 	if state.phase==1:
+		if elapsed<8. and state.players.all(func(p): return state.votes[p.id]>=0):
+			elapsed = 8.
 		state.vote_left = ceili(10.-elapsed)
 		if elapsed>=10.: resolve()
 	elif state.phase in Map.PHASE_MODE:

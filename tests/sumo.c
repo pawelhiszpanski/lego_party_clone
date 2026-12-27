@@ -13,7 +13,7 @@ static void setup(int n) {
 int main(void) {
     srand(1234);
     setup(2);
-    unsigned seen=0, random_seen=0;
+    unsigned seen=0;
     for (int t=0;t<500;t++) {
         draw_choices();
         assert(choices[3]==GAME_RANDOM);
@@ -32,11 +32,13 @@ int main(void) {
         assert(last_game==(int)choices[i]);
     }
     players[0].vote=3;
-    for (int t=0;t<100 && random_seen!=seen;t++) {
+    // Each mode must be selectable, without assuming 100 rolls cover the pool.
+    for (int k=0;k<POOL_SIZE;k++) {
+        match.played=seen & ~(1u<<pool[k]);
         resolve_vote();
-        random_seen |= 1u<<last_game;
+        assert(last_game==(int)pool[k]);
     }
-    assert(random_seen==seen);
+    match.played=0;
 
     for (int n=2;n<=4;n++) {
         setup(n);

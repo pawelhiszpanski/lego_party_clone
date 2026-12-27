@@ -215,7 +215,7 @@ const PONG_TEAMS = [
 const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong','bn-coins','bn-coins','bn-coins','bn-coins','bn-coins','bn-coins','bn-coins'];
 const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails','Tower Trouble','Cosmic Run','Pixel Pulse','Frost Drift','Crown Chase','Lava Climb','Sky Stack','Rocket Rush','Shopping Chaos','Lunar Rescue','Alien Abduction'];
 const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡','Tower Trouble 🧱','Cosmic Run 🏃','Pixel Pulse 💠','Frost Drift ❄️','Crown Chase 👑','Lava Climb 🌋','Sky Stack 🏙️','Rocket Rush 🚀','Shopping Chaos 🛒','Lunar Rescue 🛸','Alien Abduction 👽'];
-const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86','#c67213','#417502','#ad367c','#2364bd','#a8750a','#b33824'];
+const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86','#c67213','#417502','#ad367c','#2364bd','#a8750a','#b33824','#49628d','#5340b0','#147670','#235cab','#668522'];
 let iceState=null;
 const rail=document.getElementById('power-rail');
 let jumpFinger=null, lastOwner=-1;
@@ -236,7 +236,7 @@ function connectWS() {
       setStatus('Connected ✓', 'ok');
       refreshRoomAvailability();
     } else {
-      resumeUntil = Date.now() + 12000;
+      resumeUntil = Date.now() + 30000;
       requestJoin();
     }
   };
@@ -446,10 +446,23 @@ function canMove() {
     || (currentPhase === PHASE.SUMO && fighter?.lives && !fighter.out)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
+function arenaStick() {
+  return [PHASE.COINS,PHASE.BOMB,PHASE.FLOOR].includes(currentPhase);
+}
+function sendKeys() {
+  const x=Number(!!intervals.R)-Number(!!intervals.L);
+  const y=Number(!!intervals.D)-Number(!!intervals.U);
+  sendAction('x='+x+',y='+y);
+}
 function press(dir, ev) {
   if (!canMove()) return;
   if (ev) ev.preventDefault();
   if (intervals[dir]) return;
+  if (arenaStick()) {
+    intervals[dir]=setInterval(sendKeys,50);
+    sendKeys();
+    return;
+  }
   sendAction(dir);
   if (currentPhase===PHASE.PIXEL) {
     intervals[dir]=setTimeout(()=>{
@@ -559,7 +572,9 @@ for (const name of ['pointercancel','lostpointercapture']) {
   paddle.addEventListener(name, ev => { if (ev.pointerId === padPointer) resetPaddle(); });
 }
 function release(dir) {
+  if (!intervals[dir]) return;
   clearInterval(intervals[dir]); delete intervals[dir];
+  if (arenaStick()) sendKeys();
 }
 function releasePad() {
   resetPaddle();
@@ -656,7 +671,7 @@ const stopJoystick = (function setupJoystick() {
     dirEl.textContent = '●';
   }
 
-  const continuous = () => currentPhase===PHASE.ALIEN || currentPhase===PHASE.RESCUE || currentPhase===PHASE.SHOP || currentPhase===PHASE.ROCKET || currentPhase===PHASE.CROWN || currentPhase===PHASE.LAVA || currentPhase === PHASE.RUN || currentPhase === PHASE.TOWER || currentPhase === PHASE.SUMO || currentPhase === PHASE.RUSH || currentPhase === PHASE.BLASTER;
+  const continuous = () => arenaStick() || currentPhase===PHASE.ALIEN || currentPhase===PHASE.RESCUE || currentPhase===PHASE.SHOP || currentPhase===PHASE.ROCKET || currentPhase===PHASE.CROWN || currentPhase===PHASE.LAVA || currentPhase === PHASE.RUN || currentPhase === PHASE.TOWER || currentPhase === PHASE.SUMO || currentPhase === PHASE.RUSH || currentPhase === PHASE.BLASTER;
   function sendJoystick() {
     if (active && (continuous() || Math.hypot(curX, curY) > 0.05))
       sendAction(`x=${curX.toFixed(3)},y=${curY.toFixed(3)}`);
@@ -1378,7 +1393,8 @@ function updateUI(state) {
       }
     }
   } else if (phase === PHASE.PAUSED) {
-    bot.textContent = wording(`Waiting for players to return · ${match.wait_left}s`, `Czekamy na graczy · ${match.wait_left} s`);
+    const missing=match.standings.filter(p=>!p.active).map(p=>p.name).join(', ');
+    bot.textContent = wording('Waiting for ','Czekamy na ')+missing+' · '+match.wait_left+' s';
   } else if (phase === PHASE.PODIUM) {
     const seconds = Math.max(0, Math.ceil(15-match.podium_ticks/60));
     const action = !match.completed ? localize('No completed rounds') : players.length < 2 ? localize('Need 2 players for a rematch')
@@ -1396,7 +1412,8 @@ function updateUI(state) {
     const b=state.shop.buyers[myId];
     bot.textContent=['↖','↗','↙','↘'][b.corner]+' '+items[b.order]+' · '+(b.carry>=0?wording('Carrying ','Niesiesz ')+items[b.carry]:wording('Grab and return','Weź i wróć'));
   }
-  if (phase===PHASE.VOTING) bot.textContent=wording('Tap a game to vote or change your pick','Dotknij gry, aby zagłosować lub zmienić wybór');
+  if (phase===PHASE.VOTING) bot.textContent=players.every(p=>state.votes[p.id]>=0)
+    ? wording('All votes in','Wszyscy zagłosowali') : wording('Tap a game to vote or change your pick','Dotknij gry, aby zagłosować lub zmienić wybór');
   if (phase===PHASE.BOMB && !startingIn && !practicing) bot.textContent=wording('Move close to pass the bomb','Podejdź do rywala, aby przekazać bombę');
   if (phase===PHASE.ENDED && !countdown.hidden) bot.textContent += ' · '+countdown.textContent;
 

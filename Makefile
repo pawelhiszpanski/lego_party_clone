@@ -33,6 +33,11 @@ check-sound-transition:
 check-match:
 	"$(GODOT)" --path godot --script res://check_match.gd
 
+check-flow:
+	mkdir -p captures
+	$(CC) $(CFLAGS) -o captures/test-flow tests/flow.c -lm
+	./captures/test-flow
+
 check-practice:
 	mkdir -p captures
 	$(CC) $(CFLAGS) -o captures/test-practice tests/practice.c -lm
@@ -121,4 +126,4 @@ check-pong:
 run-3d: $(TARGET)
 	GODOT="$(GODOT)" "$(PYTHON)" run_game.py --3d
 
-.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-round-reset check-sound-transition check-pong check-sumo check-rush check-race check-blaster check-trails check-tower check-run check-practice check-pixel check-ice check-climb check-rocket check-shop check-rescue check-alien check-stack
+.PHONY: all run clean demo-3d run-3d benchmark-3d check-match check-round-reset check-sound-transition check-pong check-sumo check-rush check-race check-blaster check-trails check-tower check-run check-flow check-practice check-pixel check-ice check-climb check-rocket check-shop check-rescue check-alien check-stack

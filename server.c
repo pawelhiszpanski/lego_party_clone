@@ -18,7 +18,7 @@
 #define MAX_COINS          6
 #define ARENA_W            800
 #define ARENA_H            600
-#define PLAYER_SPEED       14
+#define PLAYER_SPEED       (280.f / 60.f)  // 14 units per 50 ms, integrated at 60 Hz
 #define COIN_RADIUS        15
 #define PLAYER_RADIUS      20
 #define GAME_DURATION      30
@@ -85,16 +85,7 @@ static const GameMode pool[] = {GAME_COINS, GAME_PONG, GAME_BOMB, GAME_FLOOR, GA
 enum { POOL_SIZE = sizeof pool / sizeof pool[0] };
 static GameMode choices[VOTE_COUNT];
 
-static void draw_choices(void) {
-    GameMode bag[POOL_SIZE];
-    memcpy(bag, pool, sizeof bag);
-    for (int i=0; i<3; i++) {
-        int j = i + rand() % (POOL_SIZE-i);
-        choices[i] = bag[j];
-        bag[j] = bag[i];
-    }
-    choices[3] = GAME_RANDOM;
-}
+
 
 typedef struct {
     int  sock, active, is_display, player_id, closing;
@@ -152,6 +143,8 @@ typedef struct {
 
 typedef struct {
     int host, total, round, completed, podium_ticks, quick;
+    unsigned played;
+    double paused_at;
     GamePhase resume_phase;
     time_t resume_until;
 } Match;
@@ -204,6 +197,30 @@ static double monotonic_seconds(void) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     return now.tv_sec + now.tv_nsec / 1e9;
+}
+
+// Only completed, scored rounds consume a game. Training resets keep the ballot.
+static int available_games(GameMode bag[POOL_SIZE]) {
+    int count=0;
+    for (int i=0;i<POOL_SIZE;i++)
+        if (!(match.played & (1u<<pool[i]))) bag[count++]=pool[i];
+    return count;
+}
+
+static void draw_choices(void) {
+    GameMode bag[POOL_SIZE];
+    int count=available_games(bag);
+    // Matches currently have at most eight rounds.
+    if (count<3) {
+        match.played=0;
+        count=available_games(bag);
+    }
+    for (int i=0;i<3;i++) {
+        int j=i+rand()%(count-i);
+        choices[i]=bag[j];
+        bag[j]=bag[i];
+    }
+    choices[3]=GAME_RANDOM;
 }
 
 static int elapsed_round_seconds(double now) {
@@ -779,7 +796,11 @@ static void resolve_vote(void) {
     for (int i = 0; i < VOTE_COUNT; i++)
         if (counts[i] == max_votes) winners[nw++] = i;
     GameMode chosen_mode = choices[winners[rand() % nw]];
-    if (chosen_mode == GAME_RANDOM) chosen_mode = pool[rand() % POOL_SIZE];
+    if (chosen_mode == GAME_RANDOM) {
+        GameMode bag[POOL_SIZE];
+        int count=available_games(bag);
+        chosen_mode=bag[rand()%count];
+    }
 
     last_game = chosen_mode;
     fprintf(stderr, "[VOTE] A=%d B=%d C=%d D=%d -> game %d\n",
@@ -860,7 +881,12 @@ static void init_mode(GameMode chosen_mode) {
     }
 }
 
+typedef struct { float x,y; int remaining; } Stick;
+static Stick movement[MAX_PLAYERS];
+static void movement_tick(void);
+
 static void reset_round(void) {
+    memset(movement,0,sizeof movement);
     practice = expand_ticks = 0;
     time_left = GAME_DURATION;
     vote_left = VOTE_DURATION;
@@ -927,6 +953,7 @@ static void start_round(void) {
 }
 
 static void start_match(void) {
+    match.played=0;
     for (int i = 0; i < MAX_PLAYERS; i++) {
         players[i].in_match = players[i].active;
         players[i].match_points = 0;
@@ -937,6 +964,7 @@ static void start_match(void) {
 static void finish_round(void) {
     if (practice) { restart_mode(0); return; }
     for (int i = 0; i < result.count; i++) players[result.winners[i]].match_points++;
+    match.played |= 1u<<last_game;
     match.completed++;
     phase = PHASE_ENDED;
     end_ticks = 0;
@@ -990,37 +1018,48 @@ static void finish_match(void) {
     match.podium_ticks = 0;
 }
 
-static int enough_players_for(GamePhase next) {
-    if (practice && is_game_phase(next)) {
-        for (int i=0;i<MAX_PLAYERS;i++)
-            if (players[i].in_match && !players[i].active) return 0;
-        return active_players()>=2;
-    }
-    if (next==PHASE_ICE || next==PHASE_CROWN || next==PHASE_LAVA || next==PHASE_STACK || next==PHASE_ROCKET || next==PHASE_SHOP || next==PHASE_RESCUE || next==PHASE_ALIEN)
-        for (int i=0;i<MAX_PLAYERS;i++)
-            if (players[i].in_match && !players[i].active) return 0;
-    if (next==PHASE_TRAILS)
-        for (int i=0;i<MAX_PLAYERS;i++)
-            if (riders[i].alive && !players[i].active) return 0;
-    if (next==PHASE_RACE)
-        for (int i=0;i<MAX_PLAYERS;i++)
-            if (cars[i].rank && !players[i].active) return 0;
-    if (next == PHASE_SUMO)
-        for (int i=0;i<MAX_PLAYERS;i++)
-            if (fighters[i].lives && !players[i].active) return 0;
-    if (next != PHASE_PONG) return active_players() >= 2;
-    for (int i=0; i<MAX_PLAYERS; i++) {
-        int side = players[i].team;
-        if (side>=0 && !players[i].active && (pong.count==2 || pong.sides[side].lives))
-            return 0;
-    }
-    return 1;
+static int crew_connected(void) {
+    for (int i=0;i<MAX_PLAYERS;i++)
+        if (players[i].in_match && !players[i].active) return 0;
+    return active_players()>=2;
 }
 
 static void pause_match(time_t now) {
     match.resume_phase = phase;
     match.resume_until = now + REJOIN_SECONDS;
+    match.paused_at = monotonic_seconds();
     phase = PHASE_PAUSED;
+    memset(movement,0,sizeof movement);
+    // Discard held inputs while preserving momentum and actions already in progress.
+    for (int i=0;i<MAX_PLAYERS;i++) {
+        fighters[i].input=rush.input[i]=cars[i].input=0;
+        guns[i].input=guns[i].fire=builders[i].input=sprinters[i].input=0;
+        chasers[i].input=climbers[i].input=buyers[i].input=0;
+        pilots[i].input=pilots[i].jet=landers[i].input=landers[i].jet=0;
+        craft[i].input=craft[i].beam=0;
+    }
+}
+
+static void update_connection_state(time_t now,double tick_time) {
+    if (phase==PHASE_PAUSED) {
+        if (crew_connected()) {
+            phase=match.resume_phase;
+            round_clock+=tick_time-match.paused_at;
+        } else if (now>=match.resume_until) finish_match();
+    } else if ((phase==PHASE_VOTING || is_game_phase(phase)) && !crew_connected()) {
+        pause_match(now);
+    }
+}
+
+static void vote_tick(double now) {
+    vote_left-=elapsed_round_seconds(now);
+    if (vote_left>2) {
+        for (int i=0;i<MAX_PLAYERS;i++)
+            if (players[i].active && players[i].vote<0) return;
+        vote_left=2;
+        round_clock=now;
+    }
+    if (vote_left<=0) { vote_left=0; begin_selected_game(); }
 }
 
 static int player_for_client(int ci) {
@@ -1100,16 +1139,7 @@ static void *game_loop(void *arg) {
                 if (players[i].active && !players[i].ready) waiting++;
             if (!waiting) start_match();
         }
-        if (phase == PHASE_PAUSED) {
-            if (enough_players_for(match.resume_phase)) {
-                phase = match.resume_phase;
-                round_clock = tick_time;
-            } else if (now >= match.resume_until) {
-                finish_match();
-            }
-        }
-        if ((phase == PHASE_VOTING || is_game_phase(phase))
-            && !enough_players_for(phase)) pause_match(now);
+        update_connection_state(now,tick_time);
 
         if (is_game_phase(phase) && expand_ticks) {
             expand_ticks--;
@@ -1118,9 +1148,9 @@ static void *game_loop(void *arg) {
         } else if (is_game_phase(phase) && countdown_ticks > 0) {
             if (--countdown_ticks == 0) round_clock = tick_time;
         } else if (phase == PHASE_VOTING) {
-            vote_left -= elapsed_round_seconds(tick_time);
-            if (vote_left <= 0) { vote_left = 0; begin_selected_game(); }
+            vote_tick(tick_time);
         } else if (phase == PHASE_COINS) {
+            movement_tick();
             if (!practice) time_left -= elapsed_round_seconds(tick_time);
             if (time_left <= 0) {
                 time_left = 0;
@@ -1138,6 +1168,7 @@ static void *game_loop(void *arg) {
                 fprintf(stderr, "[PONG] Side %d wins!\n", pong.winner);
             }
         } else if (phase == PHASE_BOMB) {
+            movement_tick();
             bomb_tick();
             if (!practice) bomb.time_left -= elapsed_round_seconds(tick_time);
             if (bomb.time_left <= 0) {
@@ -1147,6 +1178,7 @@ static void *game_loop(void *arg) {
                 finish_round();
             }
         } else if (phase == PHASE_FLOOR) {
+            movement_tick();
             floor_tick();
         } else if (phase == PHASE_CROWN) {
             crown_tick();
@@ -1183,7 +1215,7 @@ static void *game_loop(void *arg) {
         if (phase == PHASE_ENDED) {
             if (++end_ticks >= END_TICKS) {
                 if (match.completed >= match.total) finish_match();
-                else if (enough_players_for(PHASE_VOTING)) start_round();
+                else if (crew_connected()) start_round();
                 else pause_match(now);
             }
         }
@@ -1219,30 +1251,29 @@ static void check_coins(int pid) {
 
 static void apply_action_analog(int pid, float ax, float ay) {
     if (!players[pid].active || !isfinite(ax) || !isfinite(ay)) return;
-    if (ax >  1.0f) ax =  1.0f;
-    if (ax < -1.0f) ax = -1.0f;
-    if (ay >  1.0f) ay =  1.0f;
-    if (ay < -1.0f) ay = -1.0f;
-    players[pid].x += ax * PLAYER_SPEED;
-    players[pid].y += ay * PLAYER_SPEED;
-    clamp_player(pid);
-    if (phase == PHASE_COINS) check_coins(pid);
+    float length=fmaxf(1,hypotf(ax,ay));
+    movement[pid]=(Stick){ax/length,ay/length,9};
 }
 
 static void apply_action(int pid, const char *dir) {
-    if (!players[pid].active) return;
-    float spd = PLAYER_SPEED;
-    int left  = (strchr(dir,'L') != NULL);
-    int right = (strchr(dir,'R') != NULL);
-    int up    = (strchr(dir,'U') != NULL);
-    int down  = (strchr(dir,'D') != NULL);
-    float norm = (left+right > 0 && up+down > 0) ? 0.7071f : 1.0f;
-    if (left)  players[pid].x -= spd * norm;
-    if (right) players[pid].x += spd * norm;
-    if (up)    players[pid].y -= spd * norm;
-    if (down)  players[pid].y += spd * norm;
-    clamp_player(pid);
-    if (phase == PHASE_COINS) check_coins(pid);
+    int x=(strchr(dir,'R')!=NULL)-(strchr(dir,'L')!=NULL);
+    int y=(strchr(dir,'D')!=NULL)-(strchr(dir,'U')!=NULL);
+    apply_action_analog(pid,x,y);
+}
+
+static void movement_tick(void) {
+    for(int i=0;i<MAX_PLAYERS;i++) {
+        Stick *s=&movement[i];
+        if(!players[i].active || !s->remaining) continue;
+        if(phase==PHASE_FLOOR && !(floor_game.alive & (1u<<i))) continue;
+        s->remaining--;
+        if(!s->x && !s->y) continue;
+        players[i].x+=s->x*PLAYER_SPEED;
+        players[i].y+=s->y*PLAYER_SPEED;
+        clamp_player(i);
+        if(phase==PHASE_COINS) check_coins(i);
+        if(phase==PHASE_FLOOR && over_missing_tile(i)) floor_game.falling |= 1u<<i;
+    }
 }
 
 static int make_token(char *token) {
@@ -1532,7 +1563,6 @@ static void *connection_handler(void *arg) {
                     } else {
                         apply_action(pid, payload);
                     }
-                    if (on_floor && over_missing_tile(pid)) floor_game.falling |= bit;
                 } else if (phase == PHASE_PONG && pong.winner < 0) {
                     int team  = players[pid].team;
                     if (team<0 || team>=pong.count) goto done;

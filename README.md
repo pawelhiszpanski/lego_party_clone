@@ -102,7 +102,7 @@ The launcher passes the selected Python interpreter to Godot for QR code generat
 
 ## Minigames
 
-Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the practice arena. After everyone confirms readiness, the arena expands to full screen for the **3–2–1** countdown.
+Before every round, tap a planet on your phone. Voting lasts up to **10 seconds**. Once everyone votes, at most two seconds remain to change your choice. Completed games are excluded from both the ballot and Random until the next match. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the practice arena. After everyone confirms readiness, the arena expands to full screen for the **3–2–1** countdown.
 
 Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all twenty games, including the seventeen missing from the ballot.
 
@@ -130,7 +130,7 @@ Each round offers **three distinct games** in slots A–C. Everyone sees the sam
 | A–C | [Shopping Chaos](screenshots/match/shopping-chaos.png) | Race for the requested space goods. |
 | A–C | [Lunar Rescue](screenshots/match/lunar-rescue.png) | Land upright to rescue stranded astronauts. |
 | A–C | [Alien Abduction](screenshots/match/alien-abduction.png) | Beam up farm animals and ram rival saucers. |
-| **D** | Random | Pick from the entire pool of twenty games. |
+| **D** | Random | Pick from all games not yet played in this match, including games outside the ballot. |
 
 ### Astronaut customization
 
@@ -282,7 +282,7 @@ In the demo, leave all four astronauts for a square or press **4** in the initia
 
 Each round winner earns **one match point**. This includes all tied leaders in Coins, the Pong winner, and every Hot Potato survivor. If the last players in Falling Floor fall on the same simulation tick, they share the win. The [round results](screenshots/match/results.png) show the points gained and the updated standings before the next vote or podium.
 
-Once a match starts, the roster is locked. Reopen or refresh the same browser tab to reclaim a disconnected player's spot. If the host leaves, another connected player takes over. If there are too few players to continue, the server waits up to **30 seconds** for players to return, then ends the match using the results so far.
+Once a match starts, the roster is locked. Reopen or refresh the same browser tab to reclaim a disconnected player's spot. If the host leaves, another connected player takes over. If any participant disconnects, voting, practice and gameplay pause until everyone returns. The server waits up to **30 seconds** for players to return, then ends the match using the results so far.
 
 ### Podium and rematches
 
