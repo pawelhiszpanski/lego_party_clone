@@ -4,6 +4,7 @@ signal cue_played(cue)
 const LEVELS = {"lobby":-12,"victory":-5,"coin":-7,"hit":-3,"pass":-3,"blast":-4,"tick":-9,"go":-7,"crack":0}
 var voices = {}
 var previous = -1
+var reset_pending = true
 var count = 0
 var scores = {}
 var ball = Vector2.ZERO
@@ -47,6 +48,7 @@ func silence(value):
 func update(state,dt):
 	var phase = int(state.phase) if state else 0
 	var changed = phase!=previous
+	if changed: reset_pending = true
 	if changed and phase!=6 and voices.has("victory"): voices.victory.stop()
 	if not muted and voices.has("lobby"):
 		music_gain = move_toward(music_gain,1. if phase==0 else 0.,dt*1.6)
@@ -54,13 +56,16 @@ func update(state,dt):
 		if phase==0 and not voices.lobby.playing: play("lobby")
 		if music_gain==0.: voices.lobby.stop()
 	if state and (state.get("flight_ticks",0)>0 or state.get("expand_ticks",0)>0):
+		# Transitions skip track(), sometimes for the entire countdown.
+		reset_pending = true
 		count = 0
-	elif phase in [2,3,5,8,9,10,11,12,13,14,15,16,17,18,19,20,21]:
+	elif phase in [2,3,5,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]:
 		var next = ceili(state.countdown_ticks/60.)
 		if next>0 and (changed or next!=count): play("tick")
 		if next==0 and count>0 and not changed: play("go")
 		count = next
-		track(state,changed or next>0)
+		track(state,reset_pending or next>0)
+		reset_pending = false
 	elif phase==4 and changed:
 		if previous==13: play("blast",1.2)
 		elif previous==5: play("blast")
@@ -81,27 +86,43 @@ var last_impact = -60
 var last_pickup = -1
 var sumo_hits = 0
 func track(state,reset):
+	if reset: scores.clear()
 	match int(state.phase):
 		18:
-			if reset: scores.clear()
 			if state.crown.owner!=scores.get("owner",-1): play("coin",1.3)
 			scores["owner"] = state.crown.owner
 			for s in state.crown.chasers:
 				if s.dash==10 or s.air==38: play("pass")
 		21:
-			if reset: scores.clear()
 			for p in state.players:
 				var s = state.rocket.pilots[int(p.id)]
 				if s.bump and not scores.get(p.id,0): play("hit")
 				scores[p.id] = s.bump
+		22:
+			for p in state.players:
+				var s = state.shop.buyers[int(p.id)]
+				if s.cool>scores.get(p.id,0): play("coin" if s.hit>0 else "hit")
+				scores[p.id] = s.cool
+		23:
+			for p in state.players:
+				var s = state.rescue.ships[int(p.id)]
+				if s.hold==60 and scores.get(p.id,0)!=60: play("coin")
+				elif s.bump and not scores.get(str(p.id),0): play("hit")
+				scores[str(p.id)] = s.bump
+				scores[p.id] = s.hold
+		24:
+			for p in state.players:
+				var s = state.alien.craft[int(p.id)]
+				if s.flash>scores.get(p.id,0): play("coin",1.3)
+				elif s.stun>scores.get(str(p.id),0): play("hit")
+				scores[p.id] = s.flash
+				scores[str(p.id)] = s.stun
 		20:
-			if reset: scores.clear()
 			for p in state.players:
 				var s = state.stack[int(p.id)]
 				if s.cool>scores.get(p.id,0): play("blast" if s.hit<0 else ("coin" if s.hit==2 else "hit"),1.2)
 				scores[p.id] = s.cool
 		19:
-			if reset: scores.clear()
 			for p in state.players:
 				var s = state.lava.climbers[int(p.id)]
 				var level = -1 if s.dead else s.best
@@ -109,27 +130,23 @@ func track(state,reset):
 				scores[p.id] = level
 		17:
 			var data = state.ice
-			if reset: scores.clear()
 			if data.mode!=scores.get("mode",0) and data.mode: play("pass" if data.mode==1 else "coin")
 			if data.hits>scores.get("hits",0): play("hit",1.25)
 			scores["hits"] = data.hits
 			scores["mode"] = data.mode
 		16:
-			if reset: scores.clear()
 			for p in state.players:
 				var a = state.pixel[int(p.id)]
 				var prior = scores.get(p.id,a.board)
 				if prior!=a.board: play("coin" if a.board==0 and a.stage else "tick",1.3)
 				scores[p.id] = a.board
 		15:
-			if reset: scores.clear()
 			for p in state.players:
 				var r = state.run.runners[p.id]
 				var cue = "hit" if r.stun else ("coin" if r.boost else ("pass" if r.jump else ""))
 				if cue and scores.get(p.id,"")!=cue: play(cue,1.25)
 				scores[p.id] = cue
 		14:
-			if reset: scores.clear()
 			for p in state.players:
 				var prior = scores.get(p.id,p.score)
 				if p.score>prior: play("coin",1.14)
@@ -162,7 +179,6 @@ func track(state,reset):
 			if not reset and state.sumo.hits!=sumo_hits: play("hit",.65)
 			sumo_hits = state.sumo.hits
 		2:
-			if reset: scores.clear()
 			for p in state.players:
 				if p.score>scores.get(p.id,p.score): play("coin")
 				scores[p.id] = p.score

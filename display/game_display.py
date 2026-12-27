@@ -101,6 +101,12 @@ class GameDisplay:
                 self._draw_paused(state.get('match', {}))
             elif phase == 18:
                 self._draw_crown(state)
+            elif phase == 24:
+                self._draw_alien(state)
+            elif phase == 23:
+                self._draw_rescue(state)
+            elif phase == 22:
+                self._draw_shop(state)
             elif phase == 21:
                 self._draw_rocket(state)
             elif phase == 20:
@@ -211,6 +217,55 @@ class GameDisplay:
                 pygame.draw.circle(self.screen, C['gold'], (p['x'], p['y']), 34)
             self._player_r.draw_player(p, show_score=False)
 
+    def _draw_alien(self, state):
+        pygame.draw.rect(self.screen, (48, 112, 64), (0, 0, 800, 600))
+        data = state['alien']
+        for a in data['animals']:
+            if not a['wait']:
+                color = [C['white'], (190, 182, 170), C['panel'], C['gold']][a['kind']]
+                pygame.draw.circle(self.screen, color, (a['x'], a['y']), 10 + 3*a['kind'])
+        for p in state['players']:
+            s = data['craft'][p['id']]
+            pos = (p['x'], p['y'])
+            color = PLAYER_RGB[p['color']]
+            pygame.draw.circle(self.screen, color, pos, 62 if s['beam'] else 35, 4)
+            self._player_r.draw_player(p)
+
+    def _draw_rescue(self, state):
+        self._arena_r.draw(state)
+        r = state['rescue']
+        colors = {p['id']: PLAYER_RGB[p['color']] for p in state['players']}
+        for k, h in enumerate(r['pads']):
+            rect = (16+112*k, 515-h, 96, h)
+            pygame.draw.rect(self.screen, (95, 48, 132), rect)
+            tint = colors.get(r['winner'], C['white']) if k == r['target'] else (214, 82, 171)
+            pygame.draw.rect(self.screen, tint, (*rect[:3], 12))
+        for p in state['players']:
+            s = r['ships'][p['id']]
+            pos = pygame.Vector2(p['x'], 515-p['y'])
+            model = [pygame.Vector2(x,y).rotate_rad(s['tilt'])+pos for x,y in [(0,-25),(17,24),(-17,24)]]
+            pygame.draw.polygon(self.screen, colors[p['id']], model)
+            pygame.draw.rect(self.screen, C['white'], (pos.x-30,pos.y-35,s['hold'],4))
+
+    def _draw_shop(self, state):
+        self._arena_r.draw(state)
+        data = state['shop']
+        colors = [(81,238,255),(255,184,51),(120,255,132),(255,117,219)]
+        for k, kind in enumerate(data['stock']):
+            pos = (235+110*(k%4),150+100*(k//4))
+            pygame.draw.circle(self.screen, C['dim'], pos, 40, 2)
+            if kind>=0:
+                pygame.draw.circle(self.screen, colors[kind], pos, 30)
+        for p in state['players']:
+            b = data['buyers'][p['id']]
+            c = b['corner']
+            pos = (715 if c%2 else 85, 520 if c>=2 else 80)
+            pygame.draw.circle(self.screen, PLAYER_RGB[p['color']], pos, 65, 5)
+            pygame.draw.circle(self.screen, colors[b['order']], pos, 32)
+            if b['carry']>=0:
+                pygame.draw.circle(self.screen, colors[b['carry']], (p['x']+29,p['y']-25), 13)
+            self._player_r.draw_player(p)
+
     def _draw_rocket(self, state):
         self._arena_r.draw(state)
         data = state['rocket']
@@ -218,8 +273,9 @@ class GameDisplay:
         pygame.draw.line(self.screen, C['red'], (0,530), (800,530), 4)
         for k, x in enumerate(data['gaps']):
             for side in (-1,1):
-                for j in range(10):
-                    pygame.draw.circle(self.screen, (111,99,150), (x+side*(126+j*68),base-200*(k+1)), 38)
+                for j in range(4):
+                    cx = x+side*(106+j*52) if j<2 else 400+side*(400-(j-2)*44)
+                    pygame.draw.circle(self.screen, (111,99,150), (cx,base-200*(k+1)), 38)
         pygame.draw.rect(self.screen, C['green'], (333,base-3010,134,10))
         for p in state['players']:
             if not data['pilots'][p['id']]['dead']:
@@ -435,6 +491,12 @@ class GameDisplay:
                 return
         elif last_game == 14:
             self._draw_crown(state)
+        elif last_game == 20:
+            self._draw_alien(state)
+        elif last_game == 19:
+            self._draw_rescue(state)
+        elif last_game == 18:
+            self._draw_shop(state)
         elif last_game == 17:
             self._draw_rocket(state)
         elif last_game == 16:

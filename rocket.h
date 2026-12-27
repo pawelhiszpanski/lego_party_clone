@@ -7,12 +7,7 @@ static float floor_line;
 static void rocket_init(void) {
     memset(pilots,0,sizeof pilots);
     flight_time=0; floor_line=-65; time_left=60;
-    int x=400;
-    for(int k=0;k<GATES;k++) {
-        int step=65+rand()%86;
-        x+=(x<290 || (x<=510 && rand()%2)) ? step : -step;
-        gaps[k]=x;
-    }
+    for(int k=0;k<GATES;k++) gaps[k]=400+rand()%131-65;
     int seat=0;
     for(int i=0;i<4;i++) if(players[i].active) {
         players[i].x=400+(seat++-(active_players()-1)*.5f)*80;
@@ -30,7 +25,24 @@ static void rocket_input(int i,const char *msg) {
 }
 
 static float gate_x(int k) {
-    return gaps[k]+(k%3==2 ? 18*sinf(flight_time*.035f+k) : 0);
+    return gaps[k]+28*sinf(flight_time*.032f+k*2.3f);
+}
+
+static void collide_pilots(int i,int j) {
+    Player *a=players+i,*b=players+j;
+    Pilot *p=pilots+i,*q=pilots+j;
+    float x=a->x-b->x,y=a->y-b->y,d=hypotf(x,y);
+    if(d>=41) return;
+    x=d>0?x/d:1; y=d>0?y/d:0;
+    float push=(41-d)*.5f;
+    a->x+=push*x; b->x-=push*x;
+    a->y+=push*y; b->y-=push*y;
+    float speed=(p->vx-q->vx)*x+(p->vy-q->vy)*y;
+    if(speed>=0) return;
+    float impulse=1.6f-.85f*speed;
+    p->vx+=impulse*x; q->vx-=impulse*x;
+    p->vy+=impulse*y; q->vy-=impulse*y;
+    p->bump=q->bump=9;
 }
 
 static void rocket_tick(void) {
@@ -47,12 +59,18 @@ static void rocket_tick(void) {
         if(p->jet) p->jet--;
         a->x=fminf(782,fmaxf(18,a->x+p->vx));
         a->y=fminf(DOCK,fmaxf(0,a->y+p->vy));
+    }
+    for(int i=0;i<4;i++) if(players[i].active && !pilots[i].dead)
+        for(int j=0;j<i;j++) if(players[j].active && !pilots[j].dead) collide_pilots(i,j);
+    for(int i=0;i<4;i++) if(players[i].active && !pilots[i].dead) {
+        Pilot *p=pilots+i;
+        Player *a=players+i;
         for(int k=0;k<GATES;k++) {
             float dy=a->y-200*(k+1);
             if(fabsf(dy)>52) continue;
             float gap=gate_x(k);
-            for(int sign=-1;sign<=1;sign+=2) for(int j=0;j<10;j++) {
-                float dx=a->x-(gap+sign*(126+j*68));
+            for(int sign=-1;sign<=1;sign+=2) for(int j=0;j<4;j++) {
+                float dx=a->x-(j<2 ? gap+sign*(106+j*52) : 400+sign*(400-(j-2)*44));
                 float d=hypotf(dx,dy);
                 if(d>=52 || d<.001f) continue;
                 a->x+=dx*(52/d-1); a->y+=dy*(52/d-1);
@@ -60,6 +78,7 @@ static void rocket_tick(void) {
                 p->bump=9;
             }
         }
+        a->x=fminf(782,fmaxf(18,a->x)); a->y=fminf(DOCK,fmaxf(0,a->y));
         lead=fmaxf(lead,a->y);
         if(!practice) a->score=(int)a->y;
         if(a->y>=DOCK && fabsf(a->x-400)<=67)

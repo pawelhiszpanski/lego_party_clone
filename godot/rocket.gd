@@ -25,7 +25,7 @@ func build(texture,environment):
 	danger = box(self,Vector3(0,-4.95,1),Vector3(21.8,.065,.05),paint("ff3050",true))
 	for i in 4:
 		var row = []
-		for j in 20:
+		for j in 8:
 			var stone = mount(self,Vector3.ZERO)
 			shape(stone,Vector3.ZERO,Vector3.ONE*2.12,["74699c","525683","9286bc"][j%3],"rock")
 			for a in 3:
@@ -64,12 +64,15 @@ func play(state,dt,t):
 	for k in 14:
 		var y = (200*(k+1)-center)*UNIT
 		if abs(y)>8: continue
-		for j in 20:
+		for j in 8:
 			var stone = rocks[slot][j]
-			var x = data.gaps[k]+(1 if j%2 else -1)*(126+int(j/2)*68)
+			var side = 1 if j%2 else -1
+			var index = int(j/2)
+			var x = data.gaps[k]+side*(106+index*52) if index<2 else 400+side*(400-(index-2)*44)
 			stone.visible = x>=-36 and x<=836
 			stone.position = Vector3((x-400)*UNIT,y,0)
-			stone.rotation = Vector3(sin(j+k)*.54,j*.87,j*4+k+t*.23)
+			stone.rotation = Vector3(sin(j+k)*.54,j*.87,j*4+k+t*.43)
+			stone.scale = Vector3(1.,.86+.15*sin(j+k),1.)
 		slot += 1
 	for k in range(slot,4):
 		for stone in rocks[k]: stone.visible = false

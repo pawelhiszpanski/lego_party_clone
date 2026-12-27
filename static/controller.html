@@ -200,7 +200,7 @@ const COLOR_CSS = {red:'#ff8074',blue:'#79afff',green:'#65d69a',yellow:'#ffd05e'
 const editor = document.getElementById('figurine');
 const avatarStatus = document.getElementById('avatar-status');
 let avatarKey = '', savedAvatar, draft, colorMask = 0;
-const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12,TRAILS:13,TOWER:14,RUN:15,PIXEL:16,ICE:17,CROWN:18,LAVA:19,ROCKET:21,STACK:20};
+const PHASE = {LOBBY:0,VOTING:1,COINS:2,PONG:3,ENDED:4,BOMB:5,PODIUM:6,PAUSED:7,FLOOR:8,SUMO:9,RUSH:10,RACE:11,BLASTER:12,TRAILS:13,TOWER:14,RUN:15,PIXEL:16,ICE:17,CROWN:18,LAVA:19,STACK:20,ROCKET:21,RESCUE:23,ALIEN:24,SHOP:22};
 const MODE = {PONG:1,BOMB:2,FLOOR:4};
 const ROUND_TABLE_TICK = 100;
 const ROUND_GAIN_TICK = 128;
@@ -210,8 +210,8 @@ const PONG_TEAMS = [
   {name:'Red', color:'#ff8074'},
 ];
 const BN_CLS = ['bn-lobby','bn-vote','bn-coins','bn-pong','bn-ended','bn-pong','bn-ended','bn-lobby','bn-pong','bn-coins','bn-coins','bn-pong','bn-pong','bn-coins','bn-coins','bn-coins','bn-coins','bn-coins','bn-coins','bn-coins'];
-const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails','Tower Trouble','Cosmic Run','Pixel Pulse','Frost Drift','Crown Chase','Lava Climb','Sky Stack','Rocket Rush'];
-const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡','Tower Trouble 🧱','Cosmic Run 🏃','Pixel Pulse 💠','Frost Drift ❄️','Crown Chase 👑','Lava Climb 🌋','Sky Stack 🏙️','Rocket Rush 🚀'];
+const BN_TXT = ['Lobby','Vote for a minigame','Coins','Pong','Round results','Hot Potato','Final podium','Waiting for players','Falling Floor','Cosmic Sumo','Color Rush','Cosmic Racers','Blaster Battle','Light Trails','Tower Trouble','Cosmic Run','Pixel Pulse','Frost Drift','Crown Chase','Lava Climb','Sky Stack','Rocket Rush','Shopping Chaos','Lunar Rescue','Alien Abduction'];
+const games = ['Coins 🪙','Pong 🏓','Hot Potato 💣','Random 🎲','Falling Floor','Cosmic Sumo 💥','Color Rush 🎨','Cosmic Racers 🏁','Blaster Battle 🎯','Light Trails ⚡','Tower Trouble 🧱','Cosmic Run 🏃','Pixel Pulse 💠','Frost Drift ❄️','Crown Chase 👑','Lava Climb 🌋','Sky Stack 🏙️','Rocket Rush 🚀','Shopping Chaos 🛒','Lunar Rescue 🛸','Alien Abduction 👽'];
 const tones = ['#167878','#284fb4','#a43b49','#334369','#803ba1','#b14620','#ac287f','#497821','#ba2459','#097e86','#c67213','#417502','#ad367c','#2364bd','#a8750a','#b33824'];
 let iceState=null;
 const rail=document.getElementById('power-rail');
@@ -434,7 +434,7 @@ function vote(opt) {
 let horizontalPad = false, pongOut = false, previousLives = 3;
 function canMove() {
   if (currentPhase === PHASE.PONG && pongOut) return false;
-  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE, PHASE.CROWN, PHASE.LAVA, PHASE.ROCKET, PHASE.STACK].includes(currentPhase)
+  return myId >= 0 && !joinPending && !startingIn && ([PHASE.PONG, PHASE.COINS, PHASE.BOMB, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE, PHASE.CROWN, PHASE.LAVA, PHASE.ROCKET, PHASE.SHOP, PHASE.RESCUE, PHASE.ALIEN, PHASE.STACK].includes(currentPhase)
     || (currentPhase === PHASE.SUMO && fighter?.lives && !fighter.out)
     || (currentPhase === PHASE.FLOOR && floorAlive));
 }
@@ -569,6 +569,13 @@ evade.addEventListener('pointerdown',e=>{
   }
 });
 const stopJoystick = (function setupJoystick() {
+  // This panel uses pointer events exclusively. Suppress native tap zoom
+  // without swallowing either thumb's pointer events or clicks in the lobby.
+  const controls = document.getElementById('panel-joystick');
+  const blockGesture = e => { if (e.cancelable) e.preventDefault(); };
+  for (const event of ['touchstart','touchend','gesturestart','gesturechange','dblclick']) {
+    controls.addEventListener(event,blockGesture,{capture:true,passive:false});
+  }
   const sticks=document.querySelectorAll('#panel-joystick .stick');
   let outer=sticks[0], knob=outer.firstElementChild;
   const dirEl = document.getElementById('joy-dir');
@@ -585,7 +592,7 @@ const stopJoystick = (function setupJoystick() {
     const rad=point.width/2;
     let dx=(point.x-.5)*point.width, dy=(point.y-.5)*point.width;
     if (currentPhase===PHASE.RUN) dx=0;
-    if (currentPhase===PHASE.LAVA || currentPhase===PHASE.ROCKET) dy=0;
+    if (currentPhase===PHASE.LAVA || currentPhase===PHASE.ROCKET || currentPhase===PHASE.RESCUE) dy=0;
     const dist = Math.hypot(dx, dy);
     if (dist > rad) { dx *= rad / dist; dy *= rad / dist; }
     return { dx, dy, rad };
@@ -608,7 +615,7 @@ const stopJoystick = (function setupJoystick() {
       dirEl.textContent  = '●';
       dirEl.style.transform = '';
     } else {
-      const scale = Math.min(1,(mag - DEAD) / ([PHASE.BLASTER, PHASE.SUMO, PHASE.RUN, PHASE.LAVA, PHASE.ROCKET, PHASE.CROWN].includes(currentPhase) ? .55 : 1 - DEAD));
+      const scale = Math.min(1,(mag - DEAD) / ([PHASE.BLASTER, PHASE.SUMO, PHASE.RUN, PHASE.LAVA, PHASE.ROCKET, PHASE.SHOP, PHASE.RESCUE, PHASE.ALIEN, PHASE.CROWN].includes(currentPhase) ? .55 : 1 - DEAD));
       curX = (nx / mag) * scale;
       curY = (ny / mag) * scale;
       const angle = Math.atan2(ny, nx) * 180 / Math.PI;
@@ -625,7 +632,7 @@ const stopJoystick = (function setupJoystick() {
     dirEl.textContent = '●';
   }
 
-  const continuous = () => currentPhase===PHASE.ROCKET || currentPhase===PHASE.CROWN || currentPhase===PHASE.LAVA || currentPhase === PHASE.RUN || currentPhase === PHASE.TOWER || currentPhase === PHASE.SUMO || currentPhase === PHASE.RUSH || currentPhase === PHASE.BLASTER;
+  const continuous = () => currentPhase===PHASE.ALIEN || currentPhase===PHASE.RESCUE || currentPhase===PHASE.SHOP || currentPhase===PHASE.ROCKET || currentPhase===PHASE.CROWN || currentPhase===PHASE.LAVA || currentPhase === PHASE.RUN || currentPhase === PHASE.TOWER || currentPhase === PHASE.SUMO || currentPhase === PHASE.RUSH || currentPhase === PHASE.BLASTER;
   function sendJoystick() {
     if (active && (continuous() || Math.hypot(curX, curY) > 0.05))
       sendAction(`x=${curX.toFixed(3)},y=${curY.toFixed(3)}`);
@@ -670,14 +677,16 @@ const stopJoystick = (function setupJoystick() {
     if (engine===null) return;
     clearInterval(fuelTimer);
     engine=null;
-    if (currentPhase===PHASE.ROCKET) sendAction('jet=0');
+    if (currentPhase===PHASE.ALIEN) sendAction('beam=0');
+    else if (currentPhase===PHASE.ROCKET || currentPhase===PHASE.RESCUE) sendAction('jet=0');
   }
   function ignite(ev) {
     if (engine!==null) return;
     engine=ev.pointerId;
     dash.setPointerCapture(engine);
-    sendAction('jet=1');
-    fuelTimer=setInterval(()=>sendAction('jet=1'),100);
+    const command=currentPhase===PHASE.ALIEN?'beam=1':'jet=1';
+    sendAction(command);
+    fuelTimer=setInterval(()=>sendAction(command),100);
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])
     dash.addEventListener(event,e=>{if(e.pointerId===engine) stopJet()});
@@ -685,6 +694,18 @@ const stopJoystick = (function setupJoystick() {
   dash.addEventListener('pointerdown', ev => {
     ev.preventDefault();
     if (currentPhase===PHASE.ROCKET) {
+      if (canMove() && !dash.disabled) { ignite(ev); vibrate(12); }
+      return;
+    }
+    if (currentPhase===PHASE.SHOP) {
+      if (canMove() && !dash.disabled) { sendAction('buy'); vibrate(12); }
+      return;
+    }
+    if (currentPhase===PHASE.RESCUE) {
+      if (canMove() && !dash.disabled) { ignite(ev); vibrate(12); }
+      return;
+    }
+    if (currentPhase===PHASE.ALIEN) {
       if (canMove() && !dash.disabled) { ignite(ev); vibrate(12); }
       return;
     }
@@ -1052,10 +1073,10 @@ function updateUI(state) {
     cockpit.hidden=phase!==PHASE.RACE;
     trailPanel.hidden=phase!==PHASE.TRAILS;
     rider=null;
-    document.getElementById('score-icon').textContent = phase===PHASE.ROCKET ? '🚀' : phase===PHASE.STACK ? '🏙️' : phase===PHASE.CROWN ? '👑' : phase===PHASE.LAVA ? '🌋' : phase === PHASE.ICE ? '❄️' : phase === PHASE.PIXEL ? '💠' : phase === PHASE.RUN ? '🏁' : phase === PHASE.TOWER ? '🧱' : phase === PHASE.RUSH ? '🎨' : '🪙';
+    document.getElementById('score-icon').textContent = phase===PHASE.ROCKET ? '🚀' : phase===PHASE.SHOP ? '🛒' : phase===PHASE.RESCUE ? '🛸' : phase===PHASE.ALIEN ? '👽' : phase===PHASE.STACK ? '🏙️' : phase===PHASE.CROWN ? '👑' : phase===PHASE.LAVA ? '🌋' : phase === PHASE.ICE ? '❄️' : phase === PHASE.PIXEL ? '💠' : phase === PHASE.RUN ? '🏁' : phase === PHASE.TOWER ? '🧱' : phase === PHASE.RUSH ? '🎨' : '🪙';
     document.getElementById('score-icon').hidden = phase === PHASE.SUMO || phase === PHASE.BLASTER;
     document.getElementById('panel-joystick').classList.toggle('battle',phase===PHASE.BLASTER);
-    document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN || phase === PHASE.ICE || phase===PHASE.CROWN || phase===PHASE.LAVA || phase===PHASE.ROCKET || phase===PHASE.STACK);
+    document.getElementById('panel-joystick').classList.toggle('sumo', phase === PHASE.SUMO || phase === PHASE.BLASTER || phase === PHASE.TOWER || phase === PHASE.RUN || phase === PHASE.ICE || phase===PHASE.CROWN || phase===PHASE.LAVA || phase===PHASE.ROCKET || phase===PHASE.SHOP || phase===PHASE.RESCUE || phase===PHASE.ALIEN || phase===PHASE.STACK);
     gameScreen.classList.remove('royal','super-jump','speed-up');
     lastOwner=-1;
     rail.hidden=phase!==PHASE.ICE;
@@ -1069,6 +1090,28 @@ function updateUI(state) {
     dash.disabled=!!startingIn;
     dash.disabled ||= !!state.rocket.pilots[myId].dead;
     dash.textContent=state.rocket.pilots[myId].dead?wording('OUT','KONIEC'):'NITRO';
+    dash.setAttribute('aria-label',dash.textContent);
+    document.getElementById('disp-score').textContent=practicing?'—':me.score;
+  }
+  if (phase===PHASE.SHOP && me) {
+    dash.disabled=!!startingIn;
+    const buyer=state.shop.buyers[myId];
+    dash.disabled ||= buyer.carry>=0 || buyer.near<0;
+    dash.textContent=buyer.carry>=0 ? ['↖','↗','↙','↘'][buyer.corner] : buyer.cool && buyer.near<0 ? (buyer.hit>0?'+3':'−2') : wording('GRAB','WEŹ');
+    dash.setAttribute('aria-label',dash.textContent);
+    document.getElementById('disp-score').textContent=practicing?'—':me.score;
+  }
+  if (phase===PHASE.RESCUE && me) {
+    dash.disabled=!!startingIn;
+    const held=state.rescue.ships[myId].hold;
+    dash.textContent=held===60?'✓':held?Math.floor(held*100/60)+'%':wording('THRUST','CIĄG');
+    dash.setAttribute('aria-label',dash.textContent);
+    document.getElementById('disp-score').textContent=practicing?'—':me.score;
+  }
+  if (phase===PHASE.ALIEN && me) {
+    dash.disabled=!!startingIn;
+    const ship=state.alien.craft[myId];
+    dash.textContent=ship.stun?'✦':ship.progress?ship.progress+'%':wording('BEAM','PROMIEŃ');
     dash.setAttribute('aria-label',dash.textContent);
     document.getElementById('disp-score').textContent=practicing?'—':me.score;
   }
@@ -1246,6 +1289,9 @@ function updateUI(state) {
     wording('Practice · Tap READY to start','Trening · Kliknij GOTOWY, aby zacząć');
   else if (phase === PHASE.PONG) bot.textContent=document.querySelector('.pong-hint').textContent;
   else if (phase===PHASE.ROCKET) bot.textContent=state.time_left+' s · '+wording('Hold NITRO to climb','Przytrzymaj NITRO, aby wzlecieć');
+
+  else if (phase===PHASE.RESCUE) bot.textContent=state.time_left+' s · '+wording('Level manually','Wyprostuj ręcznie')+' · '+Math.round(state.rescue.ships[myId].tilt*180/Math.PI)+'°';
+  else if (phase===PHASE.ALIEN) bot.textContent=state.time_left+' s · '+wording('Hold BEAM over an animal','Trzymaj PROMIEŃ nad zwierzęciem');
   else if (phase===PHASE.STACK) bot.textContent=state.time_left+' s · '+wording('Tap when the block lines up','Dotknij, gdy blok jest nad dachem');
   else if (phase===PHASE.CROWN && chaser) bot.textContent=state.time_left+' s · '+(
     state.crown.owner<0?wording('Grab the crown in the center','Złap koronę na środku'):
@@ -1314,6 +1360,11 @@ function updateUI(state) {
     bot.textContent=tip.textContent;
     bot.classList.toggle('danger',tip.classList.contains('danger'));
   } else bot.classList.remove('danger');
+  if (phase===PHASE.SHOP && !startingIn) {
+    const items=[wording('Crystal','Kryształ'),wording('Planet','Planeta'),wording('Battery','Bateria'),'UFO'];
+    const b=state.shop.buyers[myId];
+    bot.textContent=['↖','↗','↙','↘'][b.corner]+' '+items[b.order]+' · '+(b.carry>=0?wording('Carrying ','Niesiesz ')+items[b.carry]:wording('Grab and return','Weź i wróć'));
+  }
   if (phase===PHASE.VOTING) bot.textContent=wording('Tap a game to vote or change your pick','Dotknij gry, aby zagłosować lub zmienić wybór');
   if (phase===PHASE.BOMB && !startingIn && !practicing) bot.textContent=wording('Move close to pass the bomb','Podejdź do rywala, aby przekazać bombę');
   if (phase===PHASE.ENDED && !countdown.hidden) bot.textContent += ' · '+countdown.textContent;
@@ -1357,7 +1408,7 @@ function showPanel(phase) {
 
   if      (phase === PHASE.LOBBY)  pLobby.style.display = 'flex';
   else if (phase === PHASE.VOTING) pVote.style.display  = 'flex';
-  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.BLASTER, PHASE.TOWER, PHASE.RUN, PHASE.ICE, PHASE.CROWN, PHASE.LAVA, PHASE.ROCKET, PHASE.STACK].includes(phase)) pJoy.style.display = 'flex';
+  else if ([PHASE.COINS, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.BLASTER, PHASE.TOWER, PHASE.RUN, PHASE.ICE, PHASE.CROWN, PHASE.LAVA, PHASE.ROCKET, PHASE.SHOP, PHASE.RESCUE, PHASE.ALIEN, PHASE.STACK].includes(phase)) pJoy.style.display = 'flex';
   else if (phase === PHASE.PONG)   pDpad.style.display  = 'flex';
   else if ([PHASE.ENDED, PHASE.PODIUM, PHASE.PAUSED].includes(phase)) pResults.style.display = 'flex';
 }

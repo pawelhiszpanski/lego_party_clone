@@ -189,18 +189,21 @@ func run():
 	key(KEY_ESCAPE)
 	await process_frame
 	key(KEY_SPACE)
-	for mode in [17,16,14,15]:
-		var title = "rocket-rush" if mode==17 else "crown-chase" if mode==14 else ("lava-climb" if mode==15 else "sky-stack")
+	for mode in [20,19,18,17,16,14,15]:
+		var title = ["crown-chase","lava-climb","sky-stack","rocket-rush","shopping-chaos","lunar-rescue","alien-abduction"][mode-14]
 		demo.state.choices = [mode,9,7,3]
 		key(KEY_A)
 		key(KEY_SPACE)
-		await check_preview(game.rocket if mode==17 else game.chase if mode==14 else (game.climb if mode==15 else game.skyline),title)
+		await check_preview([game.chase,game.climb,game.skyline,game.rocket,game.shop,game.rescue,game.alien][mode-14],title)
 		await create_timer(1.7).timeout
 		demo.elapsed = 10.
 		await create_timer(1.3).timeout
 		await snap(title)
 		demo.elapsed = 65.
 		await snap(title+"-results")
+		if mode in [19,20] and not demo.state.players.any(func(p): return p.score>0):
+			push_error("No score in "+title)
+			failed = true
 		if demo.state.phase!=4 or demo.state.result.winners.is_empty():
 			push_error("Missing result "+title)
 			failed = true

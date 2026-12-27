@@ -35,6 +35,10 @@ void fragment(){
 		lava = vec3(1.,.33,.012)*heat*heat;
 	}else if(mode==14){
 		col = mix(vec3(.18,.04,.48),vec3(1.,.72,.05),smoothstep(.59,.62,bands));
+	}else if(mode==18){
+		float stripe = step(.5,fract(UV.x*12.));
+		col = mix(vec3(.44,.015,.23),vec3(1.,.23,.54),bands);
+		col = mix(col,mix(vec3(.98,.68,.38),vec3(.98,.88,1.),stripe),1.-smoothstep(.15,.21,abs(p.y)));
 	}else if(mode==16){
 		col = mix(vec3(.03,.16,.37),vec3(.13,.96,.78),step(.5,fract(p.y*6.)));
 	}else if(mode==15){

@@ -253,6 +253,61 @@ func arena_hud():
 		card(60,836,1480,51)
 		text(tip,800,863,26,ICE,1480)
 		return
+	if state.last_game==18:
+		header("SHOPPING CHAOS",str(state.time_left)+" s")
+		var data = state.shop
+		var names = ["KRYSZTAŁ","PLANETA","BATERIA","UFO"]
+		var colors = ["51eeff","ffb833","78ff84","ff75db"]
+		for p in state.players:
+			var buyer = data.buyers[int(p.id)]
+			var c = int(buyer.corner)
+			var x = 132 if c%2==0 else 1468
+			var y = 154 if c<2 else 550
+			card(x-115,y,230,212,player_color(p))
+			text(p.name,x,y+34,28,player_color(p),208)
+			text(str(p.score),x,y+79,37,Color.WHITE)
+			text(tr("ZAMÓWIENIE"),x,y+128,18,MUTED)
+			text(tr(names[int(buyer.order)]),x,y+170,26,Color(colors[int(buyer.order)]),205,true)
+			if buyer.cool: text("+3" if buyer.hit>0 else "−2",x,y+240,28,Color("79ff92") if buyer.hit>0 else Color("ff6175"),82)
+		var tip = tr(Map.RULES[18])
+		if state.phase==4: tip = tr("Wygrywa   •   ")+", ".join(state.result.winners)
+		card(60,836,1480,51)
+		text(tip,800,863,26,ICE,1480)
+		return
+	if state.last_game==19:
+		header("LUNAR RESCUE",str(state.time_left)+" s")
+		for i in state.players.size():
+			var p = state.players[i]
+			var x = 800+(i-(state.players.size()-1)*.5)*336
+			card(x-151,738,302,78,player_color(p))
+			text(p.name,x-35,778,26,player_color(p),194)
+			text(str(p.score),x+103,778,35,Color.WHITE,80,true)
+			var progress = state.rescue.ships[int(p.id)].hold
+			if progress: draw_rect(Rect2(x-134,800,268*progress/60.,6),player_color(p))
+		var tip = tr(Map.RULES[19])
+		if state.phase==4: tip = tr("Wygrywa   •   ")+", ".join(state.result.winners)
+		card(60,836,1480,51)
+		text(tip,800,863,26,ICE,1480)
+		return
+	if state.last_game==20:
+		header("ALIEN ABDUCTION",str(state.time_left)+" s")
+		for i in state.players.size():
+			var p = state.players[i]
+			var x = 119 if i%2==0 else 1481
+			var y = 206+int(i/2)*300
+			var ufo = state.alien.craft[int(p.id)]
+			card(x-105,y,210,165,player_color(p))
+			text(p.name,x,y+34,28,player_color(p),190)
+			text(str(p.score),x,y+88,42,Color.WHITE,180,true)
+			text("+"+str(ufo.bonus) if ufo.flash else ("✦" if ufo.stun else ""),x,y+132,28,GOLD)
+			if ufo.progress: draw_rect(Rect2(x-88,y+143,1.76*ufo.progress,6),player_color(p))
+		card(335,774,930,53)
+		text(tr("Kura  +1     Owca  +2     Krowa  +3     Złota krowa  +7"),800,798,27,GOLD)
+		var tip = tr(Map.RULES[20])
+		if state.phase==4: tip = tr("Wygrywa   •   ")+", ".join(state.result.winners)
+		card(60,836,1480,51)
+		text(tip,800,863,26,ICE,1480)
+		return
 	if state.last_game==16:
 		header("SKY STACK",str(state.time_left)+" s")
 		for i in state.players.size():

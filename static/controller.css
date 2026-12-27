@@ -277,6 +277,8 @@ li { display:flex; justify-content:space-between; align-items:center; gap:9px; m
 #power-rail b { position:absolute; left:50%; transform:translateX(-50%); bottom:-30px; color:#affaff; font-size:16px }
 #power-rail.locked i { background:#80ff9d }
 .sumo #dash:active { transform:translateY(4px) }
+/* Let the panel catch the second tap during the jump cooldown. */
+.gamepad #panel-joystick #dash:disabled { pointer-events:none }
 .sumo #dash:disabled {
   opacity:1; border-color:#52638b; box-shadow:none;
   background:radial-gradient(closest-side,#142445 87%,transparent 89%),conic-gradient(#63edff var(--ready),#33456f 0);

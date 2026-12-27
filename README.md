@@ -104,7 +104,7 @@ The launcher passes the selected Python interpreter to Godot for QR code generat
 
 Before every round, tap a planet on your phone. You have **10 seconds** to change your vote. The server randomly breaks ties between the options with the most votes. The camera flies toward the winning planet. A white flash reveals the practice arena. After everyone confirms readiness, the arena expands to full screen for the **3–2–1** countdown.
 
-Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all seventeen games, including the fourteen missing from the ballot.
+Each round offers **three distinct games** in slots A–C. Everyone sees the same choices. Slot D always draws from all twenty games, including the seventeen missing from the ballot.
 
 ![Cosmic Sumo](screenshots/match/sumo.png)
 
@@ -127,7 +127,10 @@ Each round offers **three distinct games** in slots A–C. Everyone sees the sam
 | A–C | [Lava Climb](screenshots/match/lava-climb.png) | Outrun the rising lava on a shared course. |
 | A–C | [Sky Stack](screenshots/match/sky-stack.png) | Time each drop to build the tallest skyscraper. |
 | A–C | [Rocket Rush](screenshots/match/rocket-rush.png) | Fly through moving asteroid belts and dock first. |
-| **D** | Random | Pick from the entire pool of seventeen games. |
+| A–C | [Shopping Chaos](screenshots/match/shopping-chaos.png) | Race for the requested space goods. |
+| A–C | [Lunar Rescue](screenshots/match/lunar-rescue.png) | Land upright to rescue stranded astronauts. |
+| A–C | [Alien Abduction](screenshots/match/alien-abduction.png) | Beam up farm animals and ram rival saucers. |
+| **D** | Random | Pick from the entire pool of twenty games. |
 
 ### Astronaut customization
 
@@ -139,9 +142,27 @@ Grab the crown at the center and keep it for as much of the 60-second round as p
 
 ![Crown Chase](screenshots/match/crown-chase.png)
 
+### Alien Abduction
+
+Move your saucer over an animal and hold **Beam** until the lift completes. Releasing the button, drifting away or colliding with another saucer drops the animal. Chickens earn 1 point, sheep 2 and cows 3. The golden cow appears after 12 seconds and earns 7 points. It returns 14 seconds after capture. The highest score after 60 seconds wins. The demo uses arrow keys and Space.
+
+![Alien Abduction](screenshots/match/alien-abduction.png)
+
+### Lunar Rescue
+
+Steer left or right and hold **Thrust** to climb. The stick controls rotation. Releasing it keeps your angle, so countersteer to level the ship and release thrust to descend. Land on both feet on the flashing white pad and stay upright for one continuous second. Other ships can knock you off. The first successful rescue scores one point and lights the pad in the winner's color before a different pad activates. Most rescues in 60 seconds wins. The demo uses the arrow keys and Space.
+
+![Lunar Rescue](screenshots/match/lunar-rescue.png)
+
+### Shopping Chaos
+
+Your corner shows the product you need. Every six seconds the central market refills with four of each product, one per quadrant. Tap **Grab** next to a product, then return to your corner for automatic delivery. A match earns 3 points and advances your order. A mistake costs 2 points, even below zero, and leaves the order unchanged. The highest total after 48 seconds wins. Use the arrow keys and Space in the demo.
+
+![Shopping Chaos](screenshots/match/shopping-chaos.png)
+
 ### Rocket Rush
 
-Steer left or right and hold NITRO to climb. Release to descend. Reach the shuttle bay at 3,000 before your rivals. The red line follows the leader and eliminates anyone left below it. If nobody docks within 60 seconds, the highest surviving pilot wins. Use the arrow keys and Space in the demo.
+Steer left or right and hold NITRO to climb. Release to descend. Each asteroid belt has three openings. Watch for moving rocks and collisions with other rockets. Reach the shuttle bay at 3,000 before your rivals. The red line follows the leader and eliminates anyone left below it. If nobody docks within 60 seconds, the highest surviving pilot wins. Use the arrow keys and Space in the demo.
 
 ![Rocket Rush](screenshots/match/rocket-rush.png)
 
@@ -315,7 +336,9 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `ACTION:x=0.600,y=-0.800` | Send analog joystick input for Coins, Hot Potato, Falling Floor, Cosmic Sumo, or Color Rush. |
 | `ACTION:U`, `ACTION:D`, `ACTION:L`, `ACTION:R`, `ACTION:paint` | Move one cell or toggle it in Pixel Pulse. |
 | `ACTION:dash` | Dash in Crown Chase. |
-| `ACTION:jet=1`, `ACTION:jet=0` | Refresh thrust while held or release in Rocket Rush. |
+| `ACTION:jet=1`, `ACTION:jet=0` | Refresh thrust while held or release in Rocket Rush and Lunar Rescue. |
+| `ACTION:buy` | Grab the product at the nearest stocked stand. |
+| `ACTION:beam=1`, `ACTION:beam=0` | Refresh or release the tractor beam. |
 | `ACTION:place` | Drop the current floor in Sky Stack. |
 | `ACTION:jump` | Queue a jump in Lava Climb. |
 | `ACTION:lock=<turn>,<ticks>` | Lock aim and power at the displayed Frost Drift sample. |
@@ -352,11 +375,11 @@ The bridge also sends `ROOM:<pin>` to the phone before forwarding `WELCOME` or `
 
 `phase` identifies the current screen or game. The vote codes inside `votes` and the game IDs in `last_game` use a separate numbering scheme.
 
-| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers | Blaster Battle | Light Trails | Tower Trouble | Cosmic Run | Pixel Pulse | Frost Drift | Crown Chase | Lava Climb | Sky Stack | Rocket Rush |
+| Phase ID | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phase | Lobby | Voting | Coins | Pong | Results | Hot Potato | Podium | Waiting for players | Falling Floor | Cosmic Sumo | Color Rush | Cosmic Racers | Blaster Battle | Light Trails | Tower Trouble | Cosmic Run | Pixel Pulse | Frost Drift | Crown Chase | Lava Climb | Sky Stack | Rocket Rush | Shopping Chaos | Lunar Rescue | Alien Abduction |
 
-- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers, 8 Blaster Battle, 9 Light Trails, 10 Tower Trouble, 11 Cosmic Run, 12 Pixel Pulse, 13 Frost Drift, 14 Crown Chase, 15 Lava Climb, 16 Sky Stack, 17 Rocket Rush). Random resolves to a playable game before `last_game` is set.
+- `votes` has one entry per player slot. A–D map to 0–3, and `-1` means no vote. `va` through `vd` are vote totals. `choices` maps slots to game IDs (0 Coins, 1 Pong, 2 Hot Potato, 3 Random, 4 Falling Floor, 5 Cosmic Sumo, 6 Color Rush, 7 Cosmic Racers, 8 Blaster Battle, 9 Light Trails, 10 Tower Trouble, 11 Cosmic Run, 12 Pixel Pulse, 13 Frost Drift, 14 Crown Chase, 15 Lava Climb, 16 Sky Stack, 17 Rocket Rush, 18 Shopping Chaos, 19 Lunar Rescue, 20 Alien Abduction). Random resolves to a playable game before `last_game` is set.
 - `match` holds the host ID, current round, round limit, completed rounds, and standings. Use `match.standings[].points` for match points and `players[].score` for the individual round score.
 - `result.winners` lists the round winners by name. `result.eliminated` names the player holding the bomb when it exploded, or is `null`. `pong.win` identifies the winning side, or `-1` while the outcome is undecided.
 
@@ -408,7 +431,10 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 | Command | Purpose |
 | --- | --- |
 | `make check-practice` | Exercise practice resets and readiness for all games with two to four players. |
-| `make check-rocket` | Fly 500 seeded routes through the server simulation. |
+| `make check-rocket` | Fly three lanes across 500 seeded courses through the server simulation. |
+| `make check-shop` | Check order changes, contested purchases and negative scores. |
+| `make check-alien` | Check interrupted lifts, collisions and golden cow scoring. |
+| `make check-rescue` | Check upright landing, interrupted holds, scoring and target rotation. |
 | `make check-stack` | Check floor placement, direction changes, scoring and the timer. |
 | `make check-climb` | Check crown transfers, movement mechanics, climbing and scoring. |
 | `make check-ice` | Check aim locking, collisions, three slides and scoring. |
@@ -421,7 +447,7 @@ During Coins, each active coin has an `x` and `y` position. During Pong, the `po
 | `make check-rush` | Test captures, contested tiles, bonus duration, bounds, timing and tied winners. |
 | `make check-sumo` | Test random ballots, the full random pool, dash collisions, respawns, ties and the round limit. |
 | `make check-pong` | Test paddle collisions, eliminations, reflecting walls, and 400 simulated polygon rounds on the C server. |
-| `make check-match` | Check language switching, audio cues, voting, all seventeen minigames, results, shared podiums, rematches, and the return to the lobby. |
+| `make check-match` | Check language switching, audio cues, voting, all twenty minigames, results, shared podiums, rematches, and the return to the lobby. |
 | `make benchmark-3d` | Run the lobby demo without the normal 60 FPS cap and print frame rate samples to the terminal. |
 
 Both commands write screenshots to `captures/` and overwrite earlier files with the same names. The first benchmark sample includes startup. Later samples include the time taken to save the preceding screenshot.

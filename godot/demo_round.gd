@@ -74,6 +74,15 @@ func load_mode(chosen):
 	if chosen==17:
 		action_demo = preload("res://rocket_demo.gd").new()
 		action_demo.start(state)
+	if chosen==18:
+		action_demo = preload("res://shop_demo.gd").new()
+		action_demo.start(state)
+	if chosen==19:
+		action_demo = preload("res://rescue_demo.gd").new()
+		action_demo.start(state)
+	if chosen==20:
+		action_demo = preload("res://alien_demo.gd").new()
+		action_demo.start(state)
 	if chosen==16:
 		action_demo = preload("res://stack_demo.gd").new()
 		action_demo.start(state)
@@ -151,7 +160,7 @@ func step(dt,selected):
 			if u>0: move_bomb(dt,selected)
 			if u>=fuse_seconds and not state.practice: finish_bomb()
 			return
-		if state.phase in [18,19,20,21]:
+		if state.phase in [18,19,20,21,22,23,24]:
 			if u>0 and action_demo.advance(state,u,selected): finish_by_score()
 			return
 		if state.phase==17:

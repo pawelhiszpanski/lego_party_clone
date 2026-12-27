@@ -115,7 +115,7 @@ async function startWatching() {
       const {match, players} = state;
       phase.textContent = localize(BN_TXT[state.phase]);
       summary.textContent = state.practice ? localize('PRACTICE')+' · '+players.filter(p=>p.ready).length+'/'+players.length : spectatorSummary(state);
-      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE, PHASE.CROWN, PHASE.LAVA, PHASE.ROCKET, PHASE.STACK].includes(state.phase);
+      board.hidden = ![PHASE.COINS, PHASE.PONG, PHASE.BOMB, PHASE.FLOOR, PHASE.SUMO, PHASE.RUSH, PHASE.RACE, PHASE.BLASTER, PHASE.TRAILS, PHASE.TOWER, PHASE.RUN, PHASE.PIXEL, PHASE.ICE, PHASE.CROWN, PHASE.LAVA, PHASE.ROCKET, PHASE.SHOP, PHASE.RESCUE, PHASE.ALIEN, PHASE.STACK].includes(state.phase);
       if (!board.hidden) drawSpectatorArena(board, state);
       const rows = state.phase === PHASE.LOBBY || state.practice ? players : match.standings;
       const labels = rows.map(player => player.rank
@@ -155,7 +155,7 @@ function spectatorSummary({phase, match, players, time_left, vote_left, pong, bo
     return wording(`${round} · ${next} in ${result_seconds}s`, `${round} · ${next} za ${result_seconds} s`);
   }
   if (phase === PHASE.CROWN) return [round,...players.map(p=>p.name+' '+(p.score/60).toFixed(1)+' s')].join(' · ');
-  if (phase === PHASE.STACK || phase === PHASE.ROCKET) return [round,...players.map(p=>p.name+' '+p.score)].join(' · ');
+  if (phase === PHASE.ALIEN || phase === PHASE.RESCUE || phase === PHASE.SHOP || phase === PHASE.STACK || phase === PHASE.ROCKET) return [round,...players.map(p=>p.name+' '+p.score)].join(' · ');
   if (phase === PHASE.LAVA) return [round,...players.map(p=>p.name+' '+p.score+'/36')].join(' · ');
   if (phase === PHASE.ICE) return [round,...players.map(p=>p.name+' '+p.score)].join(' · ');
   if (phase === PHASE.PIXEL) return [round,...players.map(p=>p.name+' '+p.score+'/3')].join(' · ');
@@ -223,12 +223,61 @@ function drawSpectatorArena(canvas, state) {
     const king = state.players.find(p=>p.id===state.crown.owner);
     arenaDot(ctx,king?.x??400,king?.y??300,king?32:17,'#ffd353');
   }
+  if (state.phase === PHASE.ALIEN) {
+    ctx.fillStyle='#387c41';
+    ctx.fillRect(0,0,800,600);
+    for(const a of state.alien.animals) if(!a.wait)
+      arenaDot(ctx,a.x,a.y,10+3*a.kind,['#fff','#c8bcac','#212844','#ffc63b'][a.kind]);
+    for(const p of state.players){
+      const s=state.alien.craft[p.id];
+      ctx.strokeStyle=COLOR_CSS[p.color];
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,s.beam?62:35,0,Math.PI*2);
+      ctx.stroke();
+    }
+  }
+  if (state.phase === PHASE.RESCUE) {
+    const {pads,target,winner,ships}=state.rescue;
+    const owner=state.players.find(p=>p.id===winner);
+    pads.forEach((h,k)=>{
+      ctx.fillStyle='#622674';
+      ctx.fillRect(16+k*112,515-h,96,h);
+      ctx.fillStyle=k===target?(owner?COLOR_CSS[owner.color]:'#fff'):'#d955ab';
+      ctx.fillRect(16+k*112,515-h,96,12);
+    });
+    for(const p of state.players){
+      const s=ships[p.id];
+      ctx.save();
+      ctx.translate(p.x,515-p.y);
+      ctx.fillStyle='white';
+      ctx.fillRect(-30,-35,s.hold,4);
+      ctx.rotate(s.tilt);
+      ctx.fillStyle=COLOR_CSS[p.color];
+      ctx.beginPath();
+      ctx.moveTo(0,-25);
+      ctx.lineTo(-17,24);
+      ctx.lineTo(17,24);
+      ctx.fill();
+      ctx.restore();
+    }
+    return;
+  }
+  if (state.phase === PHASE.SHOP) {
+    const colors=['#51eeff','#ffb833','#78ff84','#ff75db'];
+    for(const p of state.players) {
+      const b=state.shop.buyers[p.id], x=b.corner%2?715:85, y=b.corner>=2?520:80;
+      arenaDot(ctx,x,y,60,COLOR_CSS[p.color]);
+      arenaDot(ctx,x,y,35,colors[b.order]);
+      if(b.carry>=0) arenaDot(ctx,p.x+29,p.y-25,13,colors[b.carry]);
+    }
+    state.shop.stock.forEach((v,k)=>arenaDot(ctx,235+110*(k%4),150+100*Math.floor(k/4),36,colors[v]??'#222449'));
+  }
   if (state.phase === PHASE.ROCKET) {
     const {floor,gaps,pilots}=state.rocket, base=530+floor;
     ctx.fillStyle='#ff4466';
     ctx.fillRect(0,530,800,4);
     gaps.forEach((x,k)=>{
-      for(const side of [-1,1]) for(let j=0;j<10;j++) arenaDot(ctx,x+side*(126+j*68),base-200*(k+1),38,'#776399');
+      for(const side of [-1,1]) for(let j=0;j<4;j++) arenaDot(ctx,j<2?x+side*(106+j*52):400+side*(400-(j-2)*44),base-200*(k+1),38,'#776399');
     });
     ctx.fillStyle='#56ffbd';
     ctx.fillRect(333,base-3010,134,10);
