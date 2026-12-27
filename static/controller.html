@@ -985,7 +985,7 @@ for (const [button,action] of [[fireButton,'grab'],[evade,'dash']]) {
   button.addEventListener('pointerdown',e=>{
     if(currentPhase!==PHASE.TOWER || button.disabled || !canMove()) return;
     e.preventDefault();
-    sendAction(action);
+    sendAction(button===fireButton && button.dataset.armed==='1'?'fire':action);
     vibrate(18);
   });
 }
@@ -1177,10 +1177,12 @@ function updateUI(state) {
     const near=(obj,d)=>Math.hypot(me.x-obj.x,me.y-obj.y)<=d;
     const grab=state.tower.bricks.some(k=>k.kind && near(k,56));
     const steal=state.tower.builders.some((b,i)=>i!==myId && b.stack && !b.lock && near(b,69));
-    fireButton.disabled=!!(startingIn || builder.stun || builder.carry);
-    fireButton.textContent=builder.carry ? wording('HOME','WRÓĆ') :
+    const armed=builder.carry===6;
+    fireButton.dataset.armed=armed?'1':'0';
+    fireButton.disabled=!!(startingIn || builder.stun || (armed ? builder.aim<0 || builder.flight : builder.carry));
+    fireButton.textContent=armed ? wording('FIRE','STRZEL') : builder.carry ? wording('HOME','WRÓĆ') :
       steal && !grab ? wording('STEAL','KRADNIJ') : wording('GRAB','PODNIEŚ');
-    fireButton.classList.toggle('locked',!fireButton.disabled && (grab || steal));
+    fireButton.classList.toggle('locked',!fireButton.disabled && (armed || grab || steal));
     evade.disabled=!!(startingIn || builder.stun || builder.cooldown);
     evade.textContent=builder.cooldown ? (Math.ceil(builder.cooldown/6)/10).toFixed(1)+' s' : wording('DASH','SZARŻA');
   }
@@ -1308,7 +1310,7 @@ function updateUI(state) {
     sprinter.stun ? wording('Hit!','Trafienie!') : sprinter.boost ? 'TURBO!' :
     wording('Auto-run · Steer ↑ ↓ and jump','Bieg automatyczny · Steruj ↑ ↓ i skacz'));
   else if (phase===PHASE.TOWER && builder) bot.textContent = state.time_left+' s · '+(
-    builder.stun ? wording('Stunned','Ogłuszenie') : builder.carry ? wording('Return to your base','Wróć do swojej bazy') :
+    builder.stun ? wording('Stunned','Ogłuszenie') : builder.carry===6 ? wording('Aim at a tower','Wskaż wieżę joystickiem') : builder.carry ? wording('Return to your base','Wróć do swojej bazy') :
     wording('Grab blocks or steal from towers','Zbieraj klocki lub kradnij z wież'));
   else if (phase===PHASE.TRAILS && rider) bot.textContent = rider.alive ?
     wording('Tap once to turn 90° relative to your bike','Dotknij, by skręcić o 90° względem motocykla') :

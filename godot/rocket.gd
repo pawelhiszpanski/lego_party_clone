@@ -6,7 +6,6 @@ var lens = Camera3D.new()
 var rocks = []
 var ships = []
 var shuttle
-var danger
 var frost = paint("86faff",true)
 var sun = paint("ffae32",true)
 
@@ -22,7 +21,6 @@ func build(texture,environment):
 	shape(self,Vector3(0,0,-12),Vector3(26,15,1),sky,"plane")
 	for side in [-1,1]:
 		box(self,Vector3(side*10.88,0,1),Vector3(.055,14,.05),frost)
-	danger = box(self,Vector3(0,-4.95,1),Vector3(21.8,.065,.05),paint("ff3050",true))
 	for i in 4:
 		var row = []
 		for j in 8:
@@ -46,7 +44,14 @@ func build(texture,environment):
 		for side in [-1,1]:
 			shape(plume,Vector3(side*.32,-.37,0),Vector3(.21,1,.22),frost)
 			shape(plume,Vector3(side*.32,-.17,.09),Vector3(.15,.55,.16),sun)
-		ships.append({"root":ship,"pilot":pilot,"plume":plume})
+		var marker = Label3D.new()
+		add_child(marker)
+		marker.text = "▼"
+		marker.font_size = 82
+		marker.pixel_size = .012
+		marker.outline_size = 22
+		marker.no_depth_test = true
+		ships.append({"marker":marker,"root":ship,"pilot":pilot,"plume":plume})
 	shuttle = mount(self,Vector3.ZERO)
 	shape(shuttle,Vector3.UP*.85,Vector3(6,1.58,1.68),"eefaff")
 	shape(shuttle,Vector3(-1.75,1.04,.49),Vector3(1.39,.81,.82),"1a356c")
@@ -77,14 +82,26 @@ func play(state,dt,t):
 	for k in range(slot,4):
 		for stone in rocks[k]: stone.visible = false
 	shuttle.position.y = (3000-center)*UNIT
-	for ship in ships: ship.root.visible = false
+	for ship in ships:
+		ship.root.visible = false
+		ship.marker.visible = false
+	var markers = []
 	for p in state.players:
 		var s = data.pilots[int(p.id)]
 		var ship = ships[int(p.id)]
-		ship.root.visible = not s.dead
+		ship.root.visible = p.y>=data.floor
 		ship.root.position = Vector3((p.x-400)*UNIT,(p.y-center)*UNIT,1.4)
 		ship.root.rotation.z = -.1*s.vx+.04*s.bump*sin(t*65)
 		ship.pilot.customize(p)
+		ship.marker.visible = not ship.root.visible
+		ship.marker.modulate = ship.pilot.tint
+		if ship.marker.visible:
+			var spot = Vector3(ship.root.position.x,-4.76+.08*sin(t*6),2)
+			for row in 3:
+				if not markers.any(func(other): return other.distance_to(spot)<.75): break
+				spot.y += .8
+			markers.append(spot)
+			ship.marker.position = spot
 		ship.pilot.blink_eyes(t)
 		ship.plume.visible = bool(s.jet)
 		ship.plume.scale.y = 1+.21*sin(t*48+p.id)

@@ -22,6 +22,7 @@ func start(state):
 		var p = state.players[i]
 		var car = {"u":-.18-.45*int(i/2),"lane":21. if i%2 else -21.,"speed":0.,"slide":0.,"steer":0.,"drift":false,"rank":i+1,"boost":0,"bump":0,"charge":0,"pad":-1,
 			"item":0,"gate":-1,"shield":0,"spin":0,"slip":0,"immune":0,"flash":0,"aim":-1,"use_at":0}
+		car.angle = angle(car.u)
 		state.race.cars[p.id] = car
 		locate(p,car)
 
@@ -29,7 +30,6 @@ func locate(p,c):
 	var pos = at(c.u,c.lane)
 	p.x = pos.x
 	p.y = pos.y
-	c.angle = angle(c.u)+c.slide*.13+c.steer*(.43 if c.drift else .12)
 	c.lap = clampi(1+floori(c.u/N),1,3)
 
 enum { EMPTY, ROCKET, MINE, OIL, SHIELD, NITRO }
@@ -103,7 +103,7 @@ func drive(c,id):
 	var u = c.u
 	var span = maxf(35,point(u-.06).distance_to(point(u+.06))/.12)
 	var bend = clampf(angle_difference(angle(u-.06),angle(u+.06))/(.12*span),-.019,.019)
-	var steer = clampf(bend*50.-(c.lane-18*sin(u*1.6+id*2.))*.045,-1,1)
+	var steer = clampf(angle_difference(c.angle,angle(u+.16))*3.-c.lane*.065,-1,1)
 	var drift = absf(bend)>.006 and id%2==0
 	if human==id:
 		steer = Input.get_axis("ui_left","ui_right")
@@ -115,7 +115,7 @@ func drive(c,id):
 	c.drift = drift
 	c.bump = maxi(0,c.bump-1)
 	c.boost = maxi(0,c.boost-1)
-	c.steer = lerpf(c.steer,steer,.24)
+	c.steer = steer
 	if not drift:
 		if c.charge>=15: c.boost = maxi(45,c.boost)
 		c.charge = 0
@@ -125,17 +125,23 @@ func drive(c,id):
 	if c.spin: goal = .64
 	if c.slip: goal = 2.2
 	c.speed = lerpf(c.speed,goal,.105 if c.speed>goal else .045)
-	c.slide = lerpf(c.slide,c.steer*(2.45 if drift else 1.87)-bend*c.speed*c.speed*11,.085 if drift else .19)
+	c.angle += steer*(.069 if drift else .048)
+	c.slide *= .81
 	if c.slip: c.slide += .49*sin(c.slip*.22)
-	c.lane += c.slide
-	if absf(c.lane)>35:
-		c.lane = signf(c.lane)*35
-		c.slide *= -.4
-		if not c.bump:
-			c.speed *= .58
-			c.bump = 17
-			c.charge = 0
-	c.u += c.speed/(span*maxf(.66,1.-bend*c.lane))
+	var dest = at(u,c.lane+c.slide)+Vector2.from_angle(c.angle)*c.speed
+	var v = u
+	for step in 4:
+		v += (dest-point(v)).dot(Vector2.from_angle(angle(v)))/(span*maxf(.4,1.-bend*c.lane))
+	v = clampf(v,maxf(-1,u-.18),u+.18)
+	var lane = (dest-point(v)).dot(Vector2.from_angle(angle(v)+PI/2))
+	if absf(lane)>35:
+		c.slide = 0.
+		c.speed = 0.
+		c.bump = 10
+		c.charge = 0
+	else:
+		c.lane = lane
+		c.u = v
 	var section = floori(c.u)
 	var seg = section%N
 	if section!=c.pad and seg in [1,7,13] and c.u-section<.24 and absf(c.lane-(18 if seg==7 else -18))<15:

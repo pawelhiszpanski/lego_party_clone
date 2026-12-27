@@ -53,6 +53,10 @@ static void check_items(void) {
 
 int main(void) {
     check_items();
+    float initial=cars[0].angle;
+    for(int t=0;t<500;t++) drive(&cars[0]);
+    assert(cars[0].angle==initial && cars[0].progress<4);
+    race_init();
     for (int n=2;n<=4;n++) {
         for (int i=0;i<4;i++) players[i]=(Player){.active=i<n};
         reset_round();
@@ -73,7 +77,7 @@ int main(void) {
             float u=cars[0].progress;
             float bend=remainderf(road_angle(u+.08f)-road_angle(u-.08f),6.2831853f);
             char msg[100];
-            snprintf(msg,sizeof msg,"steer=%.3f,drift=%d",bend*4-cars[0].offset*.03f,fabsf(bend)>.1f);
+            snprintf(msg,sizeof msg,"steer=%.3f,drift=%d",remainderf(road_angle(u+.16f)-cars[0].angle,6.2831853f)*3-cars[0].offset*.065f,fabsf(bend)>.1f);
             race_input(0,msg);
             race_tick();
             for (int i=0;i<n;i++) {

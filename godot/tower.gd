@@ -1,6 +1,19 @@
 extends "res://arena3d.gd"
 
+var rockets = []
+var arrows = []
 var palette = []
+
+func missile():
+	var node = mount(self,Vector3.ZERO)
+	shape(node,Vector3.ZERO,Vector3(.4,.99,.4),"f9faff")
+	shape(node,Vector3.UP*.37,Vector3(.37,.45,.37),"ff294b")
+	for side in [-1,1]:
+		box(node,Vector3(side*.2,-.28,0),Vector3(.13,.33,.2),"ff294b")
+	disc(node,-.43,.34,.14,gold)
+	halo(node,-.55,.29,.035,gold)
+	rockets.append(node)
+	return node
 var supply = []
 var bases = []
 var loads = []
@@ -27,11 +40,20 @@ func build(texture,environment):
 	super.build(texture,environment)
 	position.x = 1300
 	palette = [steel,paint("ff395e"),paint("219cff"),paint("11e697"),paint("ad55ff"),paint("ffcb27",true)]
-	for i in 12:
+	for i in 13:
+		missile()
 		var node = brick(self)
 		supply.append(node)
 	for i in 4:
 		var actor = crew[i]
+		missile()
+		missile()
+		var arrow = mount(self,Vector3.ZERO)
+		box(arrow,Vector3(0,0,.98),Vector3(.13,.08,.88),gold)
+		for side in [-1,1]:
+			box(arrow,Vector3(.17*side,0,1.35),Vector3(.13,.1,.56),gold).rotation.y = -side*.74
+		halo(arrow,.0,.22,.04,actor.ring_color)
+		arrows.append(arrow)
 		actor.show_rewards = false
 		var base = mount(self,Vector3.ZERO)
 		disc(base,.014,2.77,.035,"101734")
@@ -52,10 +74,19 @@ func build(texture,environment):
 
 func play(state,dt,t):
 	super.play(state,dt,t)
+	for rocket in rockets: rocket.visible = false
+	for arrow in arrows: arrow.visible = false
 	var height = 0
 	for k in supply.size():
 		var item = state.tower.bricks[k]
 		var node = supply[k]
+		if item.kind==6:
+			node.visible = false
+			var pickup = rockets[k]
+			pickup.visible = true
+			pickup.position = place(item)+Vector3.UP*(.83+.13*sin(t*5))
+			pickup.rotation.y = t*3
+			continue
 		node.visible = item.kind>0
 		if node.visible:
 			set_kind(node,item.kind)
@@ -91,8 +122,27 @@ func play(state,dt,t):
 			layer.scale = Vector3(1.,h*.78,1.)
 			y += h*.21
 		height = maxi(height,int(p.score))
-		loads[i].visible = b.carry>0
-		if b.carry: set_kind(loads[i],b.carry)
+		loads[i].visible = b.carry>0 and b.carry!=6
+		if loads[i].visible: set_kind(loads[i],b.carry)
+		if b.carry==6:
+			var held = rockets[13+i*2]
+			held.visible = true
+			held.position = place(p)+Vector3.UP*1.6
+			if b.aim>=0:
+				var arrow = arrows[i]
+				var delta_pos = place(state.tower.builders[int(b.aim)])-place(p)
+				arrow.visible = true
+				arrow.position = place(p)+Vector3.UP*.48
+				arrow.rotation.y = atan2(delta_pos.x,delta_pos.z)
+		if b.get("flight",0)>0:
+			var shot = rockets[14+i*2]
+			var end = place(state.tower.builders[int(b.victim)])
+			var start = place(b.launch)
+			var u = 1.-b.flight/30.
+			shot.visible = true
+			shot.position = start.lerp(end,u)+Vector3.UP*(1.4+2.*sin(PI*u))
+			shot.rotation.y = atan2(end.x-start.x,end.z-start.z)
+			shot.rotation.x = PI*.5-.6*cos(PI*u)
 		actor.badge.position.y = 1.99 if b.carry else 1.54
 		actor.body.rotation.z = -1.32 if b.stun else (.32 if b.dash else 0.)
 		actor.suit.albedo_color = Color.WHITE if b.stun and int(t*12)%2 else actor.tint

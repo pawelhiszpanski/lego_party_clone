@@ -24,7 +24,18 @@ int main(void) {
         }
         if(a->y!=DOCK) fprintf(stderr,"seed %d x %.1f y %.1f ticks %d\\n",seed,a->x,a->y,flight_time);
         assert(result.count==1 && result.winners[0]==0 && a->y==DOCK && fabsf(a->x-400)<=67);
-        assert(pilots[1].dead);
+        assert(!pilots[1].dead && players[1].y<floor_line);
     }
-    puts("1500 routes passed");
+    rocket_init();
+    phase=PHASE_ROCKET;
+    result.count=0;
+    players[0].y=350;
+    rocket_tick();
+    assert(players[1].y<floor_line);
+    for(int t=0;t<40;t++) {
+        rocket_input(1,"jet=1");
+        rocket_tick();
+    }
+    assert(players[1].y>=floor_line && players[1].score>0);
+    puts("1500 routes and off-screen recovery passed");
 }

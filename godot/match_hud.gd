@@ -402,6 +402,7 @@ func arena_hud():
 			var b = state.tower.builders[id]
 			text(int(p.score),x,y+97,49,GOLD,182,true)
 			var status = tr("WRACAJ") if b.carry else ("DASH" if not b.cooldown else "%.1f s"%(b.cooldown/60.))
+			if b.carry==6: status = tr("Rakieta")
 			if b.carry==5: status += " ×3"
 			text(status,x,y+135,19,GOLD if b.carry else ICE,180)
 		elif battle:

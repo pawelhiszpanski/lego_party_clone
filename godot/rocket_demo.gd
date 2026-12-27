@@ -36,7 +36,7 @@ func advance(state,u,selected):
 			var steer = clampf((target-p.x+sin(ticks*.04+p.id*2)*p.id*12)/25.,-1,1) if bot else stick
 			s.jet = ticks>p.id*12 if bot else Input.is_key_pressed(KEY_SPACE) or action
 			s.vx = lerpf(s.vx,steer*5.6,.27)
-			s.vy = clampf(s.vy+(.29 if s.jet else -.19),-2.2,2.45)
+			s.vy = clampf(s.vy+(.29 if s.jet else -.19),-2.2,4.1 if p.y<r.floor else 2.45)
 			p.x = clampf(p.x+s.vx,18,782)
 			p.y = clampf(p.y+s.vy,0,3000)
 			s.bump = maxi(0,s.bump-1)
@@ -87,12 +87,6 @@ func advance(state,u,selected):
 				p.score = 3001
 		action = false
 		r.floor = maxf(r.floor,lead-255)
-		var alive = 0
-		for p in state.players:
-			if p.y<r.floor:
-				r.pilots[p.id].dead = true
-				p.score = 0
-			if not r.pilots[p.id].dead: alive += 1
 		state.time_left = 60-int(ticks/60)
-		if docked or not alive or (ticks>=3600 and not state.practice): return true
+		if docked or (ticks>=3600 and not state.practice): return true
 	return false

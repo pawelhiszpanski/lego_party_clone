@@ -48,14 +48,13 @@ static void collide_pilots(int i,int j) {
 static void rocket_tick(void) {
     flight_time++;
     float lead=0;
-    int alive=0;
     for(int i=0;i<4;i++) if(players[i].active && !pilots[i].dead) {
         Pilot *p=pilots+i;
         Player *a=players+i;
         if(p->bump) p->bump--;
         if(p->input) p->input--; else p->stick=0;
         p->vx+=(p->stick*5.6f-p->vx)*.27f;
-        p->vy=fminf(2.45f,fmaxf(-2.2f,p->vy+(p->jet?.29f:-.19f)));
+        p->vy=fminf(a->y<floor_line?4.1f:2.45f,fmaxf(-2.2f,p->vy+(p->jet?.29f:-.19f)));
         if(p->jet) p->jet--;
         a->x=fminf(782,fmaxf(18,a->x+p->vx));
         a->y=fminf(DOCK,fmaxf(0,a->y+p->vy));
@@ -85,14 +84,8 @@ static void rocket_tick(void) {
             result.winners[result.count++]=i;
     }
     floor_line=fmaxf(floor_line,lead-255);
-    for(int i=0;i<4;i++) if(players[i].active && !pilots[i].dead) {
-        if(players[i].y<floor_line) { pilots[i].dead=1; players[i].score=0; }
-        else alive++;
-    }
-    if(!alive) for(int i=0;i<4;i++)
-        if(players[i].active && players[i].y==lead) result.winners[result.count++]=i;
     if(!practice) time_left=60-flight_time/60;
-    if(result.count || !alive || (!practice && !time_left)) {
+    if(result.count || (!practice && !time_left)) {
         if(!result.count) finish_by_score();
         finish_round();
     }

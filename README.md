@@ -162,7 +162,7 @@ Your corner shows the product you need. Every six seconds the central market ref
 
 ### Rocket Rush
 
-Steer left or right and hold NITRO to climb. Release to descend. Each asteroid belt has three openings. Watch for moving rocks and collisions with other rockets. Reach the shuttle bay at 3,000 before your rivals. The red line follows the leader and eliminates anyone left below it. If nobody docks within 60 seconds, the highest surviving pilot wins. Use the arrow keys and Space in the demo.
+Steer left or right and hold NITRO to climb. Release to descend. Each asteroid belt has three openings. Watch for moving rocks and collisions with other rockets. Reach the shuttle bay at 3,000 before your rivals. A colored triangle tracks your rocket below the camera. Hold NITRO for extra thrust until you return to view. If nobody docks within 60 seconds, the highest pilot wins. Use the arrow keys and Space in the demo.
 
 ![Rocket Rush](screenshots/match/rocket-rush.png)
 
@@ -206,6 +206,8 @@ In the desktop demo, use Up and Down to steer and Space to jump.
 
 Build the tallest tower in 60 seconds. Move with the joystick and tap **Grab** near a block. Return to your base to stack it automatically. Gold blocks add three levels. Other blocks add one.
 
+A rocket appears in the center after 10 seconds and every 15 seconds after that. Grab it, aim at a rival's nonempty tower with the joystick and tap **Fire**. The rocket knocks off up to five blocks after half a second.
+
 Tap **Steal** at an opponent's tower to take the top block. The tower then gets two seconds of protection. **Dash** into a rival to stun them and make them drop their block. In the desktop demo, use the arrow keys, E to grab or steal, and Space to dash.
 
 ![Tower Trouble](screenshots/match/tower-trouble.png)
@@ -234,7 +236,7 @@ In the demo, move with the arrow keys, fire with **Space** and dodge with **Shif
 
 ![Moon Circuit](screenshots/match/moon-circuit.png)
 
-Turn your phone sideways. The kart accelerates automatically and follows the road with steering assistance. Tap or slide on the left pad to steer relative to the kart. The closer you move to the edge of the pad, the harder you steer. Release to center the steering.
+Turn your phone sideways. The kart accelerates automatically but only turns when you steer. Your held item appears above the kart. Tap or slide on the left pad to steer relative to the kart. The closer you move to the edge of the pad, the harder you steer. Release to center the steering.
 
 Hold **DRIFT** with your right thumb while steering into a bend. Release when the ring fills for a short turbo boost. Blue arrows also boost your speed. Contact can push you off line, and scraping the barriers costs speed. The first kart across the line after three laps wins.
 
@@ -343,7 +345,7 @@ TCP messages use UTF-8 text with a trailing newline (`\n`). The browser sends ea
 | `ACTION:jump` | Queue a jump in Lava Climb. |
 | `ACTION:lock=<turn>,<ticks>` | Lock aim and power at the displayed Frost Drift sample. |
 | `ACTION:jump` | Jump in Cosmic Run. The vertical joystick axis controls steering. |
-| `ACTION:grab`, `ACTION:dash` | Pick up or steal a block, or dash in Tower Trouble. |
+| `ACTION:grab`, `ACTION:fire`, `ACTION:dash` | Grab a block or rocket, steal a block, fire at the indicated tower, or dash in Tower Trouble. |
 | `ACTION:left`, `ACTION:right` | Queue a relative turn in Light Trails. |
 | `ACTION:fire`, `ACTION:stop`, `ACTION:dodge` | Refresh held fire every 65 ms, release fire, or dodge in Blaster Battle. Movement uses analog joystick input. |
 | `ACTION:item` | Use the held race item once. |

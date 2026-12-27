@@ -94,7 +94,7 @@ static RoadPoint road(float u) {
     float w[]={-.5f*t*s*s,1-2.5f*t*t+1.5f*t*t*t,.5f*t+2*t*t-1.5f*t*t*t,-.5f*t*t*s};
     RoadPoint p={0};
     for (int i=0;i<4;i++) {
-        RoadPoint a=moon[(k+i-1+SPANS)%SPANS];
+        RoadPoint a=moon[((k+i-1)%SPANS+SPANS)%SPANS];
         p.x+=w[i]*a.x; p.y+=w[i]*a.y;
     }
     return p;
@@ -111,7 +111,7 @@ static void locate_kart(int i) {
     float a=road_angle(c->progress);
     players[i].x=p.x-sinf(a)*c->offset;
     players[i].y=p.y+cosf(a)*c->offset;
-    c->angle=a+c->slide*.13f+c->steer*(c->drift?.43f:.12f);
+
     players[i].score=(int)fmaxf(0,floorf(c->progress/SPANS));
 }
 
@@ -122,6 +122,7 @@ static void race_init(void) {
     int n=0;
     for (int i=0;i<MAX_PLAYERS;i++) if (players[i].active) {
         cars[i]=(Kart){.rank=n+1,.progress=-.18f-.45f*(n/2),.offset=n%2?21:-21,.pad=-1};
+        cars[i].angle=road_angle(cars[i].progress);
         locate_kart(i);
         n++;
     }
@@ -150,7 +151,7 @@ static void drive(Kart *c) {
     if (c->boost) c->boost--;
     if (c->spin || c->slip) c->drift=c->charge=0;
     float control=c->spin?0:(c->slip?c->target*.17f:c->target);
-    c->steer+=(control-c->steer)*.24f;
+    c->steer=control;
     float u=c->progress;
     RoadPoint a=road(u-.06f), b=road(u+.06f);
     float span=fmaxf(35,hypotf(b.x-a.x,b.y-a.y)/.12f);
@@ -166,16 +167,35 @@ static void drive(Kart *c) {
     if (c->spin) goal=.64f;
     if (c->slip) goal=2.2f;
     c->speed+=(goal-c->speed)*(c->speed>goal?.105f:.045f);
-    c->slide+=(c->steer*(c->drift?2.45f:1.87f)-curve*c->speed*c->speed*11-c->slide)*(c->drift?.085f:.19f);
+    // Integrate in world space. Project back onto the local track only for
+    // boundaries and lap timing. A blocked car can still turn in place.
+    c->angle+=control*(c->drift?.069f:.048f);
+    c->slide*=.81f;
     if (c->slip) c->slide+=.49f*sinf(c->slip*.22f);
-    c->offset+=c->slide;
-    if (fabsf(c->offset)>35) {
-        c->offset=copysignf(35,c->offset);
-        c->slide*=-.4f;
-        if (!c->bump) { c->speed*=.58f; c->bump=17; c->charge=0; }
+    float heading=road_angle(u);
+    RoadPoint pos=road(u);
+    pos.x+=cosf(c->angle)*c->speed-sinf(heading)*(c->offset+c->slide);
+    pos.y+=sinf(c->angle)*c->speed+cosf(heading)*(c->offset+c->slide);
+    float v=u;
+    for (int step=0;step<4;step++) {
+        RoadPoint center=road(v);
+        float h=road_angle(v);
+        float along=(pos.x-center.x)*cosf(h)+(pos.y-center.y)*sinf(h);
+        v+=along/(span*fmaxf(.4f,1-curve*c->offset));
     }
-    // Inside lines are shorter. A lap can only be completed in track order.
-    c->progress+=c->speed/(span*fmaxf(.66f,1-curve*c->offset));
+    v=fmaxf(-1,fminf(u+.18f,fmaxf(u-.18f,v)));
+    RoadPoint center=road(v);
+    float h=road_angle(v);
+    float lane=(pos.y-center.y)*cosf(h)-(pos.x-center.x)*sinf(h);
+    if (fabsf(lane)>35) {
+        c->slide=0;
+        c->speed=0;
+        c->bump=10;
+        c->charge=0;
+    } else {
+        c->offset=lane;
+        c->progress=v;
+    }
     int section=(int)floorf(c->progress);
     int segment=section%SPANS;
     if (section!=c->pad && (segment==1 || segment==7 || segment==13) &&

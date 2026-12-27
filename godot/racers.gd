@@ -15,7 +15,17 @@ var hazards = []
 var bubbles = []
 var warning = paint("ff3557",true)
 
+var item_icons = [null]
+
 func build_items():
+	# Same silhouettes as the phone controls.
+	var paths = ["M29 2Q17 2 11 13L4 14 1 20 9 21 11 23 12 31 18 28 19 21Q30 15 29 2ZM20 8A3 3 0 1 0 20 14A3 3 0 1 0 20 8ZM8 24 1 31 8 29Z","M14 1H18V6L22 8 26 4 29 7 25 11 27 14H32V18H27L25 22 29 26 26 29 22 25 18 27V32H14V27L10 25 6 29 3 26 7 22 5 18H0V14H5L7 10 3 6 6 3 10 7 14 5ZM16 10A6 6 0 1 0 16 22A6 6 0 1 0 16 10Z","M16 1C13 7 5 14 5 20A11 11 0 0 0 27 20C27 14 19 7 16 1ZM9 19Q8 27 17 27V24Q12 24 12 19Z","M16 1 29 6V15Q29 25 16 31Q3 25 3 15V6ZM16 5 7 9V15Q7 22 16 27Z","M17 1 4 19H14L11 31 29 11H18L23 1Z"]
+	var colors = ["ff475f","f17b20","9251df","148de5","00a278"]
+	for i in paths.size():
+		var image = Image.new()
+		var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="-6 -6 44 44"><circle cx="16" cy="16" r="20" stroke="white" stroke-width="2" fill="#%s"/><path fill="white" fill-rule="evenodd" d="%s"/></svg>'
+		image.load_svg_from_string(svg%[colors[i],paths[i]])
+		item_icons.append(ImageTexture.create_from_image(image))
 	var violet = paint("9747ff",true)
 	for u in [2,8,14]:
 		for side in [-1,1]:
@@ -209,13 +219,21 @@ func kart():
 	tag.text = str(karts.size()+1)
 	tag.position.y = .94
 	root.visible = false
-	karts.append({"root":root,"pilot":pilot,"shell":shell,"tag":tag,"jets":jets,"sparks":sparks,"wheels":wheels})
+	var icon = Sprite3D.new()
+	root.add_child(icon)
+	icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	icon.no_depth_test = true
+	icon.pixel_size = .0065
+	icon.position.y = 1.53
+	karts.append({"icon":icon,"root":root,"pilot":pilot,"shell":shell,"tag":tag,"jets":jets,"sparks":sparks,"wheels":wheels})
 
 func play(state,dt,t):
 	for p in state.players:
 		var id = int(p.id)
 		var k = karts[id]
 		var car = state.race.cars[id]
+		k.icon.visible = car.item>0
+		k.icon.texture = item_icons[int(car.item)]
 		var pos = xyz(Vector2(p.x,p.y),.035)
 		var yaw = PI/2-car.angle
 		if car.spin: yaw += TAU*car.spin/32.
